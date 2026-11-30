@@ -27,16 +27,60 @@ function planOfCategory(categoryId, config) {
   return null;
 }
 
+// Street address in a comparable form: "35 Azalea Dr." -> "35 azalea dr".
+function normAddress(a) {
+  if (!a) return '';
+  const line = typeof a === 'string' ? a : `${a.address || ''} ${a.postalCode || ''}`;
+  return line.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+function sameProperty(a, b) {
+  if (!a || !b) return true; // unknown: assume the same property
+  const na = normAddress(a);
+  const nb = normAddress(b);
+  if (na && nb && na === nb) return true;
+  if ([a.latitude, a.longitude, b.latitude, b.longitude].every((v) => typeof v === 'number')) {
+    return Math.abs(a.latitude - b.latitude) < 0.0005 && Math.abs(a.longitude - b.longitude) < 0.0005;
+  }
+  return false;
+}
+
+// Where an active plan is serviced: the addresses of its appointments
+// (matched by serviceId). Empty when there are none with an address.
+function serviceAddresses(s, appointments) {
+  return appointments
+    .filter((a) => a.serviceAddress && String(a.serviceId) === String(s.serviceId) && (!s.customerId || !a.customerId || String(a.customerId) === String(s.customerId)))
+    .map((a) => a.serviceAddress);
+}
+
 // Services from every Briostack record the customer has (same address or
 // another property). Each service gets customerId so the summary can say where.
-function analyzeServices(services, config, { todayDate } = {}) {
+// A plan only covers the visited home when it's serviced there (Aaron, Nov 30:
+// Allie Mariotte's Critter Control is at her other house, on the same
+// record): with visitAddress and the appointments, a plan whose appointments
+// are all at another address goes in `elsewhere`, not `covered`. It still
+// counts as another active plan for the 50% price. A plan with no
+// appointments to tell from is assumed to cover the visited home.
+function analyzeServices(services, config, { todayDate, appointments = [], visitAddress = null } = {}) {
   const live = services.filter((s) => !DEAD.has(s.statusId));
   const active = live.filter((s) => s.statusId === ACTIVE);
-  const catchyClub = active.some((s) => config.catchyClubCategories.includes(trimCat(s)));
-  const commercial = active.some((s) => config.commercialCategories.includes(trimCat(s)));
+  const atOtherProperty = (s) => {
+    if (!visitAddress) return false;
+    const where = serviceAddresses(s, appointments);
+    return where.length > 0 && !where.some((a) => sameProperty(a, visitAddress));
+  };
+  const here = active.filter((s) => !atOtherProperty(s));
+  const catchyClub = here.some((s) => config.catchyClubCategories.includes(trimCat(s)));
+  const commercial = here.some((s) => config.commercialCategories.includes(trimCat(s)));
   const covered = {};
+  const elsewhere = [];
   for (const s of active) {
     const p = planOfCategory(trimCat(s), config);
+    if (!p && !config.catchyClubCategories.includes(trimCat(s))) continue;
+    if (atOtherProperty(s)) {
+      const addr = serviceAddresses(s, appointments)[0];
+      elsewhere.push({ plan: p, name: String(s.serviceCategoryName || '').trim(), address: [addr.address, addr.city].filter(Boolean).join(', ') });
+      continue;
+    }
     if (p) covered[p] = String(s.serviceCategoryName || '').trim();
   }
   if (catchyClub) for (const k of Object.keys(config.plans)) covered[k] = covered[k] || 'Catchy Club';
@@ -56,7 +100,8 @@ function analyzeServices(services, config, { todayDate } = {}) {
     active: active.map((s) => ({ customerId: s.customerId, category: trimCat(s), name: String(s.serviceCategoryName || '').trim(), monthly: s.regularAmount })),
     catchyClub,
     commercialPlan: commercial,
-    covered, // plan key -> the active service that already covers it
+    covered, // plan key -> the active service that already covers it (at the visited home)
+    elsewhere, // active plans serviced at another property: { plan, name, address }
     otherPlans: otherPlans.map((s) => String(s.serviceCategoryName || '').trim()),
     inspectionOnly: inspections.length > 0 && nonInspection.length === 0,
     visitPaid,
@@ -156,4 +201,4 @@ function creditExpiry(quoteDate, config) {
   return cal.addDays(quoteDate, config.creditDays);
 }
 
-module.exports = { analyzeServices, priceFor, allPrices, exclusionFor, bonusFor, creditExpiry, planOfCategory };
+module.exports = { analyzeServices, sameProperty, priceFor, allPrices, exclusionFor, bonusFor, creditExpiry, planOfCategory };

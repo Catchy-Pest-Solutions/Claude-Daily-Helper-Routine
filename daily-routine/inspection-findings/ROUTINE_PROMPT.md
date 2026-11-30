@@ -59,7 +59,7 @@ action per post per plan:
 - **skip** (didn't count): no customer ID or a name that doesn't match; no
   visit by this tech that day or the day before (`visit` null); apartment
   or mobile home (from the wide photo or the description); not one of the
-  seven findings; already covered (`checks.covered[plan]`, or Catchy Club:
+  seven findings; already covered at this home (`checks.covered[plan]`, or Catchy Club:
   skip without a quote); already quoted and still open (`priorOffers`; a finding posted after that quote went out earns no extra bonus, Daniel Nov 10); the
   photos don't show what the tech described. (No photos isn't a skip: see
   Quote request.)
@@ -215,6 +215,12 @@ house, which building), `"action": "ask"` with one short question
 instead; the report goes out on the run after he answers. More photos in
 the tech's next post for the same home: `alsoPosts`. A regular findings
 post for the same visit is still quoted as usual.
+
+**Plans at another property** (Aaron, Nov 30): `checks.covered` only
+lists plans serviced at the visited address. A plan the customer has at
+another house (same record or another record) is in
+`checks.coveredElsewhere` and doesn't stop a quote for this home: quote it
+as usual (the price still gets the 50% other-plan tier).
 
 **Covered yard burrows**: mole, vole or groundhog burrows on a Critter
 Control customer are skipped (no bonus), but the `techMessage` tells the

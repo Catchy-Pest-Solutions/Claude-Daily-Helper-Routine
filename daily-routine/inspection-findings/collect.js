@@ -195,6 +195,7 @@ async function main() {
 
     // Other properties: other customer records with the same primary phone.
     const otherRecords = [];
+    const otherAppointments = [];
     const phone = customer.primaryPhone?.number;
     if (phone) {
       try {
@@ -203,6 +204,10 @@ async function main() {
           const s = await brio.getServices(c.customerId);
           otherRecords.push({ customerId: String(c.customerId), name: `${c.firstName || ''} ${c.lastName || ''}`.trim(), services: s.length });
           services.push(...s.map((x) => ({ ...x, customerId: String(c.customerId) })));
+          // Where those plans are serviced, so a plan at another house doesn't count as covering this one.
+          if (s.some((x) => x.statusId === 'CSC_ACTIVE')) {
+            otherAppointments.push(...(await brio.getAppointments(c.customerId)).map((a) => ({ ...a, customerId: String(c.customerId) })));
+          }
         }
       } catch (err) {
         post.problems.push(`couldn't check for other properties (${err.message})`);
@@ -218,7 +223,11 @@ async function main() {
     }
     post.tech = tech;
 
-    const analysis = pricing.analyzeServices(services, config, { todayDate: today });
+    const analysis = pricing.analyzeServices(services, config, {
+      todayDate: today,
+      appointments: [...appointments.map((a) => ({ ...a, customerId: String(parsed.customerId) })), ...otherAppointments],
+      visitAddress: visit?.serviceAddress || null,
+    });
     const comms = await brio.listCommunications(parsed.customerId);
     // The list leaves out content; open each of our entries for its details.
     const ours = comms.filter((c) => String(c.subject || '').startsWith('[INSPECTION FINDINGS'));
@@ -263,6 +272,7 @@ async function main() {
       commercial: customer.accountTypeId === 'ACCOUNT_TYPE_COMMERCIAL' || analysis.commercialPlan,
       catchyClub: analysis.catchyClub,
       covered: analysis.covered,
+      coveredElsewhere: analysis.elsewhere,
       priorOfferPlans: [...new Set(priorOffers.map((o) => o.plan))],
       inspectionVisit: Boolean(visit && config.inspectionCategories.includes(visit.category)),
     };

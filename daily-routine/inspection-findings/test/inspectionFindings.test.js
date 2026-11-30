@@ -472,3 +472,28 @@ test('customers with an active plan: no contract and no +$50; others keep the 12
   const wrong = { ...dated, text: { body: dated.text.body.replace('Feb 4', 'Feb 9') } };
   assert.match(Q.checkQuoteMessages(wrong, post, config, [wrong], all, { today: '2026-11-06' }).join(), /it's Feb 4/);
 });
+
+test('a plan serviced at another property does not cover the visited home (Aaron, Nov 30)', () => {
+  const azalea = { address: '35 Azalea Dr', city: 'Asheville', postalCode: '28805', latitude: 35.58499, longitude: -82.49201 };
+  const sleepy = { address: '21 Sleepy Hollow Dr', city: 'Asheville', postalCode: '28805', latitude: 35.60634, longitude: -82.49991 };
+  const services = [
+    svc('RODENT', 'CSC_ACTIVE', { serviceId: '20057', customerId: '18288' }),
+    svc('TERMSRV', 'CSC_ACTIVE', { serviceId: '21867', customerId: '18288' }),
+  ];
+  const appointments = [
+    { serviceId: '20057', customerId: '18288', serviceAddress: azalea },
+    { serviceId: '21867', customerId: '18288', serviceAddress: sleepy },
+  ];
+  const a = pricing.analyzeServices(services, config, { appointments, visitAddress: sleepy });
+  assert.equal(a.covered.critter, undefined);
+  assert.ok(a.covered.termite);
+  assert.deepEqual(a.elsewhere.map((e) => [e.plan, e.address]), [['critter', '35 Azalea Dr, Asheville']]);
+  assert.equal(pricing.priceFor('critter', a, config).tier, 'other_plan'); // still 50% off
+  // Visiting the Azalea house, Critter Control covers it.
+  assert.ok(pricing.analyzeServices(services, config, { appointments, visitAddress: azalea }).covered.critter);
+  // No appointments to tell from, or no visit address: assume it covers (old behavior).
+  assert.ok(pricing.analyzeServices(services, config, { visitAddress: sleepy }).covered.critter);
+  assert.ok(pricing.analyzeServices(services, config, { appointments }).covered.critter);
+  // Same house written differently still matches.
+  assert.ok(pricing.sameProperty({ address: '21 Sleepy Hollow Dr.', postalCode: '28805' }, sleepy));
+});
