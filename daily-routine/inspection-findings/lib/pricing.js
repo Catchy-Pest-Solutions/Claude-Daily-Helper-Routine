@@ -27,21 +27,25 @@ function planOfCategory(categoryId, config) {
   return null;
 }
 
-// Street address in a comparable form: "35 Azalea Dr." -> "35 azalea dr".
-function normAddress(a) {
+// Street line in a comparable form: "35 Azalea Drive, Asheville, NC" and
+// { address: "35 Azalea Dr." } both -> "35 azalea dr". Customers can have
+// several properties on one Briostack account, so every "is this the same
+// house" check goes through sameProperty.
+const SUFFIX = { drive: 'dr', road: 'rd', street: 'st', lane: 'ln', avenue: 'ave', circle: 'cir', court: 'ct', place: 'pl', trail: 'trl', boulevard: 'blvd', highway: 'hwy', parkway: 'pkwy', terrace: 'ter', north: 'n', south: 's', east: 'e', west: 'w' };
+function normStreet(a) {
   if (!a) return '';
-  const line = typeof a === 'string' ? a : `${a.address || ''} ${a.postalCode || ''}`;
-  return line.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+  const line = typeof a === 'string' ? a.split(',')[0] : a.address || '';
+  return line.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean).map((w) => SUFFIX[w] || w).join(' ');
 }
+// Unknown on either side counts as the same property (the old behavior).
 function sameProperty(a, b) {
-  if (!a || !b) return true; // unknown: assume the same property
-  const na = normAddress(a);
-  const nb = normAddress(b);
-  if (na && nb && na === nb) return true;
-  if ([a.latitude, a.longitude, b.latitude, b.longitude].every((v) => typeof v === 'number')) {
-    return Math.abs(a.latitude - b.latitude) < 0.0005 && Math.abs(a.longitude - b.longitude) < 0.0005;
-  }
-  return false;
+  if (!a || !b) return true;
+  const coords = (x) => typeof x === 'object' && typeof x.latitude === 'number' && typeof x.longitude === 'number';
+  if (coords(a) && coords(b) && Math.abs(a.latitude - b.latitude) < 0.0005 && Math.abs(a.longitude - b.longitude) < 0.0005) return true;
+  const na = normStreet(a);
+  const nb = normStreet(b);
+  if (!na || !nb) return true;
+  return na === nb;
 }
 
 // Where an active plan is serviced: the addresses of its appointments
@@ -201,4 +205,4 @@ function creditExpiry(quoteDate, config) {
   return cal.addDays(quoteDate, config.creditDays);
 }
 
-module.exports = { analyzeServices, sameProperty, priceFor, allPrices, exclusionFor, bonusFor, creditExpiry, planOfCategory };
+module.exports = { analyzeServices, sameProperty, normStreet, priceFor, allPrices, exclusionFor, bonusFor, creditExpiry, planOfCategory };

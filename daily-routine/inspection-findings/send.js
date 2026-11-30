@@ -159,6 +159,7 @@ function logBody({ prefix, kind, key, model, post, status, recipient, whenMs, se
     `Found by: ${post.tech?.name || model.techName} (Slack post ${post.link}${alsoLinks.length ? `, also ${alsoLinks.join(', ')}` : ''})`,
     `Plan: ${model.planName}${model.exclusion === false ? ' (no exclusion)' : model.exclusion ? ' (with exclusion)' : ''}`,
     `Plan key: ${model.plan}`,
+    `Property: ${model.address}`,
     `Price: ${model.priceOffice}`,
     `Credit: ${model.credit || 'none'}${model.credit ? ` (${model.price.reason})` : ''}`,
     `Credit good through: ${model.creditExpiresYmd}`,
@@ -181,7 +182,7 @@ function taskBlocks({ decision, post, model, results, action, sentAtMs }) {
   const sentences = (decision.found || [post.text]).join(' ').split(/(?<=[.!?])\s+/).map((x) => x.trim()).filter(Boolean);
   const visitDay = model ? `${model.visitDay.slice(0, 3)}, ${Q.shortDate(model.visitDate)}` : Q.shortDate(post.visit?.date || post.postDate);
   const blocks = [
-    [`Customer ID: ${post.customer?.id || post.customerIdPosted}`, name, ...phones],
+    [`Customer ID: ${post.customer?.id || post.customerIdPosted}`, name, ...(post.customer?.serviceAddress ? [`Property: ${post.customer.serviceAddress}`] : []), ...phones],
     [model?.request ? `Asked ${post.tech?.name || 'the tech'} for a quote on ${visitDay}:` : `Found by ${post.tech?.name || 'the tech'} on ${visitDay}:`, ...sentences],
   ];
   const notes = String(decision.customerNotes || '').split(/(?<=[.!?])\s+|\n+/).map((x) => x.trim()).filter(Boolean);
@@ -240,7 +241,7 @@ function fitTaskTitle(head, name) {
   return `${short.slice(0, room).trimEnd()}…${tail}`;
 }
 
-// One Briostack task per customer (Daniel, Nov 11): everything the run
+// One Briostack task per customer and property (Daniel, Nov 11; Nov 30): everything the run
 // found or quoted for that customer, under one header and one "Next".
 function groupTask(items, { test }) {
   const name = items[0].model?.customerName || [items[0].post.customer?.firstName, items[0].post.customer?.lastName].filter(Boolean).join(' ');
@@ -472,7 +473,7 @@ async function main() {
 
   const results = [];
   const rows = [];
-  const taskItems = new Map(); // customer ID -> [task items]
+  const taskItems = new Map(); // customer ID|property -> [task items]
   const batDrafts = [];
   for (const d of decisions) {
     const post = collected.posts.find((p) => p.ts === d.ts);
@@ -552,7 +553,7 @@ async function main() {
           fs.writeFileSync(path.join(dir, `${safe}-email.html`), prev);
         }
         r.text = r.email = key === primaryKey ? 'preview' : `preview (with ${primaryKey})`;
-        const pc = String(post.customer.id);
+        const pc = Q.propertyKey(post, d.ts);
         if (!taskItems.has(pc)) taskItems.set(pc, []);
         taskItems.get(pc).push({ decision: d, post, model, results: { ...r, text: 'sent', email: 'sent' }, action: d.action, sentAtMs: nowMs, previewOf: r });
         continue;
@@ -632,8 +633,8 @@ async function main() {
       }
     }
 
-    // Task: one per customer, created after the loop.
-    const cid = String(post.customer?.id || post.customerIdPosted || d.ts);
+    // Task: one per customer and property, created after the loop.
+    const cid = Q.propertyKey(post, d.ts);
     if (!taskItems.has(cid)) taskItems.set(cid, []);
     taskItems.get(cid).push({ decision: d, post, model, results: r, action: d.action, sentAtMs: nowMs });
 
@@ -651,7 +652,7 @@ async function main() {
     rows.push(...mergedRows({ decision: d, model, posts: collected.posts, config }));
   }
 
-  // One Briostack task per customer for Steve, covering all their quotes.
+  // One Briostack task per customer and property for Steve, covering all their quotes there.
   for (const items of taskItems.values()) {
     // --no-task: the customer already has an open task from an earlier
     // run; the routine updates that one by hand instead (Daniel, Nov 23).

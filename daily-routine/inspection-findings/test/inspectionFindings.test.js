@@ -7,7 +7,7 @@ const sheet = require('../lib/sheet');
 const { loadConfig } = require('../lib/common');
 const { taskDue, textSendAt } = require('../send');
 const { payWindow, summarize } = require('../payroll');
-const { nameMatch, findVisit } = require('../collect');
+const { nameMatch, findVisit, parseOfferLog, openOffers } = require('../collect');
 const cal = require('../../src/callReview/calendar');
 
 const config = loadConfig();
@@ -496,4 +496,42 @@ test('a plan serviced at another property does not cover the visited home (Aaron
   assert.ok(pricing.analyzeServices(services, config, { appointments }).covered.critter);
   // Same house written differently still matches.
   assert.ok(pricing.sameProperty({ address: '21 Sleepy Hollow Dr.', postalCode: '28805' }, sleepy));
+});
+
+test('same house written different ways; different houses on one account (Nov 30)', () => {
+  const sleepy = { address: '21 Sleepy Hollow Dr', city: 'Asheville', postalCode: '28805', latitude: 35.60634, longitude: -82.49991 };
+  assert.ok(pricing.sameProperty('21 Sleepy Hollow Drive, Asheville, NC', sleepy));
+  assert.ok(pricing.sameProperty('21 sleepy hollow dr.', sleepy));
+  assert.ok(!pricing.sameProperty('35 Azalea Dr, Asheville, NC', sleepy));
+  assert.ok(pricing.sameProperty(null, sleepy)); // unknown: assume the same house
+  assert.equal(pricing.normStreet('18 East Owl Creek Lane, Fairview, NC'), '18 e owl creek ln');
+});
+
+test('an open quote for the customer\'s other house does not block this one (Nov 30)', () => {
+  const sleepy = { address: '21 Sleepy Hollow Dr', city: 'Asheville' };
+  const log = (lead, plan, more) => parseOfferLog({ subject: '[INSPECTION FINDINGS] Text', content: `Plan key: ${plan}\n${more}Credit good through: 2027-02-26\nQuote date: 2026-11-28\nLead: ${lead}\n`, communicationId: lead });
+  const azalea = log('9.1:critter', 'critter', 'Property: 35 Azalea Dr, Asheville, NC\n');
+  assert.equal(azalea.address, '35 Azalea Dr, Asheville, NC');
+  assert.equal(azalea.lead, '9.1:critter');
+  // Older entries: the street from the email subject.
+  const old = parseOfferLog({ subject: '[INSPECTION FINDINGS] Email', content: 'Plan key: signature\nCredit good through: 2027-02-26\nLead: 9.2:signature\nSubject: What your technician found at 21 Sleepy Hollow Dr\n' });
+  assert.equal(old.address, '21 Sleepy Hollow Dr');
+  const row = (id, plan) => ({ 'Customer ID': '18288', Status: 'quoted', 'Credit good through': '2027-02-26', 'Visit date': '2026-11-27', 'Post ID': `${id}:${plan}` });
+  const sheetRows = [row('9.1', 'critter'), row('9.2', 'signature'), row('9.3', 'termite')];
+  const { here, elsewhere } = openOffers({ offers: [azalea, old], sheetRows, customerId: '18288', postTs: '5.5', today: '2026-11-30', test: false, visitAddress: sleepy });
+  assert.deepEqual(elsewhere.map((o) => o.plan), ['critter']);
+  // signature from Briostack (this house) + termite from a sheet row with no Briostack entry (house unknown, still counts).
+  assert.deepEqual(here.map((o) => [o.source, o.plan]), [['briostack', 'signature'], ['sheet', 'termite']]);
+});
+
+test('two houses of one customer: separate texts, emails and tasks (Nov 30)', () => {
+  const at = (ts, street) => ({ ...post, ts, customer: { ...post.customer, id: '18288', street, serviceAddress: `${street}, Asheville, NC` } });
+  const posts = [at('3.1', '21 Sleepy Hollow Dr'), at('3.2', '35 Azalea Dr'), at('3.3', '21 Sleepy Hollow Drive')];
+  const d = (ts, plan) => ({ ...decision, ts, plan });
+  const groups = Q.customerGroups([d('3.1', 'critter'), d('3.2', 'critter'), d('3.3', 'termite')], posts);
+  assert.equal(groups.get('3.1:critter').group.length, 2); // Sleepy Hollow: critter + termite together
+  assert.equal(groups.get('3.2:critter').group.length, 1); // Azalea on its own
+  assert.equal(groups.get('3.2:critter').primary, true);
+  assert.notEqual(Q.propertyKey(posts[0]), Q.propertyKey(posts[1]));
+  assert.equal(Q.propertyKey(posts[0]), Q.propertyKey(posts[2]));
 });
