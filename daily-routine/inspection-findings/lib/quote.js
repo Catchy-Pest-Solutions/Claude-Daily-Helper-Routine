@@ -137,7 +137,7 @@ function checkMerges(decision, decisions, config) {
   return errs;
 }
 
-// One text and one email per customer (Daniel, Nov 11): a customer's quote
+// One text and one email per customer and property (Daniel, Nov 11): a customer's quote
 // decisions in one run go out together. The first one (in decisions.json
 // order) is the primary: its text.body covers every quote, its email.intro
 // and email.closing wrap the email; every quote adds its own section
@@ -146,11 +146,19 @@ function checkMerges(decision, decisions, config) {
 // A bat quote Daniel hasn't approved yet: rendered and sent to him only.
 const isBatDraft = (d) => d.action === 'quote' && d.plan === 'bat' && !d.bat?.approved;
 
+// A customer can have several properties on one Briostack account: texts,
+// emails and office tasks are grouped per customer AND property (Nov 30).
+function propertyKey(post, fallback = '') {
+  const id = post?.customer?.id || post?.customerIdPosted;
+  if (!id) return String(fallback);
+  return `${id}|${pricing.normStreet(post.customer?.street || post.customer?.serviceAddress)}`;
+}
+
 function customerGroups(decisions, posts) {
   const byCustomer = new Map();
   for (const d of decisions.filter((x) => x.action === 'quote' && !isBatDraft(x))) {
     const post = posts.find((p) => p.ts === d.ts);
-    const id = String(post?.customer?.id || d.ts);
+    const id = propertyKey(post, d.ts);
     if (!byCustomer.has(id)) byCustomer.set(id, []);
     byCustomer.get(id).push(d);
   }
@@ -362,4 +370,4 @@ function checkedSentence(items, visitPhrase = 'the visit', techName = 'our techn
   return `During ${visitPhrase}, ${techName} didn't see any signs of ${joined}.`;
 }
 
-module.exports = { isBatDraft, batApproval, isExistingCustomer, customerGroups, checkGroupText, checkQuoteMessages, allFindings, stampWhen, checkMerges, isQuoteRequest, ACTIONS, checkDecision, quoteModel, priceCovers, checkTextPrice, checkTextCovers, checkDayNames, checkedSentence, leadKey, money, longDate, shortDate };
+module.exports = { propertyKey, isBatDraft, batApproval, isExistingCustomer, customerGroups, checkGroupText, checkQuoteMessages, allFindings, stampWhen, checkMerges, isQuoteRequest, ACTIONS, checkDecision, quoteModel, priceCovers, checkTextPrice, checkTextCovers, checkDayNames, checkedSentence, leadKey, money, longDate, shortDate };
