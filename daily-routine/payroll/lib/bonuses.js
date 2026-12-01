@@ -41,20 +41,19 @@ function inspectionBonuses(rows, sheetTechs, config, period) {
     if (!d || d < window.from || d > window.thru) continue;
     const id = idByName[r.Tech];
     if (!payrollIds.has(id)) {
-      if (r.Counted === 'yes') unknown[r.Tech || '(blank)'] = (unknown[r.Tech || '(blank)'] || 0) + toNumber(r.Bonus);
+      if (toNumber(r.Bonus)) unknown[r.Tech || '(blank)'] = (unknown[r.Tech || '(blank)'] || 0) + toNumber(r.Bonus);
       continue;
     }
-    if (r.Counted === 'yes') {
-      byTech[id].total += toNumber(r.Bonus);
-      byTech[id].counted++;
-    } else {
+    // Every bonus on the sheet is paid, Counted yes or no (Daniel, Dec 1,
+    // 2026): a "no" row with a bonus is paid, as in the sheet's week total.
+    byTech[id].total += toNumber(r.Bonus);
+    if (r.Counted === 'yes') byTech[id].counted++;
+    else {
       byTech[id].notCounted++;
-      // The sheet's own week-total rows add up every Bonus, counted or not,
-      // so a "no" row with a bonus makes the sheet total disagree with this.
-      if (toNumber(r.Bonus) > 0) uncounted.push(`${r.Tech} ${d} ${r.Customer} (${r.Finding || r.Status || 'no finding'}) $${toNumber(r.Bonus)}${r.Notes ? `: ${r.Notes}` : ''}`);
+      if (toNumber(r.Bonus) > 0) uncounted.push(`${r.Tech} ${d} ${r.Customer} $${toNumber(r.Bonus)}`);
     }
   }
-  if (uncounted.length) flags.push(`Inspection findings: ${uncounted.length} row(s) say Counted = no but have a bonus, NOT paid here (the sheet's week total includes them). Pay them only if Daniel says so: ${uncounted.join('; ')}.`);
+  if (uncounted.length) flags.push(`Inspection findings: paid ${uncounted.length} row(s) marked Counted = no that carry a bonus (Daniel: pay them): ${uncounted.join('; ')}.`);
   for (const t of Object.values(byTech)) t.total = round2(t.total);
   for (const [name, amt] of Object.entries(unknown)) flags.push(`Inspection findings: "${name}" has $${amt} of counted bonuses on the Leads sheet but isn't a payroll tech. Not paid; check the sheet.`);
   return { byTech, total: round2(Object.values(byTech).reduce((s, t) => s + t.total, 0)), window, flags };
@@ -62,9 +61,11 @@ function inspectionBonuses(rows, sheetTechs, config, period) {
 
 // history: rows from the Google Reviews sheet [{'Week ending', Profile,
 // Reviews}], one row per profile per pay period. counts: [{name, reviews}]
-// read today. The pool is $perReview × (this week's total − the latest
-// earlier week's total), never below $0. A profile missing from either
-// week makes the comparison unfair, so it's flagged and the pool is held.
+// read this week. The pool is $perReview × (this week's total − the highest
+// total of any earlier week), never below $0 (Daniel, Dec 1, 2026: removed
+// reviews don't come back, so only a new high pays). A profile missing from
+// this week or the latest earlier week makes the totals not compare, so
+// it's flagged and the pool is held.
 function reviewPool(history, counts, config, period) {
   const g = config.googleReviews;
   const flags = [];
@@ -86,17 +87,22 @@ function reviewPool(history, counts, config, period) {
   const prevBy = Object.fromEntries(prev.map((r) => [r.Profile, toNumber(r.Reviews)]));
   const nowNames = counts.map((c) => c.name);
   const missing = [...nowNames.filter((n) => !(n in prevBy)), ...Object.keys(prevBy).filter((n) => !nowNames.includes(n))];
+  const weekTotals = {};
+  for (const r of earlier) weekTotals[toYmd(r['Week ending'])] = (weekTotals[toYmd(r['Week ending'])] || 0) + toNumber(r.Reviews);
   out.lastTotal = Object.values(prevBy).reduce((s, n) => s + n, 0);
+  out.highTotal = Math.max(...Object.values(weekTotals));
+  out.highWeek = Object.keys(weekTotals).filter((w) => weekTotals[w] === out.highTotal).sort().at(-1);
   if (missing.length) {
     out.held = true;
     flags.push(`Google review pool held: ${missing.join(', ')} isn't in both this week's and last week's counts, so the totals don't compare. Ask Daniel.`);
     return out;
   }
   out.byProfile = counts.map((c) => ({ name: c.name, reviews: c.reviews, change: c.reviews - prevBy[c.name] }));
-  const diff = total - out.lastTotal;
+  const diff = total - out.highTotal;
   out.newReviews = Math.max(0, diff);
   out.pool = round2(out.newReviews * g.perReview);
-  if (diff < 0) flags.push(`Google reviews went DOWN by ${-diff} since ${lastWeek} (Google removed more than came in): review pool is $0 this week.`);
+  if (total < out.lastTotal) flags.push(`Google reviews went DOWN by ${out.lastTotal - total} since ${lastWeek} (Google removed more than came in).`);
+  if (diff <= 0) flags.push(`Google reviews: ${total} is not above the highest total so far (${out.highTotal}, week ending ${out.highWeek}): review pool is $0 this week.`);
   for (const p of out.byProfile) if (p.change < 0) flags.push(`Google review count fell on ${p.name}: ${p.reviews + -p.change} → ${p.reviews}.`);
   return out;
 }

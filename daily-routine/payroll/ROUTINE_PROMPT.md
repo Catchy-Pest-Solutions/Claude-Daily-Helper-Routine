@@ -36,15 +36,17 @@ write customer data or credentials into the repo.
   `salesCommissionableAmount`, paid to the service's primary sales rep:
   Steve B or Shelley. Daniel can be the rep too; his is shown but not DMed.
 - Only completed visits count. Visits still open are flagged, not counted.
-- **Inspection findings bonus** (Daniel, Dec 1, 2026): each tech's counted
-  bonuses (Counted = yes) on the Inspection Findings Leads sheet. The
-  sheet's pay week runs a day behind (Thursday–Wednesday by visit date).
-  Rows that say Counted = no but carry a bonus are flagged, not paid,
-  unless Daniel says to pay them.
-- **Google review pool** (Daniel, Dec 1, 2026): $10 × the net new Google
-  reviews across all six Business Profiles (this week's total minus last
-  week's, never below $0), split among the techs by clock hours like the
-  commission. It replaces paying $10 to the tech a review names.
+- **Inspection findings bonus** (Daniel, Dec 1, 2026): every bonus on the
+  Inspection Findings Leads sheet for the tech, including rows marked
+  Counted = no that carry a bonus (Daniel: pay them; they're listed in
+  flags). The sheet's pay week runs a day behind (Thursday–Wednesday by
+  visit date).
+- **Google review pool** (Daniel, Dec 1, 2026; starts with the pay period
+  beginning Fri Nov 27, 2026): $10 × the new Google reviews across all six
+  Business Profiles, split among the techs by clock hours like the
+  commission. New reviews = this week's total minus the **highest total of
+  any earlier week** (removed reviews don't come back), never below $0. It
+  replaces paying $10 to the tech a review names.
 - **Lists for QuickBooks:** whenever you give Daniel amounts, give one list
   of everyone (techs and office together) in alphabetical order by last
   name, the way QuickBooks has them. `payroll.md` starts with it.
@@ -70,23 +72,28 @@ Then the bonuses:
 node payroll/bonuses.js --out $S
 ```
 
-It reads the Leads sheet (inspection findings) and the Google review counts
-of the profiles in `config.json` `googleReviews.profiles` (Places API,
-`GOOGLE_PLACES_API_KEY`), compares them with last week's counts in the
-Google Reviews sheet and records this week's. It prints the inspection
-findings total per tech, the review totals and the pool. If a part can't
-run it says so in `flags` and counts $0 for it: tell Daniel, don't guess.
-Rerunning it for the same period replaces that period's recorded counts.
+It reads the Leads sheet and prints each tech's inspection findings bonus.
+The review counts come later from Daniel (Step 3), so at this point the
+review pool shows $0 with a "no review counts" flag; that's expected. If
+the Leads sheet can't be read, it says so in `flags`: tell Daniel, don't
+guess.
 
 ## Step 2: ask Daniel for hours
 
 Send Daniel a short message: the pay period, team production, each tech's
 production, each office rep's commission, each tech's inspection findings
-bonus and the Google review pool from Step 1 (people in alphabetical order
-by last name), any flags in plain words, then:
+bonus from Step 1 (people in alphabetical order by last name), any flags
+in plain words, then:
 
 "Send me screenshots of the time clock for <period> and I'll split the
-technician commission by hours."
+technician commission by hours. Also send the current Google review count
+on each of our six Google Business Profiles (a screenshot of each profile,
+or the numbers), for the review pool."
+
+The review counts can't be read reliably from here: Google Maps is
+blocked from this environment and web search results show old or wrong
+numbers (Dec 1, 2026: one profile found, and an out-of-date count).
+Never use a searched number for pay.
 
 Then wait for his reply. Nothing more happens until he sends them.
 
@@ -110,11 +117,28 @@ included, one object per row, exactly as shown:
 - Make sure every weekday of the period has rows. If a day is missing,
   ask Daniel for that screenshot instead of guessing.
 
-Then run:
+Write the Google review counts into `$S/reviews.json`, one object per
+profile, the profile names exactly as in `config.json`
+`googleReviews.profiles` (if that list is empty, use the names Daniel
+gives and the same names every week):
 
 ```
+[{"name": "Catchy Pest Solutions - Asheville", "reviews": 919, "source": "Daniel's screenshot"}, ...]
+```
+
+All six every week. If one is missing, ask Daniel for it instead of
+guessing. Then run:
+
+```
+node payroll/bonuses.js --out $S
 node payroll/split.js --out $S
 ```
+
+`bonuses.js` compares the total with the highest total recorded in earlier
+weeks (the Google Reviews sheet, `googleReviews.sheetId`), records this
+week's counts there (a rerun replaces this period's rows) and prints the
+pool. The first week's counts (week ending Nov 26, 2026) are the starting
+point only.
 
 Exit code 2 with `{"errors": [...]}` means a row couldn't be used (an
 unknown name, a date outside the period). Fix your reading if it was
@@ -133,9 +157,9 @@ it in QuickBooks, and tell you when payroll is submitted.
 
 If he corrects something (an hours row, an end date), fix `hours.json` or
 rerun Step 1 with the right dates, rerun `split.js`, and show the new
-`payroll.md`. If he says to pay an inspection findings row that's flagged
-"Counted = no", have him (or the office) set it to yes on the Leads sheet,
-then rerun `bonuses.js` and `split.js`.
+`payroll.md`. A corrected review count: fix `reviews.json`, rerun
+`bonuses.js` and `split.js`. A changed inspection bonus: it's edited on
+the Leads sheet; rerun `bonuses.js` and `split.js`.
 
 ## Step 5: commission DMs (only after Daniel says payroll is submitted)
 

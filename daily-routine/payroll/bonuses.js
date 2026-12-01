@@ -78,12 +78,26 @@ async function main() {
   const g = config.googleReviews;
   const key = process.env.GOOGLE_PLACES_API_KEY;
   let reviews = { total: null, pool: 0, newReviews: 0, held: true, flags: [] };
-  if (!g.profiles.length || !key || !g.sheetId) {
-    reviews.flags.push(`Google review pool not set up yet (${[!g.profiles.length && 'no profiles in payroll/config.json', !key && 'no GOOGLE_PLACES_API_KEY', !g.sheetId && 'no Google Reviews sheet'].filter(Boolean).join(', ')}); $0 this week.`);
+  const countsFile = path.join(args.out, 'reviews.json');
+  const fromFile = fs.existsSync(countsFile);
+  const apiReady = g.profiles.length && g.profiles.every((p) => p.placeId) && key;
+  if (!g.sheetId || !(fromFile || apiReady)) {
+    reviews.flags.push(`Google review pool: ${!g.sheetId ? 'no Google Reviews sheet in payroll/config.json' : `no review counts (write $S/reviews.json from Daniel's numbers or screenshots)`}; $0 this week.`);
   } else {
     try {
       const counts = [];
-      for (const p of g.profiles) counts.push({ name: p.name, placeId: p.placeId, reviews: await reviewCount(p.placeId, key) });
+      if (fromFile) {
+        // [{name, reviews, source}] read off Daniel's numbers/screenshots.
+        for (const c of JSON.parse(fs.readFileSync(countsFile, 'utf8'))) {
+          if (!c.name || !Number.isInteger(c.reviews) || c.reviews < 0) throw new Error(`bad entry in reviews.json: ${JSON.stringify(c)}`);
+          counts.push({ name: c.name, placeId: c.placeId || '', reviews: c.reviews, source: c.source || '' });
+        }
+        const known = g.profiles.map((p) => p.name);
+        const off = known.length ? [...counts.map((c) => c.name).filter((n) => !known.includes(n)), ...known.filter((n) => !counts.some((c) => c.name === n))] : [];
+        if (off.length) throw new Error(`reviews.json doesn't match the profiles in config.json googleReviews.profiles (${off.join(', ')})`);
+      } else {
+        for (const p of g.profiles) counts.push({ name: p.name, placeId: p.placeId, reviews: await reviewCount(p.placeId, key) });
+      }
       const history = await exportCsv(g.sheetId);
       reviews = B.reviewPool(history, counts, config, period);
       if (!args['no-record']) {

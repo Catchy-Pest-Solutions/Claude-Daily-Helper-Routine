@@ -9,6 +9,9 @@
 //       Creates the "Google Reviews (payroll)" sheet in office@'s Drive
 //       (the routine's token can only edit files it created), shares it
 //       with Daniel and prints its ID for config.json googleReviews.sheetId.
+//   node payroll/setup-reviews.js --baseline counts.json --week-ending YYYY-MM-DD
+//       Records starting counts ([{name, reviews}]) in that sheet for a week
+//       that had no payroll run (the week before the pool starts).
 // Changes no repo file; config.json is edited by hand (and committed).
 require('../lead-followup/lib/proxy');
 const fs = require('node:fs');
@@ -17,7 +20,11 @@ const crypto = require('node:crypto');
 const { parseArgs } = require('../lead-followup/lib/env');
 const google = require('../lead-followup/lib/google');
 
+const sheet = require('../inspection-findings/lib/sheet');
+
 const ifConfig = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'inspection-findings', 'config.json'), 'utf8'));
+const config = JSON.parse(fs.readFileSync(path.join(__dirname, 'config.json'), 'utf8'));
+const COLUMNS = ['Week ending', 'Profile', 'Reviews', 'Read at', 'Place ID'];
 
 async function find(query) {
   const key = process.env.GOOGLE_PLACES_API_KEY;
@@ -54,11 +61,35 @@ async function createSheet() {
   return { id: file.id, url: file.webViewLink };
 }
 
+// Records a starting point: counts [{name, reviews}] for a week ending
+// YYYY-MM-DD, replacing any rows already there for that week.
+async function baseline(file, weekEnding) {
+  const sheetId = config.googleReviews.sheetId;
+  if (!sheetId) throw new Error('no googleReviews.sheetId in config.json');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(weekEnding || '')) throw new Error('--week-ending YYYY-MM-DD is required');
+  const counts = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const auth = { Authorization: `Bearer ${await google.accessToken()}` };
+  const res = await fetch(`https://www.googleapis.com/drive/v3/files/${sheetId}/export?mimeType=text/csv`, { headers: auth });
+  if (!res.ok) throw new Error(`reading the sheet -> ${res.status}`);
+  const [header = COLUMNS, ...rows] = sheet.parseCsv(await res.text());
+  const keep = rows.filter((r) => r[header.indexOf('Week ending')] !== weekEnding).map((r) => COLUMNS.map((c) => r[header.indexOf(c)] ?? ''));
+  const at = new Date().toISOString();
+  const add = counts.map((c) => [weekEnding, c.name, c.reviews, at, c.placeId || '']);
+  const put = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${sheetId}?uploadType=media`, {
+    method: 'PATCH',
+    headers: { ...auth, 'Content-Type': 'text/csv' },
+    body: sheet.toCsv([COLUMNS, ...add, ...keep]),
+  });
+  if (!put.ok) throw new Error(`writing the sheet -> ${put.status} ${(await put.text()).slice(0, 120)}`);
+  return { weekEnding, profiles: counts.length, total: counts.reduce((s, c) => s + c.reviews, 0) };
+}
+
 (async () => {
-  const args = parseArgs(process.argv.slice(2), { values: ['find'], flags: ['create-sheet'] });
+  const args = parseArgs(process.argv.slice(2), { values: ['find', 'baseline', 'week-ending'], flags: ['create-sheet'] });
   if (args.find) console.log(JSON.stringify(await find(args.find), null, 2));
   else if (args['create-sheet']) console.log(JSON.stringify(await createSheet()));
-  else throw new Error('pass --find "<search>" or --create-sheet');
+  else if (args.baseline) console.log(JSON.stringify(await baseline(args.baseline, args['week-ending'])));
+  else throw new Error('pass --find "<search>", --create-sheet, or --baseline counts.json --week-ending YYYY-MM-DD');
 })().catch((e) => {
   console.error(e.message);
   process.exit(1);

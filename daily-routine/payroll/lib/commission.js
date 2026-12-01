@@ -303,7 +303,7 @@ function report(summary, s, hours, config, bonuses = null) {
     const iw = bonuses.inspection?.window;
     if (iw) md.push(`Inspection findings: counted bonuses on the Leads sheet for visits ${dayDate(iw.from)} – ${dayDate(iw.thru)} (the sheet's pay week, a day behind payroll).`);
     const rv = bonuses.reviews || {};
-    if (rv.total != null && !rv.held) md.push(`Google reviews: ${rv.total} total now vs ${rv.lastTotal} on ${shortDate(rv.lastWeek)} = ${rv.newReviews} new × ${money(config.googleReviews.perReview)} = ${money(rv.pool)}, split by clock hours.`);
+    if (rv.total != null && !rv.held) md.push(`Google reviews: ${rv.total} total now vs the highest so far, ${rv.highTotal} (week ending ${shortDate(rv.highWeek)}) = ${rv.newReviews} new × ${money(config.googleReviews.perReview)} = ${money(rv.pool)}, split by clock hours.${(rv.byProfile || []).length ? ` By profile: ${rv.byProfile.map((p) => `${p.name} ${p.reviews} (${p.change >= 0 ? '+' : ''}${p.change})`).join(', ')}.` : ''}`);
     else if (rv.total != null) md.push(`Google reviews: ${rv.total} total recorded; no pool this week (see Check these).`);
     md.push('');
   } else {

@@ -39,12 +39,12 @@
   "officeClockNames": ["Steve Barona", "Shelley E. Heaton"],
   "danielSlack": "U09LQDUPQTC",
   "signOff": "– Daniel",
-  "_inspectionBonus": "Inspection findings bonuses (Daniel, Dec 1, 2026): read from the Leads sheet in inspection-findings/config.json (sheet.liveId), rows Counted = yes. The sheet's pay week runs a day behind (Thursday-Wednesday by visit date), so the window is the pay period shifted back one day.",
-  "_googleReviews": "Google review pool (Daniel, Dec 1, 2026): $10 per net new Google review across all six Business Profiles, this week's total minus last week's (never below $0), pooled and split among the techs by clock hours. Counts come from the Places API (userRatingCount) with GOOGLE_PLACES_API_KEY; each week's counts are kept in the Google Reviews sheet (sheetId). Set startsFrom to the first pay period it applies to.",
+  "_inspectionBonus": "Inspection findings bonuses (Daniel, Dec 1, 2026): read from the Leads sheet in inspection-findings/config.json (sheet.liveId), every row's Bonus, Counted yes or no (Daniel: pay them). The sheet's pay week runs a day behind (Thursday-Wednesday by visit date), so the window is the pay period shifted back one day.",
+  "_googleReviews": "Google review pool (Daniel, Dec 1, 2026): $10 per new Google review across all six Business Profiles: this week's total minus the highest total of any earlier week (removed reviews don't come back), never below $0, pooled and split among the techs by clock hours. Counts: Daniel's numbers or screenshots, written to $S/reviews.json (or the Places API with GOOGLE_PLACES_API_KEY and each profile's placeId, optional). Each week's counts are kept in the Google Reviews sheet (sheetId). The pool starts with the pay period beginning startsFrom (Nov 27, 2026); the counts recorded for the week ending Nov 26 are the starting point.",
   "googleReviews": {
     "perReview": 10,
-    "startsFrom": "",
-    "sheetId": "",
+    "startsFrom": "2026-11-27",
+    "sheetId": "1WAcOpdpbXuNxElsOssb7ISuogtNDivN131213fAOtWg",
     "profiles": []
   }
 }
