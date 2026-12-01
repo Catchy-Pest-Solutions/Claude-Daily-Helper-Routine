@@ -22,7 +22,7 @@ function fakes({ tasks, customers, comms = {}, invoices = {}, textStatus = 'sent
     updateTask: async (id, body) => calls.patched.push({ id, ...body }),
     findInvoice: async (id) => invoices[id] || null,
     findCustomerById: async (id) => ({ amountDue: customers[id].amountDue }),
-    getService: async () => ({ serviceCategoryName: 'HomeShield - Signature Pest Control ' }),
+    getServiceById: async () => ({ serviceCategoryName: 'HomeShield - Signature Pest Control ' }),
   };
   const textable = {
     send: async (m) => {

@@ -21,6 +21,13 @@
 //   communicationTypeId, date, contactMethods [{contactMethodId}] adds an
 //   entry that only shows on the Communications tab and sends nothing.
 //   POST .../communications/{cid}/documents (multipart) attaches a file.
+// - Documents: POST customers/{id}/documents (multipart file, name,
+//   isVisibleToCustomer, isVisibleToTechnician) adds a file to the Documents
+//   tab. Briostack's own Service Agreement PDF is there too (documentTypeId
+//   SERVICE_AGREEMENT). The API has no e-signature or send-agreement call
+//   (openapi.json at /api-docs, checked Dec 1, 2026). The closest thing is a
+//   service's collectSignatureOnNextAppointment flag: the technician
+//   collects the signature at the next visit.
 // - Webhooks: GET/POST webhooks, PATCH webhooks/{id}; no DELETE. Needs a key
 //   whose user is an administrator.
 const { requireEnv } = require('./env');
@@ -73,6 +80,10 @@ function createBriostack({ apiKey = requireEnv(['BRIOSTACK_API_KEY']).BRIOSTACK_
   return {
     getCustomer: (id) => call('GET', `customers/${id}`),
     getServices: (id) => list(`customers/${id}/services`),
+    // The list leaves out collectSignatureOnNextAppointment; a single GET has it.
+    getService: (id, sid) => call('GET', `customers/${id}/services/${sid}`),
+    // PATCH customers/{id}/services/{sid}: only the fields sent change (204).
+    updateService: (id, sid, body) => call('PATCH', `customers/${id}/services/${sid}`, { json: body }),
     getAppointments: (id) => list(`customers/${id}/appointments`),
     // Pages of 100 (the API's maximum limit).
     listCommunications: async (id) => {
@@ -91,6 +102,17 @@ function createBriostack({ apiKey = requireEnv(['BRIOSTACK_API_KEY']).BRIOSTACK_
       form.append('file', new Blob([data], { type: mimeType }), filename);
       return call('POST', `customers/${id}/communications/${cid}/documents`, { form });
     },
+    // POST customers/{id}/documents (multipart: file, name, isVisibleToCustomer,
+    // isVisibleToTechnician). Shows on the customer's Documents tab and in the
+    // customer portal. A document with the same name is deactivated.
+    uploadCustomerDocument: (id, { filename, name, mimeType, data, visibleToCustomer = true, visibleToTechnician = true }) => {
+      const form = new FormData();
+      form.append('file', new Blob([data], { type: mimeType }), filename);
+      if (name) form.append('name', name);
+      form.append('isVisibleToCustomer', String(visibleToCustomer));
+      form.append('isVisibleToTechnician', String(visibleToTechnician));
+      return call('POST', `customers/${id}/documents`, { form });
+    },
     listEmployees: () => list('employees?limit=100'),
     // Open tasks for the whole account (a dozen or so); filtering by
     // customer (partyId) isn't supported, so callers match party.partyId.
@@ -105,9 +127,13 @@ function createBriostack({ apiKey = requireEnv(['BRIOSTACK_API_KEY']).BRIOSTACK_
     findCustomerById: async (id) => (await list(`customers?filter=${encodeURIComponent(`customerId="${id}"`)}`))[0] || null,
     // totalAmount, paidAmount, statusId (INVOICE_READY = unpaid).
     findInvoice: async (id) => (await list(`invoices?filter=${encodeURIComponent(`invoiceId="${id}"`)}`))[0] || null,
-    getService: (id) => call('GET', `services/${id}`),
+    getServiceById: (id) => call('GET', `services/${id}`),
     // Used by the inspection findings routine (not by the follow-up).
     findCustomersByPhone: (e164) => list(`customers?filter=${encodeURIComponent(`primaryPhone.number="${e164}"`)}`),
+    // Up to 100 customers matching a filter expression, lowest customerId
+    // first. start/page are ignored on /customers; page by adding
+    // `customerId > <last id>` to the filter (textable-sync/sync.js).
+    listCustomers: (expr) => list(`customers?limit=100&filter=${encodeURIComponent(expr)}`),
     createTask: (body) => call('POST', 'tasks', { json: body }),
     // PATCH tasks/{id} with any of the POST fields (title, description, ...).
     updateTask: (taskId, body) => call('PATCH', `tasks/${taskId}`, { json: body }),

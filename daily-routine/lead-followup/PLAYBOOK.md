@@ -152,13 +152,16 @@ A friendly person at the office, texting from their phone.
 
 ### Booked — text (25–70 words, no picture)
 
+With no email on the record, end with the Service Summary link: "Here's a summary of your service: [link]."
+
 > Hi Tom, it's Shelley from Catchy Pest. You're all set for Thursday. Thanks for letting us take care of those wasps under the deck before the grandkids visit. Here's a quick video on what to expect: https://youtube.com/shorts/VVmB4DXNLFw. Text me here if anything comes up.
 
 ### Booked — email
 
 - Subject: "You're all set, Tom" or similar.
 - Thanks + one specific; the date (and time window only if Briostack has it); what to expect at the first visit (one or two lines, e.g. techs wear shoe covers inside, removal usually takes a few visits); the program video; "reply or text (828) 263-4804 with any questions."
-- No prices, discounts or sales pitch.
+- When the Service Summary is attached (ROUTINE_PROMPT Step 3a), one sentence: "I've attached a summary of your service and the main terms, and we'll email your service agreement to sign. If anything doesn't match what we talked about, just let me know before your first visit."
+- No prices, discounts or sales pitch in the email itself (the summary carries the price).
 
 ### Note — text (20–60 words, no picture)
 

@@ -265,7 +265,7 @@ async function handleSystemTasks({ brio, textable, sendMail, settings, nowMs = D
         let serviceName = null;
         if (doc?.serviceId) {
           try {
-            serviceName = String((await brio.getService(doc.serviceId))?.serviceCategoryName || '').trim() || null;
+            serviceName = String((await brio.getServiceById(doc.serviceId))?.serviceCategoryName || '').trim() || null;
           } catch {
             // name is optional
           }

@@ -141,6 +141,10 @@ Tech photos posted in Slack can be sent this way. The pieces:
   `TextableUserID`, `TextableOrganizationID`, `ContactName`,
   `ContactEmail`, `Media`. The endpoint must reply 200.
 - `POST /api/beta/block`: block or unblock a number (beta, may change).
+- Contacts, v2: `POST /api/v2/contacts/duplicates` (look up existing
+  contacts by number), `POST /api/v2/contacts`, `PATCH /api/v2/contacts/{id}`.
+  `textable-sync/` uses them to name contacts after Briostack customers; see
+  its README.
 
 Not available with this token:
 
