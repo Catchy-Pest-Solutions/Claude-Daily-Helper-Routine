@@ -11,10 +11,18 @@
 // customer's ATS Texting contact, "First Last #<Briostack ID>"
 // (textable-sync/contacts.js; never blocks or fails the rest). Prints one
 // JSON line:
-//   {"text": "...", "email": "...", "log": "...", "contact": "...", "testMode": true|false}
+//   {"text": "...", "email": "...", "log": "...", "document": "...", "contact": "...", "testMode": true|false}
 // text: sent | scheduled | opted_out | skipped (no number) | failed: ...
 // email: sent | skipped (no address) | failed: ...
 // log: logged | logged (PDF not attached: ...) | skipped (--no-log) | failed: ...
+// document: uploaded | skipped (no PDF) | skipped (test mode) | skipped (preview)
+//   | skipped (--no-log) | failed: ...   (the quote PDF or booked Service
+//   Summary on the customer's Briostack Documents tab)
+// signature: set (N services) | already set | skipped (not booked)
+//   | skipped (no booked service) | skipped (test mode) | skipped (preview)
+//   | skipped (--no-log) | failed: ...   (booked customers: Briostack's
+//   "collect signature on next appointment" on their booked services, so the
+//   tech gets the agreement signed at the first visit, Daniel Dec 1)
 // contact: created | updated | unchanged | skipped (no phone) | skipped (preview)
 //   | skipped (--no-log) | failed: ...
 //
@@ -46,6 +54,37 @@ const TEST_PREFIX = '[AI FOLLOW-UP — TEST, not sent to customer]';
 const TEXTABLE = 'https://atscall-txb.textable.app/api/send';
 
 const isNull = (v) => v == null || v === '' || v === 'null';
+const SCRATCHED = new Set(['CSC_SCRATCH', 'CSC_CANCELLED', 'CSC_CANCELED']);
+
+// Booked customers (Daniel, Dec 1): turn on "collect signature on next
+// appointment" for each live booked service (not scratched, not a quote or
+// Leads Marketing), so the technician gets the service agreement signed at
+// the first visit if the e-sign email hasn't been signed. Never throws.
+async function requestSignature(brio, customerId, notBookedCategories = []) {
+  try {
+    const quote = new Set(notBookedCategories.map((c) => String(c).trim().toLowerCase()));
+    const services = (await brio.getServices(customerId)).filter((s) => !SCRATCHED.has(s.statusId) && !s.cancelDate && !quote.has(String(s.serviceCategoryName || '').trim().toLowerCase()));
+    if (!services.length) return 'skipped (no booked service)';
+    let set = 0;
+    for (const s of services) {
+      const full = await brio.getService(customerId, s.serviceId);
+      if (full?.collectSignatureOnNextAppointment === true) continue;
+      await brio.updateService(customerId, s.serviceId, { collectSignatureOnNextAppointment: true });
+      set++;
+    }
+    return set ? `set (${set} service${set > 1 ? 's' : ''})` : 'already set';
+  } catch (err) {
+    return `failed: ${err.message}`;
+  }
+}
+
+// The PDF's name in the email and in Briostack: a quote for unbooked leads,
+// a Service Summary for booked customers.
+function pdfNames(plan, sentAtMs) {
+  const kind = plan.booked === true ? 'Service Summary' : 'Your Quote';
+  const day = cal.easternIso(sentAtMs).slice(0, 10);
+  return { filename: `Catchy Pest Solutions - ${kind}.pdf`, documentName: `Catchy Pest Solutions - ${plan.booked === true ? 'Service Summary' : 'Quote'} ${day}.pdf` };
+}
 
 // Technician names (Daniel, Nov 4): a message may only name a technician on
 // config.json "technicians", spelled that way. Speech-to-text turns Dustin
@@ -114,7 +153,7 @@ function loadPlan(file) {
   for (const [k, v] of [['text.mediaUrl', text.mediaUrl], ['pdfUrl', plan.pdfUrl]]) {
     if (!isNull(v) && !/^https:\/\//.test(String(v))) throw new Error(`${k} must be an https link`);
   }
-  for (const [k, v] of [['email.attachPdf', email.attachPdf], ['email.inlineCard', email.inlineCard]]) {
+  for (const [k, v] of [['email.attachPdf', email.attachPdf], ['email.inlineCard', email.inlineCard], ['pdfPath', plan.pdfPath]]) {
     if (!isNull(v) && !fs.existsSync(String(v))) throw new Error(`${k} file not found: ${v}`);
   }
   let sendAtMs = null;
@@ -263,7 +302,7 @@ async function run(argv, deps = {}) {
   const brio = args['no-log'] && args.preview ? null : (deps.createBriostack || createBriostack)();
   const customer = brio ? await brio.getCustomer(plan.customerId) : null;
   const who = customerLabel(plan, customer);
-  const result = { text: 'skipped (no number)', email: 'skipped (no address)', log: args['no-log'] ? 'skipped (--no-log)' : 'skipped', contact: args['no-log'] ? 'skipped (--no-log)' : 'skipped', testMode: test };
+  const result = { text: 'skipped (no number)', email: 'skipped (no address)', log: args['no-log'] ? 'skipped (--no-log)' : 'skipped', document: args['no-log'] ? 'skipped (--no-log)' : 'skipped (no PDF)', signature: args['no-log'] ? 'skipped (--no-log)' : 'skipped (not booked)', contact: args['no-log'] ? 'skipped (--no-log)' : 'skipped', testMode: test };
 
   // Text.
   const textTo = isNull(text.to) ? null : `+1${normalizePhone(text.to)}`;
@@ -277,6 +316,9 @@ async function run(argv, deps = {}) {
   const subject = emailTo ? (test ? `[TEST for ${who}] ${email.subject.trim()}` : email.subject.trim()) : null;
   const card = isNull(email.inlineCard) ? null : fs.readFileSync(email.inlineCard);
   const pdf = isNull(email.attachPdf) ? null : fs.readFileSync(email.attachPdf);
+  // The same PDF goes on the Briostack Documents tab; plan.pdfPath covers a
+  // customer with no email (the text carries the link).
+  const docPdf = pdf || (isNull(plan.pdfPath) ? null : fs.readFileSync(plan.pdfPath));
   let html = null;
   if (emailTo) {
     html = render('email.html', {
@@ -293,10 +335,11 @@ async function run(argv, deps = {}) {
   if (args.preview) {
     if (textMessage) fs.writeFileSync(path.join(outDir, 'text-preview.txt'), `To: ${textRecipient}\nMedia: ${text.mediaUrl || 'none'}\nSend at: ${sendAtMs ? cal.easternIso(sendAtMs) : 'now'}\n\n${textMessage}\n`);
     if (html) fs.writeFileSync(path.join(outDir, 'email-preview.html'), html.replace('cid:catchy-logo', `file://${LOGO}`).replace('cid:quote-card', card ? `file://${path.resolve(email.inlineCard)}` : ''));
-    return { text: textMessage ? 'preview' : result.text, email: html ? 'preview' : result.email, log: 'skipped (preview)', contact: 'skipped (preview)', testMode: test };
+    return { text: textMessage ? 'preview' : result.text, email: html ? 'preview' : result.email, log: 'skipped (preview)', document: 'skipped (preview)', signature: 'skipped (preview)', contact: 'skipped (preview)', testMode: test };
   }
 
   const sentAtMs = Date.now();
+  const names = pdfNames(plan, sentAtMs);
   if (textTo) {
     result.text = await doSendText({ to: textRecipient, message: textMessage, mediaUrl: isNull(text.mediaUrl) ? null : text.mediaUrl, sendAtMs, from: config.textFrom });
   }
@@ -308,7 +351,7 @@ async function run(argv, deps = {}) {
     try {
       const inline = [{ cid: 'catchy-logo', filename: 'catchy-pest-solutions.png', mimeType: 'image/png', data: fs.readFileSync(LOGO) }];
       if (card) inline.push({ cid: 'quote-card', filename: 'your-quote.jpg', mimeType: 'image/jpeg', data: card });
-      const attachments = pdf ? [{ filename: 'Catchy Pest Solutions - Your Quote.pdf', mimeType: 'application/pdf', data: pdf }] : [];
+      const attachments = pdf ? [{ filename: names.filename, mimeType: 'application/pdf', data: pdf }] : [];
       await sendMail({
         fromName: `${plan.signedAs} at ${config.company.name}`,
         fromEmail: config.senderEmail,
@@ -354,7 +397,7 @@ async function run(argv, deps = {}) {
         }, emailId || phoneId);
         if (pdf && entry?.communicationId) {
           try {
-            await brio.uploadDocument(plan.customerId, entry.communicationId, { filename: 'Catchy Pest Solutions - Your Quote.pdf', mimeType: 'application/pdf', data: pdf });
+            await brio.uploadDocument(plan.customerId, entry.communicationId, { filename: names.filename, mimeType: 'application/pdf', data: pdf });
           } catch (err) {
             notes.push(`PDF not attached: ${err.status || err.message}`);
           }
@@ -364,6 +407,18 @@ async function run(argv, deps = {}) {
     } catch (err) {
       result.log = `failed: ${err.message}`;
     }
+    // The PDF on the customer's Documents tab (visible in their portal and to
+    // the techs). Not in test mode: nothing went to the customer.
+    if (docPdf && test) result.document = 'skipped (test mode)';
+    else if (docPdf) {
+      try {
+        await brio.uploadCustomerDocument(plan.customerId, { filename: names.filename, name: names.documentName, mimeType: 'application/pdf', data: docPdf });
+        result.document = 'uploaded';
+      } catch (err) {
+        result.document = `failed: ${err.message}`;
+      }
+    }
+    if (plan.booked === true) result.signature = test ? 'skipped (test mode)' : await requestSignature(brio, plan.customerId, config.notBookedCategories);
   }
   if (contactDone) result.contact = await contactDone;
   return result;
@@ -381,4 +436,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { run, syncContact, emailBlocks, loadPlan, technicianNameProblems, checkTechnicianNames, logContent, findUnknownContactMethod, createLogEntry, TEST_PREFIX, LIVE_PREFIX };
+module.exports = { run, syncContact, pdfNames, requestSignature, emailBlocks, loadPlan, technicianNameProblems, checkTechnicianNames, logContent, findUnknownContactMethod, createLogEntry, TEST_PREFIX, LIVE_PREFIX };

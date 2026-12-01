@@ -1,0 +1,28 @@
+{
+  "_about": "Key terms printed on every quote PDF and service summary (render.js). Fixed text: the routine never writes or changes terms. Taken from the Briostack Service Agreement's Additional Information and Terms & Conditions (Dec 1, 2026) and KNOWLEDGE_BASE.md Sections 0.7, 2 and 15. 'when' picks the options it applies to: always, recurring (a plan with a monthly charge), annual (a 12-month agreement). {monthly} is filled with the plan's monthly charge.",
+  "termsUrl": "https://catchypestsolutions.com/terms-and-conditions/",
+  "title": "Key terms",
+  "items": [
+    {
+      "when": "recurring",
+      "text": "After the first 3 months, service continues at {monthly} a month until you cancel."
+    },
+    {
+      "when": "annual",
+      "text": "12-month agreement: cancelling early has a $50 fee, plus any charges due in the next 30 days."
+    },
+    {
+      "when": "recurring",
+      "text": "Cancelling ongoing service takes 30 days' notice; charges due in those 30 days still apply."
+    },
+    {
+      "when": "always",
+      "text": "Cancel or reschedule a visit at least 24 business hours ahead (weekends don't count) at 828-826-2348, or there's a $75 fee."
+    },
+    {
+      "when": "always",
+      "text": "No cancellation fees of any kind if you change your mind before your first service."
+    }
+  ],
+  "fullTerms": "These are the main points, not every term. By scheduling a service with Catchy Pest Solutions, you agree to our terms and conditions at {termsUrl}."
+}

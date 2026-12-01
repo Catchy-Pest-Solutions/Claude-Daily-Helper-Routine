@@ -71,7 +71,36 @@ Read the **full history** at `transcript.path`, not just the summary. It lists t
 
 ## Step 3a. BOOKED
 
-Write a text and an email following PLAYBOOK Section 8 (Booked). No prices, discounts, quote card or PDF. Use the appointment date (and time window) only from `services[].appointmentDate`/`timeWindow`; if Briostack has no date, don't state one. Name the technician only as KB 0.8 allows: the rep clearly said who's coming, the name is on `config.json` `technicians` (Aaron, Sidney, Steve, Max, Dustin, Joey), spelled that way ("Justin" on the call is Dustin, "Sydney" is Sidney); otherwise "the tech." Include their program's video (PLAYBOOK Section 6). Skip to Step 4.
+Write a text and an email following PLAYBOOK Section 8 (Booked). No prices, discounts or quote card in the messages. Use the appointment date (and time window) only from `services[].appointmentDate`/`timeWindow`; if Briostack has no date, don't state one. Name the technician only as KB 0.8 allows: the rep clearly said who's coming, the name is on `config.json` `technicians` (Aaron, Sidney, Steve, Max, Dustin, Joey), spelled that way ("Justin" on the call is Dustin, "Sydney" is Sidney); otherwise "the tech." Include their program's video (PLAYBOOK Section 6).
+
+**Service Summary PDF** (Daniel, Dec 1): a one-page record of what they booked and the key terms (monthly charge, 30 days' notice, the early cancellation fee on a 12-month agreement, the $75 late-change fee, the terms link). It goes on the confirmation email, and on the Briostack Documents tab. Write `$S/quote.json`:
+```json
+{
+  "booked": true,
+  "firstName": "Tom",
+  "customerName": "Tom Smith",
+  "serviceAddress": "45 Ridge Rd, Weaverville, NC 28787",
+  "preparedBy": "Shelley",
+  "confirmedAt": "call.start, or leave it out",
+  "firstServiceDate": "services[].appointmentDate or null",
+  "timeWindow": "services[].timeWindow or null",
+  "concern": "Wasps under the deck",
+  "options": [{ "name": "HomeShield - Signature Pest Control", "includes": [], "schedule": "...", "guarantee": "...", "price": "$347", "priceNote": "12-month agreement" }],
+  "discount": null
+}
+```
+- **One option: the service they booked**, with its Briostack service name and `services[].price`. The price has to be what the rep told them on the call. If the call and Briostack disagree, leave the PDF out.
+- `priceNote`: "12-month agreement" or "No annual commitment" from the call and the price ($347 Signature is the 12-month price, $397 is no annual commitment; KB Section 16), or "One visit". Briostack's contract fields don't say this reliably. If you can't tell which it is, leave the PDF out: the key terms depend on it.
+- `confirmedAt` only when the call clearly shows the customer agreeing to the service ("yes, let's do it"). It prints "Confirmed by phone with [rep] on [date] at [time]." Booked by text or with a vague yes: leave it out ("Booked with [rep] on [date]").
+- `firstServiceDate`/`timeWindow` only from `services[]`; null if Briostack has no date.
+- Never write the terms. `render.js` prints the fixed key terms from `terms.json`.
+- Only the main programs and the One Time Service have a summary (`programs.json`). For anything else (WDIR, inspection, bed bugs, bats, commercial), `render.js` fails: send the confirmation without a PDF and say so in Daniel's Slack copy.
+
+Then run:
+```
+node daily-routine/lead-followup/render.js --quote $S/quote.json --out $S
+```
+It prints `pdfPath` and `pdfUrl` (no card). Put `pdfPath` in `email.attachPdf` and `plan.pdfPath`, and `pdfUrl` in `plan.pdfUrl`. With no email on the record, add "Here's a summary of your service: [pdfUrl]" to the text. Skip to Step 4.
 
 ## Step 3b. UNBOOKED
 
@@ -152,6 +181,7 @@ Fix anything that fails. If you can't fix it, Slack Daniel and stop.
 - Every fact traces to the call, Briostack or the knowledge base. Nothing invented.
 - Prices: correct, whole dollars, identical everywhere, ongoing charge as "a month."
 - One discount at most (the 10% or the rep's own discount, never both) plus at most one other tool. No discount or pitch for booked customers. No prices or discount in a note.
+- Booked Service Summary: the service and price match the call and Briostack, `priceNote` matches the call, and "Confirmed by phone" only appears when the call shows a clear yes. If any of it is in doubt, send without the PDF.
 - No banned words: safe, non-toxic, harmless, chemical-free, all-natural, "every 4 weeks", guaranteed or automatic refund, fake urgency.
 - No video Briostack already sends this lead (PLAYBOOK Section 6).
 - Text length: 40–110 words unbooked, 25–70 booked, 20–60 note. Unbooked ends with the either/or close and a quick reply.
@@ -172,16 +202,19 @@ Write `$S/plan.json`:
   "text": { "to": "+18285551234", "body": "", "mediaUrl": "cardUrl or null", "sendAt": "schedule.textSendAt or null" },
   "email": { "to": "customer@email.com", "subject": "", "bodyText": "plain paragraphs separated by blank lines, ending with the signature", "attachPdf": "pdfPath or null", "inlineCard": "cardPath or null" },
   "summary": "One line for the Briostack log: booked/unbooked/note, objection, options and prices, discount, tool used (for a note: why a note)",
-  "pdfUrl": "pdfUrl or null"
+  "pdfUrl": "pdfUrl or null",
+  "pdfPath": "pdfPath or null"
 }
 ```
 `text.to` is `customer.mobile` and `email.to` is `customer.email`; set one to null only when that contact is missing from the record. Then run:
 ```
 node daily-routine/lead-followup/send.js --plan $S/plan.json
 ```
-It sends the text (Textable, from 828-263-4804, scheduled if `sendAt` is set) and the email (Gmail API, from office@ as "[signedAs] at Catchy Pest Solutions," branded template), logs both on the customer's Briostack Communications tab, and creates or updates the customer's ATS Texting contact, named "First Last #<Briostack ID>". It handles test mode. It prints one JSON line: `text` (sent, scheduled, opted_out, skipped (no number), failed: ...), `email` (sent, skipped (no address), failed: ...), `log` (logged, logged (PDF not attached: ...), failed: ...), `contact` (created, updated, unchanged, skipped (no phone), failed: ...) and `testMode`.
+It sends the text (Textable, from 828-263-4804, scheduled if `sendAt` is set) and the email (Gmail API, from office@ as "[signedAs] at Catchy Pest Solutions," branded template), logs both on the customer's Briostack Communications tab, adds the quote PDF or Service Summary to the customer's Briostack Documents tab, and creates or updates the customer's ATS Texting contact, named "First Last #<Briostack ID>". It handles test mode. It prints one JSON line: `text` (sent, scheduled, opted_out, skipped (no number), failed: ...), `email` (sent, skipped (no address), failed: ...), `log` (logged, logged (PDF not attached: ...), failed: ...), `document` (uploaded, skipped (no PDF), skipped (test mode), failed: ...: the PDF on the Briostack Documents tab), `signature` (booked customers: set (N services), already set, skipped (...), failed: ...: Briostack's "collect signature on next appointment", so the tech gets the service agreement signed at the first visit), `contact` (created, updated, unchanged, skipped (no phone), failed: ...) and `testMode`.
 
 - Text `opted_out` (the customer texted STOP before): normal. Never retry. Mention it in your summary.
+- `document` `failed: ...`: the PDF isn't on the Documents tab (it still went out by email and is on the log entry). Add one line to Daniel's Slack message. Don't retry.
+- `signature` `failed: ...`: the tech won't be prompted for a signature at the first visit. Add one line to Daniel's Slack message so the office can turn it on in Briostack. Don't retry.
 - `contact` `failed: ...`: the ATS Texting contact wasn't named. It never stops the run and nothing else needs doing: add it as a one-line note to Daniel's Slack message ("ATS Texting contact not named: ..."). Don't retry it.
 - **Permission denied** (the `send.js` command itself is blocked, so it never ran): nothing went out. Don't retry it and don't look for another way to send. Send Daniel the **Send blocked** notification (Step 7) and stop. He opens the run in the Claude app and replies there; then follow **Sending after Daniel replies** below.
 - Any other failure: Slack Daniel with what failed. Don't retry a send that may have gone through.
@@ -204,6 +237,6 @@ Send direct messages with the Slack connector (except **Send blocked**, which is
 - **Send blocked** (Daniel, Nov 10: a Claude app notification, not Slack): send it with the PushNotification tool, inside `<routine_summary>` tags. First sentence (the phone banner): "SEND BLOCKED: follow-up for [customer name] not sent. Open this run and reply "send it" to send." Then: phone, Briostack ID, booked/unbooked/note, signed as, that nothing was sent or logged, the text message itself as a quote (plus the email subject, if there is one), and the card and PDF links. Also end your reply in the run with the same details, so he can read them when he opens it.
 - **Skipped or failed:** 2–3 lines: customer name, phone, Briostack ID, what happened, and that nothing was sent. Example: "New customer Karen Smith, (828) 555-0100, Briostack 12345: no matching call in ATS. Phone may be mistyped. Nothing sent."
 - **Commercial lead:** the information for an individual quote: business and contact name, address, phone, email, Briostack ID, the pest problem and where, what the rep quoted or booked, and the next step promised on the call. End with what was sent (the note, quoted) or "Nothing sent."
-- **Sent:** customer name, phone, Briostack ID, booked/unbooked/note (for a note, why), signed as (and `signer.reason` if there was no conversation), options and prices (and discount) if unbooked, whether the text was scheduled or opted out, then the text message itself as a quote. If you sent an Email check, say so in one line. If `contact` was `failed: ...`, add one line with the reason.
+- **Sent:** customer name, phone, Briostack ID, booked/unbooked/note (for a note, why), signed as (and `signer.reason` if there was no conversation), options and prices (and discount) if unbooked, whether the text was scheduled or opted out, then the text message itself as a quote. If you sent an Email check, say so in one line. If `contact` was `failed: ...`, add one line with the reason. For booked: whether the Service Summary went out (and if not, why), whether it says "Confirmed by phone", and the `signature` result.
 
 **Email check** (to the rep, Daniel, Oct 27): when the email the customer spelled on the call differs from the one in Briostack, message the rep who entered the record: `createdBy.name` when `createdBy.person` is true, otherwise `call.staff`. Their Slack user ID is in `config.json` `slackUserIds`. Ask them to double-check the email in Briostack and spell out both versions, for example: "Hi Shelley, can you double-check the email for Karen Smith (Briostack 12345)? On the call she spelled karensmith88@gmail.com, but Briostack has karensmtih88@gmail.com. Today's follow-up email went to the Briostack one." If the rep has no Slack ID there, or test mode is on, send it to Daniel instead.

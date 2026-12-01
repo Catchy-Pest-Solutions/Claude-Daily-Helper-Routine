@@ -1,0 +1,22 @@
+{
+  "booked": true,
+  "firstName": "Tom",
+  "customerName": "Tom Sample",
+  "serviceAddress": "45 Ridge Rd, Weaverville, NC 28787",
+  "preparedBy": "Shelley",
+  "confirmedAt": "2026-12-01T09:14:00-05:00",
+  "firstServiceDate": "2026-12-03",
+  "timeWindow": "8–10 AM",
+  "concern": "Wasps under the deck and spiders in the garage",
+  "options": [
+    {
+      "name": "HomeShield - Signature Pest Control",
+      "includes": [],
+      "schedule": "First two treatments 2 weeks apart, then preventive visits about every 10 weeks",
+      "guarantee": "Free return visits as needed; money-back guarantee on annual plans",
+      "price": "$347",
+      "priceNote": "12-month agreement"
+    }
+  ],
+  "discount": null
+}
