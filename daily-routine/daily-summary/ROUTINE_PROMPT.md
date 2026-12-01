@@ -633,6 +633,19 @@ For each job below, please check in Briostack: all traps removed (cage, mole, ki
 (The "← Section X" labels are for these instructions only — don't include them
 in the message.)
 
+### Step 9B — Texting contacts (silent)
+
+After the messages are out, name new and changed customers in the ATS Texting
+inbox (see `daily-routine/textable-sync/README.md`). From the repo root:
+
+```
+node daily-routine/textable-sync/sync.js --apply --days 4
+```
+
+It prints one JSON line. Post nothing about it. Only if the line has `"error"`
+or `"failed"` above 0, include it in the Step 10 note to Daniel (e.g. "Texting
+contact sync: 3 of 12 failed: <firstFailures>"). Safe to re-run.
+
 ### Step 10 — If anything failed
 
 If a Briostack call fails or returns an error, don't stop the whole routine.

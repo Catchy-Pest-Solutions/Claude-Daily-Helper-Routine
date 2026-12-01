@@ -22,6 +22,9 @@ Reference docs, read the relevant one before touching an integration:
 - `daily-routine/payroll/README.md`: the Thursday 6 PM commission payroll
   (technician 6% production split by clock hours, office 4% on initials,
   Slack DMs after Daniel approves). Instructions: `payroll/ROUTINE_PROMPT.md`.
+- `daily-routine/textable-sync/README.md`: names ATS Texting contacts
+  "First Last #<Briostack ID>" from Briostack customers (backfill, daily
+  sync in the daily summary, `syncCustomerContact` for other scripts).
 - `daily-routine/daily-summary/ROUTINE_PROMPT.md`: the daily technician
   briefing, office check-list, trap counts and same-address add-on tasks
   (Briostack API + Slack). Change the routine by editing this file.
