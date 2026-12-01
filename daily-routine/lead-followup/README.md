@@ -19,7 +19,7 @@ Briostack "new customer" webhook
   -> routine follows ROUTINE_PROMPT.md:
        prepare.js  -> lead.json + transcript.txt   (read the call, decide)
        render.js   -> quote card JPG + PDF on Drive (unbooked only)
-       send.js     -> text + email + Briostack log
+       send.js     -> text + email + Briostack log + ATS Texting contact
 ```
 
 The scripts do all of the API work, so a run only reads the call, decides,
@@ -35,7 +35,7 @@ and writes the messages. Claude never writes HTML or calls an API by hand.
 | `config.json` | Test mode, test recipients, Slack IDs (Daniel, and the reps for email checks), technician roster (`send.js` refuses a message naming a tech not on it), links, Drive folder, timings. No secrets |
 | `prepare.js` | Step 1: gathers the customer, services, call and transcript |
 | `render.js` | Step 3b: quote card + PDF, uploaded and shared |
-| `send.js` | Step 5: text, email and Briostack log |
+| `send.js` | Step 5: text, email, Briostack log and the customer's ATS Texting contact |
 | `templates/` | `card.html` (1080 wide, 1350-1620 tall picture), `quote.html` (letter PDF), `email.html` |
 | `programs.json` | What each program's first fee covers: the fixed lines on the card and PDF (Daniel, Nov 10) |
 | `assets/` | `logo.png` (trimmed, transparent), smaller copies for print and email |
@@ -213,15 +213,31 @@ node daily-routine/lead-followup/send.js --plan $S/plan.json [--no-log] [--previ
   `[AI FOLLOW-UP — TEST, not sent to customer]`. Those entries land on the
   real customer's Communications tab on purpose: the office sees what would
   have gone out, and duplicate protection keeps working.
-- `--no-log` skips Briostack (testing). `--preview` writes
-  `text-preview.txt` and `email-preview.html` next to the plan and sends
-  nothing.
+- **ATS Texting contact** (Daniel, Dec 1): after the text step, creates or
+  updates the contact for the customer's primary phone in ATS Texting,
+  named `First Last #<Briostack ID>`, from the Briostack record send.js
+  already fetched (`syncCustomerContact` in `../textable-sync/contacts.js`;
+  naming and overwrite rules in `../textable-sync/README.md`: hand-typed
+  names, existing emails, notes and opt-outs are never touched). It runs
+  in test mode too, because a contact name is internal and isn't sent to
+  anyone. It runs alongside the email and log and never throws, so it can't
+  hold up or fail the text, email or log. Credentials are the same
+  `TEXTABLE_ACCOUNT_UID` / `TEXTABLE_API_TOKEN` as the text, but they must be
+  in the environment, not only a network secret: the contacts API needs the
+  account UID in the request body (without them: `failed: no Textable
+  credentials ...`).
+- `--no-log` skips Briostack and the contact (testing). `--preview` writes
+  `text-preview.txt` and `email-preview.html` next to the plan and sends or
+  writes nothing else.
 
 Prints one JSON line, e.g.
-`{"text":"sent","email":"sent","log":"logged","testMode":true}`. Text:
-`sent`, `scheduled`, `opted_out`, `skipped (no number)` or `failed: ...`.
-Email: `sent`, `skipped (no address)` or `failed: ...`. Log: `logged`,
-`logged (PDF not attached: ...)`, `skipped (--no-log)` or `failed: ...`.
+`{"text":"sent","email":"sent","log":"logged","contact":"created","testMode":true}`.
+Text: `sent`, `scheduled`, `opted_out`, `skipped (no number)` or
+`failed: ...`. Email: `sent`, `skipped (no address)` or `failed: ...`. Log:
+`logged`, `logged (PDF not attached: ...)`, `skipped (--no-log)` or
+`failed: ...`. Contact: `created`, `updated`, `unchanged`,
+`skipped (no phone)`, `skipped (preview)`, `skipped (--no-log)` or
+`failed: ...`.
 
 ## Environment variables (add to the routine's cloud environment)
 
@@ -230,7 +246,7 @@ Email: `sent`, `skipped (no address)` or `failed: ...`. Log: `logged`,
 | `BRIOSTACK_API_KEY` | prepare, send | Already set. Its user must be an admin to create the webhook |
 | `ATS_USERNAME`, `ATS_PASSWORD` | prepare | Already set |
 | `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN` | prepare, render, send | Already set. office@'s token with `gmail.send`, `gmail.readonly` (voicemails) and `drive.file` scopes |
-| `TEXTABLE_ACCOUNT_UID`, `TEXTABLE_API_TOKEN` | send | Set (as `Textable_Account_UID` / `Textable_Token`; names are matched ignoring case, and `TEXTABLE_USER_ID` / `TEXTABLE_TOKEN` also work). Or store them as a network secret for `atscall-txb.textable.app` (header `Authorization`, prefix `Bearer`, value `ACCOUNT_UID:TOKEN`) |
+| `TEXTABLE_ACCOUNT_UID`, `TEXTABLE_API_TOKEN` | send (text and contact) | Set (as `Textable_Account_UID` / `Textable_Token`; names are matched ignoring case, and `TEXTABLE_USER_ID` / `TEXTABLE_TOKEN` also work). Or store them as a network secret for `atscall-txb.textable.app` (header `Authorization`, prefix `Bearer`, value `ACCOUNT_UID:TOKEN`) |
 | `CHROME_PATH` | render | Optional |
 
 The routine also needs the **Slack connector** (Step 7 messages Daniel).

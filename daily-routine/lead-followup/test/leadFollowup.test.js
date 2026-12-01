@@ -467,3 +467,73 @@ test('technician names: only roster names, spelled the roster way', () => {
   // The shipped config has the roster.
   assert.deepStrictEqual(require('../config.json').technicians, roster);
 });
+
+test('send: names the ATS Texting contact after the text, skips it on preview, and a failure never touches the text', async () => {
+  const os = require('node:os');
+  const { run } = require('../send');
+  const config = { ...JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'config.json'), 'utf8')) };
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'send-contact-'));
+  const planFile = path.join(dir, 'plan.json');
+  fs.writeFileSync(planFile, JSON.stringify({
+    customerId: '19949',
+    signedAs: 'Shelley',
+    booked: false,
+    text: { to: '+18285550100', body: 'Hi Karen, it\'s Shelley from Catchy Pest.', mediaUrl: null, sendAt: null },
+    email: null,
+    summary: 'note',
+    pdfUrl: null,
+  }));
+  const customer = { customerId: '19949', firstName: 'Karen ', lastName: 'Smith', primaryPhone: { number: '+18285550100', contactMethodId: '5' } };
+  const logged = [];
+  const brio = () => ({
+    getCustomer: async () => customer,
+    listCommunications: async () => [],
+    createCommunication: async (id, body) => {
+      logged.push(body);
+      return { communicationId: 'c1' };
+    },
+  });
+  const texts = [];
+  const sendText = async (t) => {
+    texts.push(t);
+    return 'sent';
+  };
+  const contacts = { found: [], created: [], updated: [] };
+  const client = {
+    findExisting: async (phones) => {
+      contacts.found.push(...phones);
+      return {};
+    },
+    create: async (phone, fields) => contacts.created.push({ phone, fields }),
+    update: async (id, fields) => contacts.updated.push({ id, fields }),
+  };
+
+  // Created, in test mode too: the name is internal.
+  const created = await run(['--plan', planFile], { config: { ...config, testMode: true }, createBriostack: brio, sendText, contactsClient: () => client });
+  assert.strictEqual(created.text, 'sent');
+  assert.strictEqual(created.contact, 'created');
+  assert.strictEqual(created.log, 'logged');
+  assert.deepStrictEqual(contacts.created, [{ phone: '8285550100', fields: { full_name: 'Karen Smith #19949' } }]);
+
+  // --preview sends and writes nothing: no text, no contact lookup, no log.
+  const before = { texts: texts.length, found: contacts.found.length, logged: logged.length };
+  const preview = await run(['--plan', planFile, '--preview'], { config: { ...config, testMode: true }, createBriostack: brio, sendText, contactsClient: () => client });
+  assert.strictEqual(preview.contact, 'skipped (preview)');
+  assert.deepStrictEqual({ texts: texts.length, found: contacts.found.length, logged: logged.length }, before);
+
+  // --no-log: no Briostack record, so no contact either.
+  const noLog = await run(['--plan', planFile, '--no-log'], { config: { ...config, testMode: true }, createBriostack: brio, sendText, contactsClient: () => client });
+  assert.strictEqual(noLog.contact, 'skipped (--no-log)');
+  assert.strictEqual(contacts.found.length, before.found);
+
+  // Textable contacts failing (or no credentials) leaves the text and log alone.
+  const broken = { findExisting: async () => { throw new Error('Textable POST contacts -> 500 boom'); } };
+  const failed = await run(['--plan', planFile], { config: { ...config, testMode: false }, createBriostack: brio, sendText, contactsClient: () => broken });
+  assert.strictEqual(failed.text, 'sent');
+  assert.strictEqual(failed.log, 'logged');
+  assert.match(failed.contact, /^failed: Textable POST contacts -> 500 boom/);
+  const noCreds = await run(['--plan', planFile], { config: { ...config, testMode: false }, createBriostack: brio, sendText, contactsClient: () => { throw new Error('no Textable credentials'); } });
+  assert.strictEqual(noCreds.text, 'sent');
+  assert.strictEqual(noCreds.contact, 'failed: no Textable credentials');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
