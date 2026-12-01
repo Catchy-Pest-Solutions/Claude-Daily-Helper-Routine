@@ -1,5 +1,7 @@
 #!/usr/bin/env node
-// Quote card picture + quote PDF for an unbooked lead (ROUTINE_PROMPT Step 3b).
+// Quote card picture + quote PDF for an unbooked lead (ROUTINE_PROMPT Step 3b),
+// or, with "booked": true in quote.json, a one-page Service Summary PDF for a
+// booked customer (no card). Both carry the fixed key terms from terms.json.
 //
 //   node render.js --quote $S/quote.json --out $S [--no-upload]
 //
@@ -9,7 +11,14 @@
 // with the link", and prints one JSON line:
 //   {"cardPath","pdfPath","cardUrl","pdfUrl"}
 // cardUrl is the lh3 picture link Textable can fetch; pdfUrl is the normal
-// Drive share link. --no-upload skips Drive (local design checks only).
+// Drive share link. A booked summary has no card (cardPath/cardUrl null).
+// --no-upload skips Drive (local design checks only).
+//
+// Booked summary fields in quote.json: "booked": true, one option (the
+// service they booked, at the Briostack price), "discount": null,
+// "firstServiceDate" (YYYY-MM-DD) and "timeWindow" from lead.json, and
+// "confirmedAt" (the main call's start) only when the call clearly shows the
+// customer agreed. No closeDays.
 require('./lib/proxy');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -21,6 +30,7 @@ const google = require('./lib/google');
 const CARD = { width: 1080, minHeight: 1350, maxHeight: 1620, maxBytes: 300 * 1024 };
 const LOGO = path.join(__dirname, 'assets', 'logo-print.png');
 const PROGRAMS = JSON.parse(fs.readFileSync(path.join(__dirname, 'programs.json'), 'utf8')).programs;
+const TERMS = JSON.parse(fs.readFileSync(path.join(__dirname, 'terms.json'), 'utf8'));
 
 // The program an option is for, from its name ("HomeShield - Critter Control",
 // "One Time Service"...). The card's "what your first fee covers" lines come
@@ -55,6 +65,39 @@ function money(value, field) {
 
 function longDate(ms = Date.now()) {
   return new Date(ms).toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'long', day: 'numeric', year: 'numeric' });
+}
+
+// The key terms for these options, from terms.json (fixed text, never from
+// quote.json). A term that applies to only some options is prefixed with
+// their labels ("Option A: ..."). {monthly} is the plan's monthly charge.
+function keyTerms(opts, terms = TERMS) {
+  const applies = (when, o) => when === 'always' || (when === 'recurring' && Boolean(o.monthly)) || (when === 'annual' && /12-month/i.test(o.term));
+  const out = [];
+  for (const item of terms.items) {
+    const matching = opts.filter((o) => applies(item.when, o));
+    if (!matching.length) continue;
+    const monthlies = [...new Set(matching.map((o) => o.monthly).filter(Boolean))];
+    let text = item.text.replace('{monthly}', monthlies.length === 1 ? monthlies[0] : 'the monthly charge shown above');
+    if (matching.length < opts.length) text = `${matching.map((o) => o.label).join(' and ')}: ${text}`;
+    out.push(text);
+  }
+  return out;
+}
+
+// "2026-12-01T09:14:00-05:00" -> "December 1, 2026 at 9:14 AM"
+function longDateTime(iso) {
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) throw new Error(`confirmedAt isn't a time: ${JSON.stringify(iso)}`);
+  const time = new Date(ms).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' });
+  return `${longDate(ms)} at ${time}`;
+}
+
+// "2026-12-03" (+ "8–10 AM") -> "Thursday, December 3, arriving 8–10 AM"
+function serviceDay(ymd, window) {
+  if (!ymd) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(ymd))) throw new Error(`firstServiceDate must be YYYY-MM-DD: ${JSON.stringify(ymd)}`);
+  const day = new Date(`${ymd}T12:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' });
+  return window ? `${day}, arriving ${String(window).trim()}` : day;
 }
 
 // ["tomorrow", "Thursday"] -> "tomorrow or Thursday"
@@ -94,6 +137,7 @@ function viewModel(quote, config) {
       wasPrice: wasPrice && wasPrice !== price ? wasPrice : null,
       priceNote: o.priceNote || null,
       term: o.priceNote || '',
+      monthly: covers.length && /^Then (\$[\d,]+) a month/.test(covers[covers.length - 1]) ? covers[covers.length - 1].match(/^Then (\$[\d,]+)/)[1] : null,
     };
   });
   // Card: options for the same program with the same lines (annual vs. no
@@ -109,10 +153,26 @@ function viewModel(quote, config) {
   }
   for (const o of opts) if (o.term.length > 60) throw new Error(`priceNote is too long for the card (keep it to the agreement, e.g. "12-month agreement"): ${o.term}`);
   if (discount && opts.some((o) => !o.wasPrice)) throw new Error('a discount needs wasPrice on every option');
+  const booked = quote.booked === true;
+  if (booked && opts.length !== 1) throw new Error('a booked service summary has exactly one option: the service they booked');
+  if (booked && discount) throw new Error('booked customers get no discount (KB 0.3)');
   const closeDays = Array.isArray(quote.closeDays) ? quote.closeDays.filter(Boolean) : [];
-  if (!closeDays.length) throw new Error('quote.json has no closeDays');
+  if (!booked && !closeDays.length) throw new Error('quote.json has no closeDays');
+  // Booked: "Confirmed by phone with Shelley on December 1, 2026 at 9:14 AM",
+  // only when the call clearly shows the customer agreed (ROUTINE_PROMPT).
+  const confirmation = booked && quote.confirmedAt && quote.preparedBy ? `Confirmed by phone with ${quote.preparedBy} on ${longDateTime(quote.confirmedAt)}.` : null;
+  if (booked) opts[0].label = 'Your service';
   const firstName = String(quote.firstName || '').trim();
   return {
+    booked,
+    docTitle: booked ? 'Service Summary' : 'Your Quote',
+    preparedByLabel: booked ? 'Booked with' : 'Prepared by',
+    firstService: booked ? serviceDay(quote.firstServiceDate, quote.timeWindow) : null,
+    confirmation,
+    keyTerms: keyTerms(opts),
+    termsTitle: TERMS.title,
+    fullTerms: TERMS.fullTerms.replace('{termsUrl}', TERMS.termsUrl),
+    termsUrl: TERMS.termsUrl,
     logoUrl: `file://${LOGO}`,
     title: firstName ? `Your quote, ${firstName}` : 'Your quote',
     customerName: String(quote.customerName || '').trim() || firstName || 'Valued customer',
@@ -143,6 +203,7 @@ async function renderFiles(vm, outDir) {
 
   const chrome = await launch();
   try {
+    if (vm.booked) return { cardPath: null, pdfPath: await renderPdf(chrome, quoteHtml, pdfPath) };
     const card = await chrome.open(cardHtml, { width: CARD.width, height: CARD.maxHeight });
     // The card is as tall as its content needs, between minHeight and
     // maxHeight (two Critter options need the most room, one option the least).
@@ -168,28 +229,37 @@ async function renderFiles(vm, outDir) {
     fs.writeFileSync(cardPath, jpg);
     await card.close();
 
-    const page = await chrome.open(quoteHtml, { width: 816, height: 1056 });
-    let pdf = await page.pdf();
-    let pages = pdfPageCount(pdf);
-    if (pages > 1) {
-      await page.evaluate(`document.body.classList.add('compact')`);
-      const compact = await page.pdf();
-      if (pdfPageCount(compact) < pages) {
-        pdf = compact;
-        pages = pdfPageCount(compact);
-      }
-    }
-    if (pages > 2) throw new Error(`quote PDF is ${pages} pages; shorten the includes lists`);
-    fs.writeFileSync(pdfPath, pdf);
-    await page.close();
-    return { cardPath, pdfPath, cardBytes: jpg.length, cardHeight: height, pdfPages: pages };
+    await renderPdf(chrome, quoteHtml, pdfPath);
+    return { cardPath, pdfPath, cardBytes: jpg.length, cardHeight: height };
   } finally {
     await chrome.close();
   }
 }
 
+async function renderPdf(chrome, quoteHtml, pdfPath) {
+  const page = await chrome.open(quoteHtml, { width: 816, height: 1056 });
+  let pdf = await page.pdf();
+  let pages = pdfPageCount(pdf);
+  if (pages > 1) {
+    await page.evaluate(`document.body.classList.add('compact')`);
+    const compact = await page.pdf();
+    if (pdfPageCount(compact) < pages) {
+      pdf = compact;
+      pages = pdfPageCount(compact);
+    }
+  }
+  if (pages > 2) throw new Error(`quote PDF is ${pages} pages; shorten the includes lists`);
+  fs.writeFileSync(pdfPath, pdf);
+  await page.close();
+  return pdfPath;
+}
+
 async function upload(files, config) {
   if (!config.driveFolderId) throw new Error('config.json has no driveFolderId');
+  if (!files.cardPath) {
+    const id = await google.uploadShared({ folderId: config.driveFolderId, name: google.randomName('Catchy-Pest-Service-Summary', 'pdf'), mimeType: 'application/pdf', data: fs.readFileSync(files.pdfPath) });
+    return { cardUrl: null, pdfUrl: google.shareUrl(id) };
+  }
   const cardId = await google.uploadShared({
     folderId: config.driveFolderId,
     name: google.randomName('quote-card', 'jpg'),
@@ -225,4 +295,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { viewModel, money, orList, longDate, programFor, coverLines };
+module.exports = { viewModel, money, orList, longDate, programFor, coverLines, keyTerms, serviceDay };

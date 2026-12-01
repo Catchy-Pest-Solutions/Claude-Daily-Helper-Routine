@@ -21,6 +21,11 @@
 //   communicationTypeId, date, contactMethods [{contactMethodId}] adds an
 //   entry that only shows on the Communications tab and sends nothing.
 //   POST .../communications/{cid}/documents (multipart) attaches a file.
+// - Documents: POST customers/{id}/documents (multipart file, name,
+//   isVisibleToCustomer, isVisibleToTechnician) adds a file to the Documents
+//   tab. Briostack's own Service Agreement PDF is there too (documentTypeId
+//   SERVICE_AGREEMENT). The API has no e-signature or send-agreement call
+//   (openapi.json at /api-docs, checked Dec 1, 2026).
 // - Webhooks: GET/POST webhooks, PATCH webhooks/{id}; no DELETE. Needs a key
 //   whose user is an administrator.
 const { requireEnv } = require('./env');
@@ -90,6 +95,17 @@ function createBriostack({ apiKey = requireEnv(['BRIOSTACK_API_KEY']).BRIOSTACK_
       const form = new FormData();
       form.append('file', new Blob([data], { type: mimeType }), filename);
       return call('POST', `customers/${id}/communications/${cid}/documents`, { form });
+    },
+    // POST customers/{id}/documents (multipart: file, name, isVisibleToCustomer,
+    // isVisibleToTechnician). Shows on the customer's Documents tab and in the
+    // customer portal. A document with the same name is deactivated.
+    uploadCustomerDocument: (id, { filename, name, mimeType, data, visibleToCustomer = true, visibleToTechnician = true }) => {
+      const form = new FormData();
+      form.append('file', new Blob([data], { type: mimeType }), filename);
+      if (name) form.append('name', name);
+      form.append('isVisibleToCustomer', String(visibleToCustomer));
+      form.append('isVisibleToTechnician', String(visibleToTechnician));
+      return call('POST', `customers/${id}/documents`, { form });
     },
     listEmployees: () => list('employees?limit=100'),
     // Open tasks for the whole account (a dozen or so); filtering by

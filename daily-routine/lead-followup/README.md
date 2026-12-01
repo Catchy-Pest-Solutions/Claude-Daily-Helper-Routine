@@ -34,10 +34,11 @@ and writes the messages. Claude never writes HTML or calls an API by hand.
 | `PLAYBOOK.md` | Reading the call, objections, tools, voice, message shapes |
 | `config.json` | Test mode, test recipients, Slack IDs (Daniel, and the reps for email checks), technician roster (`send.js` refuses a message naming a tech not on it), links, Drive folder, timings. No secrets |
 | `prepare.js` | Step 1: gathers the customer, services, call and transcript |
-| `render.js` | Step 3b: quote card + PDF, uploaded and shared |
+| `render.js` | Step 3b: quote card + PDF, uploaded and shared. Step 3a: the booked Service Summary PDF |
 | `send.js` | Step 5: text, email, Briostack log and the customer's ATS Texting contact |
 | `templates/` | `card.html` (1080 wide, 1350-1620 tall picture), `quote.html` (letter PDF), `email.html` |
 | `programs.json` | What each program's first fee covers: the fixed lines on the card and PDF (Daniel, Nov 10) |
+| `terms.json` | The key terms on every quote PDF and booked Service Summary (Daniel, Dec 1). Fixed text; the routine never writes terms |
 | `assets/` | `logo.png` (trimmed, transparent), smaller copies for print and email |
 | `relay/Code.gs` | The Apps Script relay between Briostack and the routine |
 | `lib/` | Shared code (Briostack, Google, Chromium, schedule, templates) |
@@ -166,7 +167,21 @@ picture). `pdfUrl` is the normal Drive share link.
   name; two options for the same program share one box. If it doesn't fit, it
   switches to a compact layout, then fails with a message saying what to
   shorten. An option name that matches no program fails too.
-- PDF: letter, one page (two at most, else it fails).
+- PDF: letter, one page (two at most, else it fails). Every PDF ends with
+  the **Key terms** box from `terms.json` (Daniel, Dec 1): monthly charge
+  from month 4, the 12-month early cancellation fee, 30 days' notice, the
+  $75 late-change fee, no fees before the first service, and the
+  terms-and-conditions link. Each line shows only for the options it
+  applies to (`when`: `recurring` = a plan with a monthly charge, `annual` =
+  `priceNote` says 12-month); a line for only some options starts
+  "Option A:". The terms come from Briostack's Service Agreement text.
+- **Booked Service Summary** (`"booked": true`): one option (the service
+  they booked), no discount, no card. Title "Service Summary", the first
+  service day and window (`firstServiceDate`, `timeWindow`), and "Confirmed
+  by phone with [rep] on [date] at [time]" when `confirmedAt` is set (else
+  "Booked with [rep] on [date]"). The next step says we'll email the
+  service agreement to sign and to call or text if anything doesn't match.
+  Prints `cardPath`/`cardUrl` null. Sample: `test/fixtures/sample-booked.json`.
 - Prices are normalized to whole dollars (`"647"` -> `$647`). A `discount`
   needs `wasPrice` on every option. One option lays out on its own.
 - `--no-upload` renders locally only (design checks).
@@ -226,15 +241,25 @@ node daily-routine/lead-followup/send.js --plan $S/plan.json [--no-log] [--previ
   in the environment, not only a network secret: the contacts API needs the
   account UID in the request body (without them: `failed: no Textable
   credentials ...`).
+- **Documents tab:** the PDF (`email.attachPdf`, else `plan.pdfPath` for a
+  customer with no email) is also uploaded to the customer's Briostack
+  Documents tab as "Catchy Pest Solutions - Quote YYYY-MM-DD.pdf" or "...
+  Service Summary YYYY-MM-DD.pdf" (`POST customers/{id}/documents`), visible
+  to the customer in the portal and to the techs. Skipped in test mode.
+  Briostack's API has no call to send its own Service Agreement for
+  e-signature (checked against `/api-docs/openapi.json`, Dec 1); the office
+  still sends that from Briostack.
 - `--no-log` skips Briostack and the contact (testing). `--preview` writes
   `text-preview.txt` and `email-preview.html` next to the plan and sends or
   writes nothing else.
 
 Prints one JSON line, e.g.
-`{"text":"sent","email":"sent","log":"logged","contact":"created","testMode":true}`.
+`{"text":"sent","email":"sent","log":"logged","document":"uploaded","contact":"created","testMode":false}`.
 Text: `sent`, `scheduled`, `opted_out`, `skipped (no number)` or
 `failed: ...`. Email: `sent`, `skipped (no address)` or `failed: ...`. Log:
 `logged`, `logged (PDF not attached: ...)`, `skipped (--no-log)` or
+`failed: ...`. Document: `uploaded`, `skipped (no PDF)`,
+`skipped (test mode)`, `skipped (preview)`, `skipped (--no-log)` or
 `failed: ...`. Contact: `created`, `updated`, `unchanged`,
 `skipped (no phone)`, `skipped (preview)`, `skipped (--no-log)` or
 `failed: ...`.

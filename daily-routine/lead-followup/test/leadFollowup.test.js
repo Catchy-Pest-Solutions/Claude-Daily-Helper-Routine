@@ -537,3 +537,100 @@ test('send: names the ATS Texting contact after the text, skips it on preview, a
   assert.strictEqual(noCreds.contact, 'failed: no Textable credentials');
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('key terms: fixed lines, only for the options they apply to, with the monthly charge', () => {
+  const { keyTerms } = require('../render');
+  const cfg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'config.json'), 'utf8'));
+  const sample = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'sample-quote.json'), 'utf8'));
+  // Critter (12-month) vs. One Time: plan terms are labelled Option A.
+  const vm = viewModel(sample, cfg);
+  assert.deepStrictEqual(vm.keyTerms.slice(0, 3), [
+    'Option A: After the first 3 months, service continues at $49 a month until you cancel.',
+    'Option A: 12-month agreement: cancelling early has a $50 fee, plus any charges due in the next 30 days.',
+    "Option A: Cancelling ongoing service takes 30 days' notice; charges due in those 30 days still apply.",
+  ]);
+  assert.match(vm.keyTerms[3], /^Cancel or reschedule a visit .* 828-826-2348, or there's a \$75 fee\.$/);
+  assert.match(vm.keyTerms[4], /^No cancellation fees/);
+  assert.match(vm.fullTerms, /https:\/\/catchypestsolutions\.com\/terms-and-conditions\//);
+  // No annual commitment: no early cancellation line, no prefix with one option.
+  const noCommit = keyTerms([{ label: 'Your service', monthly: '$59', term: 'No annual commitment' }]);
+  assert.strictEqual(noCommit.length, 4);
+  assert.strictEqual(noCommit[0], 'After the first 3 months, service continues at $59 a month until you cancel.');
+  assert.ok(!noCommit.some((t) => /\$50/.test(t)));
+  // One Time Service only: just the visit rules.
+  assert.strictEqual(keyTerms([{ label: 'Your option', monthly: null, term: 'One visit' }]).length, 2);
+});
+
+test('booked Service Summary: one option, no discount, first service day, confirmed-by-phone line', () => {
+  const { serviceDay } = require('../render');
+  const cfg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'config.json'), 'utf8'));
+  const booked = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'sample-booked.json'), 'utf8'));
+  const vm = viewModel(booked, cfg);
+  assert.strictEqual(vm.booked, true);
+  assert.strictEqual(vm.docTitle, 'Service Summary');
+  assert.strictEqual(vm.options[0].label, 'Your service');
+  assert.strictEqual(vm.firstService, 'Thursday, December 3, arriving 8–10 AM');
+  assert.strictEqual(vm.confirmation, 'Confirmed by phone with Shelley on December 1, 2026 at 9:14 AM.');
+  assert.ok(vm.keyTerms.some((t) => /12-month agreement/.test(t)));
+  // Without confirmedAt (booked by text, or a vague yes) there's no confirmation line.
+  assert.strictEqual(viewModel({ ...booked, confirmedAt: undefined }, cfg).confirmation, null);
+  assert.strictEqual(serviceDay(null), null);
+  assert.throws(() => viewModel({ ...booked, discount: { percent: 10, reason: 'x' }, options: [{ ...booked.options[0], wasPrice: '$397' }] }, cfg), /no discount/);
+  assert.throws(() => viewModel({ ...booked, options: [booked.options[0], booked.options[0]] }, cfg), /exactly one option/);
+  // The rendered template says Service Summary and carries the terms.
+  const html = renderString(fs.readFileSync(path.join(__dirname, '..', 'templates', 'quote.html'), 'utf8'), [vm]);
+  assert.match(html, /Service Summary/);
+  assert.match(html, /Confirmed by phone with Shelley/);
+  assert.match(html, /Key terms/);
+  assert.doesNotMatch(html, /Reply to our text with the day/);
+});
+
+test('send: the PDF goes on the Briostack Documents tab under the right name, never in test mode', async () => {
+  const os = require('node:os');
+  const { run, pdfNames } = require('../send');
+  const config = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'config.json'), 'utf8'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'send-doc-'));
+  const pdfPath = path.join(dir, 'quote.pdf');
+  fs.writeFileSync(pdfPath, '%PDF-1.4 test');
+  const planFile = path.join(dir, 'plan.json');
+  // Booked, no email on the record: the text carries the link, pdfPath feeds the Documents tab.
+  fs.writeFileSync(planFile, JSON.stringify({
+    customerId: '19949', signedAs: 'Shelley', booked: true,
+    text: { to: '+18285550100', body: 'Hi Tom, you are all set for Thursday.', mediaUrl: null, sendAt: null },
+    email: null, summary: 'booked', pdfUrl: 'https://drive.google.com/file/d/x/view', pdfPath,
+  }));
+  const docs = [];
+  let failDocs = false;
+  const brio = () => ({
+    getCustomer: async () => ({ customerId: '19949', firstName: 'Tom', lastName: 'Sample', primaryPhone: { number: '+18285550100', contactMethodId: '5' } }),
+    listCommunications: async () => [],
+    createCommunication: async () => ({ communicationId: 'c1' }),
+    uploadCustomerDocument: async (id, doc) => {
+      if (failDocs) throw new Error('Briostack POST customers/19949/documents -> 500 boom');
+      docs.push({ id, ...doc });
+      return {};
+    },
+  });
+  const deps = (testMode) => ({ config: { ...config, testMode }, createBriostack: brio, sendText: async () => 'sent', contactsClient: () => ({ findExisting: async () => ({ 8285550100: { id: 1, full_name: 'Tom Sample #19949' } }) }) });
+
+  const live = await run(['--plan', planFile], deps(false));
+  assert.strictEqual(live.document, 'uploaded');
+  assert.strictEqual(live.contact, 'unchanged');
+  assert.strictEqual(docs.length, 1);
+  assert.match(docs[0].name, /^Catchy Pest Solutions - Service Summary \d{4}-\d{2}-\d{2}\.pdf$/);
+  assert.strictEqual(docs[0].filename, 'Catchy Pest Solutions - Service Summary.pdf');
+  assert.strictEqual(String(docs[0].data), '%PDF-1.4 test');
+
+  const testRun = await run(['--plan', planFile], deps(true));
+  assert.strictEqual(testRun.document, 'skipped (test mode)');
+  assert.strictEqual(docs.length, 1);
+
+  failDocs = true;
+  const failed = await run(['--plan', planFile], deps(false));
+  assert.strictEqual(failed.text, 'sent');
+  assert.strictEqual(failed.log, 'logged');
+  assert.match(failed.document, /^failed: .*500 boom/);
+
+  assert.strictEqual(pdfNames({ booked: false }, Date.now()).filename, 'Catchy Pest Solutions - Your Quote.pdf');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
