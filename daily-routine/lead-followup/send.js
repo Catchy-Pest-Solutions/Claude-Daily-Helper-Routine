@@ -23,6 +23,12 @@
 //   | skipped (--no-log) | failed: ...   (booked customers: Briostack's
 //   "collect signature on next appointment" on their booked services, so the
 //   tech gets the agreement signed at the first visit, Daniel Dec 1)
+// trapping: {status, ...} from trapping.js: ok | no critter | missing |
+//   no visits | wrong date | skipped (preview) | skipped (--no-log) |
+//   error: ...  For missing / no visits / wrong date it carries `rep`
+//   {name, slackId} and the exact Slack `message` to send (Daniel, Dec 1:
+//   every Critter Control gets 7 days of trapping, first visit the same day
+//   as the Critter Control initial).
 // contact: created | updated | unchanged | skipped (no phone) | skipped (preview)
 //   | skipped (--no-log) | failed: ...
 //
@@ -47,6 +53,7 @@ const cal = require('../src/callReview/calendar');
 const { normalizePhone, formatPhone } = require('../src/callReview/callAnalysis');
 const { textableCredentials } = require('../src/callReview/textable');
 const { createContactsClient, syncCustomerContact } = require('../textable-sync/contacts');
+const { trappingFor } = require('./trapping');
 
 const LOGO = path.join(__dirname, 'assets', 'logo-email.png');
 const LIVE_PREFIX = '[AI FOLLOW-UP]';
@@ -302,7 +309,7 @@ async function run(argv, deps = {}) {
   const brio = args['no-log'] && args.preview ? null : (deps.createBriostack || createBriostack)();
   const customer = brio ? await brio.getCustomer(plan.customerId) : null;
   const who = customerLabel(plan, customer);
-  const result = { text: 'skipped (no number)', email: 'skipped (no address)', log: args['no-log'] ? 'skipped (--no-log)' : 'skipped', document: args['no-log'] ? 'skipped (--no-log)' : 'skipped (no PDF)', signature: args['no-log'] ? 'skipped (--no-log)' : 'skipped (not booked)', contact: args['no-log'] ? 'skipped (--no-log)' : 'skipped', testMode: test };
+  const result = { text: 'skipped (no number)', email: 'skipped (no address)', log: args['no-log'] ? 'skipped (--no-log)' : 'skipped', document: args['no-log'] ? 'skipped (--no-log)' : 'skipped (no PDF)', signature: args['no-log'] ? 'skipped (--no-log)' : 'skipped (not booked)', trapping: { status: args['no-log'] ? 'skipped (--no-log)' : 'skipped' }, contact: args['no-log'] ? 'skipped (--no-log)' : 'skipped', testMode: test };
 
   // Text.
   const textTo = isNull(text.to) ? null : `+1${normalizePhone(text.to)}`;
@@ -335,7 +342,7 @@ async function run(argv, deps = {}) {
   if (args.preview) {
     if (textMessage) fs.writeFileSync(path.join(outDir, 'text-preview.txt'), `To: ${textRecipient}\nMedia: ${text.mediaUrl || 'none'}\nSend at: ${sendAtMs ? cal.easternIso(sendAtMs) : 'now'}\n\n${textMessage}\n`);
     if (html) fs.writeFileSync(path.join(outDir, 'email-preview.html'), html.replace('cid:catchy-logo', `file://${LOGO}`).replace('cid:quote-card', card ? `file://${path.resolve(email.inlineCard)}` : ''));
-    return { text: textMessage ? 'preview' : result.text, email: html ? 'preview' : result.email, log: 'skipped (preview)', document: 'skipped (preview)', signature: 'skipped (preview)', contact: 'skipped (preview)', testMode: test };
+    return { text: textMessage ? 'preview' : result.text, email: html ? 'preview' : result.email, log: 'skipped (preview)', document: 'skipped (preview)', signature: 'skipped (preview)', trapping: { status: 'skipped (preview)' }, contact: 'skipped (preview)', testMode: test };
   }
 
   const sentAtMs = Date.now();
@@ -419,6 +426,9 @@ async function run(argv, deps = {}) {
       }
     }
     if (plan.booked === true) result.signature = test ? 'skipped (test mode)' : await requestSignature(brio, plan.customerId, config.notBookedCategories);
+    // Last, on the freshest data: a booked Critter Control needs its trapping
+    // service. Read-only; the routine sends the Slack message.
+    result.trapping = await trappingFor(brio, customer, { ...config, testMode: test });
   }
   if (contactDone) result.contact = await contactDone;
   return result;
