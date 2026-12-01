@@ -98,6 +98,10 @@ function createBriostack({ apiKey = requireEnv(['BRIOSTACK_API_KEY']).BRIOSTACK_
     getTask: (taskId) => call('GET', `tasks/${taskId}`),
     // Used by the inspection findings routine (not by the follow-up).
     findCustomersByPhone: (e164) => list(`customers?filter=${encodeURIComponent(`primaryPhone.number="${e164}"`)}`),
+    // Up to 100 customers matching a filter expression, lowest customerId
+    // first. start/page are ignored on /customers; page by adding
+    // `customerId > <last id>` to the filter (textable-sync/sync.js).
+    listCustomers: (expr) => list(`customers?limit=100&filter=${encodeURIComponent(expr)}`),
     createTask: (body) => call('POST', 'tasks', { json: body }),
     // PATCH tasks/{id} with any of the POST fields (title, description, ...).
     updateTask: (taskId, body) => call('PATCH', `tasks/${taskId}`, { json: body }),
