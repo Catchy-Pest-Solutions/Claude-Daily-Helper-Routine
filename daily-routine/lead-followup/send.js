@@ -18,6 +18,11 @@
 // document: uploaded | skipped (no PDF) | skipped (test mode) | skipped (preview)
 //   | skipped (--no-log) | failed: ...   (the quote PDF or booked Service
 //   Summary on the customer's Briostack Documents tab)
+// signature: set (N services) | already set | skipped (not booked)
+//   | skipped (no booked service) | skipped (test mode) | skipped (preview)
+//   | skipped (--no-log) | failed: ...   (booked customers: Briostack's
+//   "collect signature on next appointment" on their booked services, so the
+//   tech gets the agreement signed at the first visit, Daniel Dec 1)
 // contact: created | updated | unchanged | skipped (no phone) | skipped (preview)
 //   | skipped (--no-log) | failed: ...
 //
@@ -49,6 +54,29 @@ const TEST_PREFIX = '[AI FOLLOW-UP — TEST, not sent to customer]';
 const TEXTABLE = 'https://atscall-txb.textable.app/api/send';
 
 const isNull = (v) => v == null || v === '' || v === 'null';
+const SCRATCHED = new Set(['CSC_SCRATCH', 'CSC_CANCELLED', 'CSC_CANCELED']);
+
+// Booked customers (Daniel, Dec 1): turn on "collect signature on next
+// appointment" for each live booked service (not scratched, not a quote or
+// Leads Marketing), so the technician gets the service agreement signed at
+// the first visit if the e-sign email hasn't been signed. Never throws.
+async function requestSignature(brio, customerId, notBookedCategories = []) {
+  try {
+    const quote = new Set(notBookedCategories.map((c) => String(c).trim().toLowerCase()));
+    const services = (await brio.getServices(customerId)).filter((s) => !SCRATCHED.has(s.statusId) && !s.cancelDate && !quote.has(String(s.serviceCategoryName || '').trim().toLowerCase()));
+    if (!services.length) return 'skipped (no booked service)';
+    let set = 0;
+    for (const s of services) {
+      const full = await brio.getService(customerId, s.serviceId);
+      if (full?.collectSignatureOnNextAppointment === true) continue;
+      await brio.updateService(customerId, s.serviceId, { collectSignatureOnNextAppointment: true });
+      set++;
+    }
+    return set ? `set (${set} service${set > 1 ? 's' : ''})` : 'already set';
+  } catch (err) {
+    return `failed: ${err.message}`;
+  }
+}
 
 // The PDF's name in the email and in Briostack: a quote for unbooked leads,
 // a Service Summary for booked customers.
@@ -274,7 +302,7 @@ async function run(argv, deps = {}) {
   const brio = args['no-log'] && args.preview ? null : (deps.createBriostack || createBriostack)();
   const customer = brio ? await brio.getCustomer(plan.customerId) : null;
   const who = customerLabel(plan, customer);
-  const result = { text: 'skipped (no number)', email: 'skipped (no address)', log: args['no-log'] ? 'skipped (--no-log)' : 'skipped', document: args['no-log'] ? 'skipped (--no-log)' : 'skipped (no PDF)', contact: args['no-log'] ? 'skipped (--no-log)' : 'skipped', testMode: test };
+  const result = { text: 'skipped (no number)', email: 'skipped (no address)', log: args['no-log'] ? 'skipped (--no-log)' : 'skipped', document: args['no-log'] ? 'skipped (--no-log)' : 'skipped (no PDF)', signature: args['no-log'] ? 'skipped (--no-log)' : 'skipped (not booked)', contact: args['no-log'] ? 'skipped (--no-log)' : 'skipped', testMode: test };
 
   // Text.
   const textTo = isNull(text.to) ? null : `+1${normalizePhone(text.to)}`;
@@ -307,7 +335,7 @@ async function run(argv, deps = {}) {
   if (args.preview) {
     if (textMessage) fs.writeFileSync(path.join(outDir, 'text-preview.txt'), `To: ${textRecipient}\nMedia: ${text.mediaUrl || 'none'}\nSend at: ${sendAtMs ? cal.easternIso(sendAtMs) : 'now'}\n\n${textMessage}\n`);
     if (html) fs.writeFileSync(path.join(outDir, 'email-preview.html'), html.replace('cid:catchy-logo', `file://${LOGO}`).replace('cid:quote-card', card ? `file://${path.resolve(email.inlineCard)}` : ''));
-    return { text: textMessage ? 'preview' : result.text, email: html ? 'preview' : result.email, log: 'skipped (preview)', document: 'skipped (preview)', contact: 'skipped (preview)', testMode: test };
+    return { text: textMessage ? 'preview' : result.text, email: html ? 'preview' : result.email, log: 'skipped (preview)', document: 'skipped (preview)', signature: 'skipped (preview)', contact: 'skipped (preview)', testMode: test };
   }
 
   const sentAtMs = Date.now();
@@ -390,6 +418,7 @@ async function run(argv, deps = {}) {
         result.document = `failed: ${err.message}`;
       }
     }
+    if (plan.booked === true) result.signature = test ? 'skipped (test mode)' : await requestSignature(brio, plan.customerId, config.notBookedCategories);
   }
   if (contactDone) result.contact = await contactDone;
   return result;
@@ -407,4 +436,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { run, syncContact, pdfNames, emailBlocks, loadPlan, technicianNameProblems, checkTechnicianNames, logContent, findUnknownContactMethod, createLogEntry, TEST_PREFIX, LIVE_PREFIX };
+module.exports = { run, syncContact, pdfNames, requestSignature, emailBlocks, loadPlan, technicianNameProblems, checkTechnicianNames, logContent, findUnknownContactMethod, createLogEntry, TEST_PREFIX, LIVE_PREFIX };

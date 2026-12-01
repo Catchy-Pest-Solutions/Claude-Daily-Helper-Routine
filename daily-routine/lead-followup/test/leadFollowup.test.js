@@ -634,3 +634,61 @@ test('send: the PDF goes on the Briostack Documents tab under the right name, ne
   assert.strictEqual(pdfNames({ booked: false }, Date.now()).filename, 'Catchy Pest Solutions - Your Quote.pdf');
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('booked: "collect signature on next appointment" on live booked services only, never failing the send', async () => {
+  const { requestSignature } = require('../send');
+  const quotes = ['Leads Marketing', 'Quote - Signature Pest'];
+  const patched = [];
+  const brio = {
+    getServices: async () => [
+      { serviceId: '1', serviceCategoryName: 'HomeShield - Signature Pest Control ', statusId: 'CSC_ACTIVE' },
+      { serviceId: '2', serviceCategoryName: 'Quote - Signature Pest', statusId: 'CSC_PENDING' },
+      { serviceId: '3', serviceCategoryName: 'HomeShield - Critter Control', statusId: 'CSC_SCRATCH' },
+      { serviceId: '4', serviceCategoryName: 'Carolina TermiteShield', statusId: 'CSC_ACTIVE' },
+    ],
+    getService: async (id, sid) => ({ serviceId: sid, collectSignatureOnNextAppointment: sid === '4' }),
+    updateService: async (id, sid, body) => patched.push({ id, sid, body }),
+  };
+  assert.strictEqual(await requestSignature(brio, '9', quotes), 'set (1 service)');
+  assert.deepStrictEqual(patched, [{ id: '9', sid: '1', body: { collectSignatureOnNextAppointment: true } }]);
+  assert.strictEqual(await requestSignature({ ...brio, getService: async () => ({ collectSignatureOnNextAppointment: true }) }, '9', quotes), 'already set');
+  assert.strictEqual(await requestSignature({ getServices: async () => [{ serviceId: '2', serviceCategoryName: 'Quote - Signature Pest', statusId: 'CSC_PENDING' }] }, '9', quotes), 'skipped (no booked service)');
+  assert.match(await requestSignature({ getServices: async () => { throw new Error('Briostack GET -> 500'); } }, '9', quotes), /^failed: Briostack GET -> 500/);
+
+  // Through send.js: booked live sets it, test mode and unbooked plans don't touch it, a failure leaves the text alone.
+  const os = require('node:os');
+  const { run } = require('../send');
+  const config = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'config.json'), 'utf8'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'send-sig-'));
+  const planFile = path.join(dir, 'plan.json');
+  const plan = (booked) => fs.writeFileSync(planFile, JSON.stringify({
+    customerId: '9', signedAs: 'Shelley', booked,
+    text: { to: '+18285550100', body: 'Hi Tom, you are all set for Thursday.', mediaUrl: null, sendAt: null },
+    email: null, summary: 's', pdfUrl: null,
+  }));
+  let calls = 0;
+  const fakeBrio = (broken) => () => ({
+    getCustomer: async () => ({ customerId: '9', firstName: 'Tom', lastName: 'Sample', primaryPhone: { number: '+18285550100', contactMethodId: '5' } }),
+    listCommunications: async () => [],
+    createCommunication: async () => ({ communicationId: 'c1' }),
+    getServices: async () => {
+      calls++;
+      if (broken) throw new Error('boom');
+      return brio.getServices();
+    },
+    getService: brio.getService,
+    updateService: async () => {},
+  });
+  const deps = (testMode, broken = false) => ({ config: { ...config, testMode }, createBriostack: fakeBrio(broken), sendText: async () => 'sent', contactsClient: () => ({ findExisting: async () => ({}), create: async () => {} }) });
+  plan(true);
+  assert.strictEqual((await run(['--plan', planFile], deps(false))).signature, 'set (1 service)');
+  assert.strictEqual((await run(['--plan', planFile], deps(true))).signature, 'skipped (test mode)');
+  const broken = await run(['--plan', planFile], deps(false, true));
+  assert.strictEqual(broken.text, 'sent');
+  assert.match(broken.signature, /^failed: boom/);
+  plan(false);
+  const before = calls;
+  assert.strictEqual((await run(['--plan', planFile], deps(false))).signature, 'skipped (not booked)');
+  assert.strictEqual(calls, before);
+  fs.rmSync(dir, { recursive: true, force: true });
+});

@@ -249,18 +249,27 @@ node daily-routine/lead-followup/send.js --plan $S/plan.json [--no-log] [--previ
   Briostack's API has no call to send its own Service Agreement for
   e-signature (checked against `/api-docs/openapi.json`, Dec 1); the office
   still sends that from Briostack.
-- `--no-log` skips Briostack and the contact (testing). `--preview` writes
+- **Signature at the first visit** (booked plans only, Daniel Dec 1): turns
+  on Briostack's "collect signature on next appointment"
+  (`collectSignatureOnNextAppointment`) for each live booked service (not
+  scratched, not a quote category), so the tech gets the service agreement
+  signed at the first visit if the e-sign email hasn't been signed. Reads
+  each service first (the list leaves the flag out) and PATCHes only that
+  field (Briostack PATCH changes only the fields sent). Skipped in test mode.
+- `--no-log` skips Briostack, the signature flag and the contact (testing). `--preview` writes
   `text-preview.txt` and `email-preview.html` next to the plan and sends or
   writes nothing else.
 
 Prints one JSON line, e.g.
-`{"text":"sent","email":"sent","log":"logged","document":"uploaded","contact":"created","testMode":false}`.
+`{"text":"sent","email":"sent","log":"logged","document":"uploaded","signature":"set (1 service)","contact":"created","testMode":false}`.
 Text: `sent`, `scheduled`, `opted_out`, `skipped (no number)` or
 `failed: ...`. Email: `sent`, `skipped (no address)` or `failed: ...`. Log:
 `logged`, `logged (PDF not attached: ...)`, `skipped (--no-log)` or
 `failed: ...`. Document: `uploaded`, `skipped (no PDF)`,
 `skipped (test mode)`, `skipped (preview)`, `skipped (--no-log)` or
-`failed: ...`. Contact: `created`, `updated`, `unchanged`,
+`failed: ...`. Signature: `set (N services)`, `already set`,
+`skipped (not booked)`, `skipped (no booked service)`, `skipped (test mode)`,
+`skipped (preview)`, `skipped (--no-log)` or `failed: ...`. Contact: `created`, `updated`, `unchanged`,
 `skipped (no phone)`, `skipped (preview)`, `skipped (--no-log)` or
 `failed: ...`.
 
