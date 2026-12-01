@@ -9,7 +9,8 @@
 // "in":"7:55am","out":"3:30pm","total":"7h 35m"}, ...], one per row, office
 // staff included (they're ignored). Writes $S/payroll.md (the summary for
 // Daniel) and $S/dms.json ([{to, slack, amount, text}]), prints one JSON
-// line. Exits 2 with {"errors": [...]} when a clock row can't be used.
+// line. Uses $S/bonuses.json (bonuses.js) when it's there: inspection
+// findings and the Google review pool are added to the techs' pay. Exits 2 with {"errors": [...]} when a clock row can't be used.
 // Sends nothing.
 const fs = require('node:fs');
 const path = require('node:path');
@@ -29,7 +30,9 @@ function main() {
     process.exit(2);
   }
   const s = C.split(summary, hours, config);
-  const { markdown, dms, flags } = C.report(summary, s, hours, config);
+  const bonusFile = path.join(args.out, 'bonuses.json');
+  const bonuses = fs.existsSync(bonusFile) ? JSON.parse(fs.readFileSync(bonusFile, 'utf8')) : null;
+  const { markdown, dms, flags } = C.report(summary, s, hours, config, bonuses);
   fs.writeFileSync(path.join(args.out, 'payroll.md'), markdown);
   fs.writeFileSync(path.join(args.out, 'dms.json'), JSON.stringify(dms, null, 2));
   console.log(
@@ -41,6 +44,7 @@ function main() {
       techCommission: Object.fromEntries(s.rows.map((r) => [r.name, r.commission])),
       techTotal: s.totalCommission,
       officeCommission: Object.fromEntries(summary.office.map((r) => [r.name, r.commission])),
+      quickbooks: C.quickbooksRows(summary, s, config, bonuses).map((r) => `${r.name}: ${C.money(r.total)}`),
       dms: dms.length,
       flags: flags.length,
     }),

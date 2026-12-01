@@ -1,6 +1,7 @@
 // Pure math for the weekly commission payroll (no API calls), so it can be
 // tested. See payroll/README.md for the rules and where they came from.
 const cal = require('../../src/callReview/calendar');
+const B = require('./bonuses');
 
 const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 const money = (n) => `$${round2(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -220,14 +221,52 @@ function split(summary, hours, config) {
   };
 }
 
-function techDm(row, s, config, period) {
-  return [
+// extra (optional): {inspection, review, newReviews, pool} for this tech,
+// from bonuses.json; lines are added only when there's something to say.
+function techDm(row, s, config, period, extra) {
+  const lines = [
     `Hi ${row.first}, here's your production commission for ${period.label}:`,
     `• Team production: ${money(s.teamProduction)} over ${s.teamHours} tech hours = ${money(s.perHour)}/hr`,
     `• Your hours: ${row.hours}`,
     `• Commission: ${Math.round(config.techRate * 100)}% × ${money(s.perHour)} × ${row.hours} = *${money(row.commission)}*`,
-    `Thanks for all the hard work this week! ${config.signOff}`,
-  ].join('\n');
+  ];
+  if (extra) {
+    if (extra.inspection) lines.push(`• Inspection findings bonus: *${money(extra.inspection)}*`);
+    if (extra.pool) lines.push(`• Google review pool: ${extra.newReviews} new review${extra.newReviews === 1 ? '' : 's'} × ${money(config.googleReviews.perReview)} = ${money(extra.pool)}, split by hours: *${money(extra.review)}*`);
+    if (extra.inspection || extra.pool) lines.push(`• Total this week: *${money(row.commission + (extra.inspection || 0) + (extra.review || 0))}*`);
+  }
+  lines.push(`Thanks for all the hard work this week! ${config.signOff}`);
+  return lines.join('\n');
+}
+
+// Per-tech bonus amounts from bonuses.json (payroll/bonuses.js): the
+// inspection findings totals as read, and the review pool split by hours.
+function techBonuses(bonuses, s, config) {
+  const minutes = Object.fromEntries(s.rows.map((r) => [r.id, r.minutes]));
+  const pool = bonuses?.reviews?.pool || 0;
+  const reviewShare = B.splitByMinutes(pool, minutes);
+  return Object.fromEntries(
+    config.techs.map((t) => [t.id, { inspection: bonuses?.inspection?.byTech?.[t.id]?.total || 0, review: reviewShare[t.id] || 0, newReviews: bonuses?.reviews?.newReviews || 0, pool }]),
+  );
+}
+
+// One list for QuickBooks: techs and office together, alphabetical by last
+// name (Daniel, Dec 1, 2026). Daniel's own commission isn't payroll, so it's
+// left off (shown under the office table).
+function quickbooksRows(summary, s, config, bonuses) {
+  const tb = techBonuses(bonuses, s, config);
+  const rows = [];
+  for (const r of s.rows) {
+    const t = config.techs.find((x) => x.id === r.id);
+    const b = tb[r.id];
+    rows.push({ last: t.last, name: t.fullName, role: 'Tech', commission: r.commission, inspection: b.inspection, review: b.review, total: round2(r.commission + b.inspection + b.review) });
+  }
+  for (const r of summary.office) {
+    const c = config.officeReps.find((x) => x.id === r.id);
+    if (c.noDm) continue;
+    rows.push({ last: c.last, name: c.fullName, role: 'Office', commission: r.commission, inspection: null, review: null, total: r.commission });
+  }
+  return rows.sort((a, b) => a.last.localeCompare(b.last) || a.name.localeCompare(b.name));
 }
 
 function officeDm(rep, config, period) {
@@ -246,12 +285,30 @@ function officeDm(rep, config, period) {
 }
 
 // Everything Daniel sees in the conversation and the DMs he approves.
-function report(summary, s, hours, config) {
+function report(summary, s, hours, config, bonuses = null) {
   const { period } = summary;
   const repCfg = Object.fromEntries(config.officeReps.map((r) => [r.id, r]));
   const techCfg = Object.fromEntries(config.techs.map((t) => [t.id, t]));
+  const tb = techBonuses(bonuses, s, config);
   const md = [];
   md.push(`# Commission payroll: ${period.label}`, '');
+  md.push('## QuickBooks entry (alphabetical by last name)', '');
+  const qb = quickbooksRows(summary, s, config, bonuses);
+  const cell = (v) => (v == null ? '—' : money(v));
+  md.push('| Name | Role | Commission | Inspection findings | Google review pool | Total |', '|---|---|---|---|---|---|');
+  for (const r of qb) md.push(`| ${r.name} | ${r.role} | ${money(r.commission)} | ${cell(r.inspection)} | ${cell(r.review)} | **${money(r.total)}** |`);
+  const sum = (k) => round2(qb.reduce((a, r) => a + (r[k] || 0), 0));
+  md.push(`| **Total** | | ${money(sum('commission'))} | ${money(sum('inspection'))} | ${money(sum('review'))} | **${money(sum('total'))}** |`, '');
+  if (bonuses) {
+    const iw = bonuses.inspection?.window;
+    if (iw) md.push(`Inspection findings: counted bonuses on the Leads sheet for visits ${dayDate(iw.from)} – ${dayDate(iw.thru)} (the sheet's pay week, a day behind payroll).`);
+    const rv = bonuses.reviews || {};
+    if (rv.total != null && !rv.held) md.push(`Google reviews: ${rv.total} total now vs ${rv.lastTotal} on ${shortDate(rv.lastWeek)} = ${rv.newReviews} new × ${money(config.googleReviews.perReview)} = ${money(rv.pool)}, split by clock hours.`);
+    else if (rv.total != null) md.push(`Google reviews: ${rv.total} total recorded; no pool this week (see Check these).`);
+    md.push('');
+  } else {
+    md.push('_No bonuses.json: inspection findings and Google review bonuses not included._', '');
+  }
   md.push(`## Technician production commission (${Math.round(config.techRate * 100)}%, split by hours)`, '');
   md.push(`Team production ${money(s.teamProduction)} ÷ ${s.teamHours} tech hours = ${money(s.perHour)}/hr → ${money(s.ratePerHour)} per hour worked.`, '');
   md.push('| Tech | Hours | Own production | Commission |', '|---|---|---|---|');
@@ -271,7 +328,7 @@ function report(summary, s, hours, config) {
     md.push(`| ${dayDate(d)} | ${vals.map((v) => (v ? money(v) : '—')).join(' | ')} | ${money(vals.reduce((a, b) => a + b, 0))} |`);
   }
   md.push('');
-  const flags = [...summary.flags, ...hours.flags, ...s.flags];
+  const flags = [...summary.flags, ...hours.flags, ...s.flags, ...(bonuses?.flags || [])];
   md.push('## Check these', '');
   md.push(...(flags.length ? flags.map((f) => `- ${f}`) : ['- Nothing unusual.']), '');
 
@@ -279,7 +336,8 @@ function report(summary, s, hours, config) {
   for (const r of s.rows) {
     const t = techCfg[r.id];
     if (!r.minutes && !r.production) continue;
-    dms.push({ to: t.name, slack: t.slack, amount: r.commission, text: techDm({ ...r, first: t.first }, s, config, period) });
+    const b = bonuses ? tb[r.id] : null;
+    dms.push({ to: t.name, slack: t.slack, amount: round2(r.commission + (b ? b.inspection + b.review : 0)), text: techDm({ ...r, first: t.first }, s, config, period, b) });
   }
   for (const r of summary.office) {
     const c = repCfg[r.id];
@@ -291,4 +349,4 @@ function report(summary, s, hours, config) {
   return { markdown: md.join('\n'), dms, flags };
 }
 
-module.exports = { isSale, round2, money, payPeriod, summarize, parseDuration, parseClock, sumHours, split, techDm, officeDm, report, dayDate, hoursText };
+module.exports = { isSale, round2, money, payPeriod, summarize, parseDuration, parseClock, sumHours, split, techDm, officeDm, techBonuses, quickbooksRows, report, dayDate, hoursText };

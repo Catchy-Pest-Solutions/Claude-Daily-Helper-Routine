@@ -162,3 +162,73 @@ test('office commission: termite Treatment and WDIR Inspection visits count as i
   assert.equal(by['Shelley'].sales, 433.4);
   assert.deepEqual(by['Steve B'].initials.map((l) => l.appointmentId), ['40207']);
 });
+
+// ---- Dec 1, 2026: QuickBooks list, inspection findings, Google review pool
+const Bn = require('../lib/bonuses');
+const ifTechs = { a: { fullName: 'Aaron W', employeeId: '15783' }, b: { fullName: 'Sidney M', employeeId: '15724' } };
+const p1126 = C.payPeriod({ today: '2026-11-26' });
+const hoursSplit = () => {
+  const summary = { period: p1126, teamProduction: 1000, techs: config.techs.map((t) => ({ id: t.id, name: t.name, production: 0, byDay: {} })), office: config.officeReps.map((r) => ({ id: r.id, name: r.name, sales: 100, commission: 4, initials: [] })), flags: [] };
+  const minutes = Object.fromEntries(config.techs.map((t) => [t.id, 0]));
+  minutes['15783'] = 3000;
+  minutes['15724'] = 1000;
+  return { summary, s: C.split(summary, { minutes, days: {} }, config) };
+};
+
+test('inspection findings: counted bonuses for the sheet week (a day behind payroll); "no" rows with a bonus are flagged, not paid', () => {
+  const rows = [
+    { Tech: 'Aaron W', 'Visit date': '2026-11-19', Bonus: '$2', Counted: 'yes' }, // Thursday before the pay period: first day of the sheet week
+    { Tech: 'Aaron W', 'Visit date': '2026-11-25', Bonus: '$5', Counted: 'yes' },
+    { Tech: 'Aaron W', 'Visit date': '2026-11-26', Bonus: '$9', Counted: 'yes' }, // Thursday of the pay period: next sheet week
+    { Tech: 'Sidney M', 'Visit date': '2026-11-20', Bonus: '$1.50', Counted: 'yes' },
+    { Tech: 'Sidney M', 'Visit date': '2026-11-21', Bonus: '$2', Counted: 'no', Customer: 'Pat Lee', Finding: 'Yard burrows' },
+    { Tech: 'Somebody', 'Visit date': '2026-11-21', Bonus: '$3', Counted: 'yes' },
+  ];
+  const r = Bn.inspectionBonuses(rows, ifTechs, config, p1126);
+  assert.deepEqual(r.window, { from: '2026-11-19', thru: '2026-11-25' });
+  assert.equal(r.byTech['15783'].total, 7);
+  assert.equal(r.byTech['15724'].total, 1.5);
+  assert.equal(r.total, 8.5);
+  assert.ok(r.flags.some((f) => /Counted = no but have a bonus.*Pat Lee/.test(f)));
+  assert.ok(r.flags.some((f) => /"Somebody" has \$3/.test(f)));
+});
+
+test('Google review pool: $10 × (this week − last week), never below $0; first week and changed profiles hold it', () => {
+  const cfg = { ...config, googleReviews: { ...config.googleReviews, startsFrom: '' } };
+  const counts = [{ name: 'Asheville', reviews: 210 }, { name: 'Hendersonville', reviews: 95 }];
+  const hist = [
+    { 'Week ending': '2026-11-19', Profile: 'Asheville', Reviews: '200' },
+    { 'Week ending': '2026-11-19', Profile: 'Hendersonville', Reviews: '97' },
+    { 'Week ending': '2026-11-12', Profile: 'Asheville', Reviews: '150' },
+    { 'Week ending': '2026-11-12', Profile: 'Hendersonville', Reviews: '90' },
+  ];
+  const r = Bn.reviewPool(hist, counts, cfg, p1126);
+  assert.deepEqual([r.total, r.lastTotal, r.newReviews, r.pool, r.held], [305, 297, 8, 80, false]);
+  assert.ok(r.flags.some((f) => /fell on Hendersonville: 97 → 95/.test(f)));
+  const down = Bn.reviewPool(hist, [{ name: 'Asheville', reviews: 190 }, { name: 'Hendersonville', reviews: 97 }], cfg, p1126);
+  assert.deepEqual([down.newReviews, down.pool], [0, 0]);
+  assert.ok(down.flags.some((f) => /went DOWN by 10/.test(f)));
+  assert.equal(Bn.reviewPool([], counts, cfg, p1126).held, true);
+  assert.equal(Bn.reviewPool(hist, [...counts, { name: 'Weaverville', reviews: 5 }], cfg, p1126).held, true);
+  assert.equal(Bn.reviewPool(hist, counts, { ...cfg, googleReviews: { ...cfg.googleReviews, startsFrom: '2026-12-04' } }, p1126).pool, 0);
+  // A rerun of the same week compares with the week before, not itself.
+  assert.equal(Bn.reviewPool([...hist, { 'Week ending': '2026-11-26', Profile: 'Asheville', Reviews: '210' }], counts, cfg, p1126).lastWeek, '2026-11-19');
+});
+
+test('QuickBooks list: techs and office together, alphabetical by last name; review pool split by hours', () => {
+  const { summary, s } = hoursSplit();
+  const bonuses = { inspection: { byTech: { 15783: { total: 7 } }, window: { from: '2026-11-19', thru: '2026-11-25' } }, reviews: { total: 305, lastTotal: 297, lastWeek: '2026-11-19', newReviews: 8, pool: 80, held: false }, flags: [] };
+  const qb = C.quickbooksRows(summary, s, config, bonuses);
+  assert.deepEqual(qb.map((r) => r.last), ['Barona', 'Hayden', 'Heaton', 'Jargo', 'Martinez', 'McCrystal', 'Rockwell', 'White']);
+  const white = qb.find((r) => r.last === 'White');
+  assert.deepEqual([white.commission, white.inspection, white.review, white.total], [45, 7, 60, 112]);
+  assert.equal(qb.find((r) => r.last === 'Martinez').review, 20);
+  const { markdown, dms } = C.report(summary, s, { flags: [] }, config, bonuses);
+  assert.ok(markdown.indexOf('QuickBooks entry') < markdown.indexOf('Technician production commission'));
+  assert.ok(/\| Aaron White \| Tech \| \$45\.00 \| \$7\.00 \| \$60\.00 \| \*\*\$112\.00\*\* \|/.test(markdown));
+  const dm = dms.find((d) => d.to === 'Aaron W.');
+  assert.equal(dm.amount, 112);
+  assert.ok(/Inspection findings bonus: \*\$7\.00\*/.test(dm.text));
+  assert.ok(/8 new reviews × \$10\.00 = \$80\.00, split by hours: \*\$60\.00\*/.test(dm.text));
+  assert.ok(/Total this week: \*\$112\.00\*/.test(dm.text));
+});
