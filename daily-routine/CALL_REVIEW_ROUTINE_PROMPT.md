@@ -48,6 +48,11 @@ messages, files or commits.
 
    The script also texts missed callers who aren't in Briostack (see
    `followUpTexts` and the "💬 Follow-up texts" part of `ownerMessage`).
+   It also handles Briostack's own automatic tasks (unsigned-agreement
+   reminders, expired agreements, failed auto payments): it texts or emails
+   the customer, logs it on their Communications tab and closes the task
+   (see `systemTasks` and the "🗂️ Briostack automatic tasks" part of
+   `ownerMessage`). Don't close or edit those tasks yourself.
    Once it has printed `"status": "ok"`, don't run it again in the same
    run: a second run could create duplicate tasks.
 

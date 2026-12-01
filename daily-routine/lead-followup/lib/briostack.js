@@ -118,6 +118,16 @@ function createBriostack({ apiKey = requireEnv(['BRIOSTACK_API_KEY']).BRIOSTACK_
     // customer (partyId) isn't supported, so callers match party.partyId.
     listOpenTasks: () => list(`tasks?limit=100&filter=${encodeURIComponent('statusId="ORDER_REQMNT_CREATED"')}`),
     getTask: (taskId) => call('GET', `tasks/${taskId}`),
+    // Used by the call review's system-task step (src/callReview/systemTasks.js).
+    // filter works on createdBy, taskTypeId (= and <>), statusId, createdDate
+    // (with an offset); list records leave out description.
+    listTasks: (filter) => list(`tasks?limit=100&filter=${encodeURIComponent(filter)}`),
+    // The list record (not GET customers/{id}) carries amountDue, balance and
+    // daysPastDue (Dec 1, 2026).
+    findCustomerById: async (id) => (await list(`customers?filter=${encodeURIComponent(`customerId="${id}"`)}`))[0] || null,
+    // totalAmount, paidAmount, statusId (INVOICE_READY = unpaid).
+    findInvoice: async (id) => (await list(`invoices?filter=${encodeURIComponent(`invoiceId="${id}"`)}`))[0] || null,
+    getServiceById: (id) => call('GET', `services/${id}`),
     // Used by the inspection findings routine (not by the follow-up).
     findCustomersByPhone: (e164) => list(`customers?filter=${encodeURIComponent(`primaryPhone.number="${e164}"`)}`),
     // Up to 100 customers matching a filter expression, lowest customerId

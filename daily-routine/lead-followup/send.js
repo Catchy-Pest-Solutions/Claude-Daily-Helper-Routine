@@ -40,7 +40,8 @@ require('./lib/proxy');
 const fs = require('node:fs');
 const path = require('node:path');
 const { loadConfig, parseArgs, requireEnv } = require('./lib/env');
-const { render, escapeHtml } = require('./lib/template');
+const { render } = require('./lib/template');
+const { emailBlocks } = require('./lib/emailBlocks');
 const google = require('./lib/google');
 const { createBriostack } = require('./lib/briostack');
 const cal = require('../src/callReview/calendar');
@@ -163,21 +164,6 @@ function loadPlan(file) {
     if (sendAtMs <= Date.now() + 60000) sendAtMs = null; // already past: send now
   }
   return { plan, text, email, sendAtMs };
-}
-
-// Paragraphs (blank-line separated) -> HTML blocks, with the card after the second.
-function emailBlocks(bodyText, withCard) {
-  const linkify = (s) => s.replace(/https?:\/\/[^\s<]+[^\s<.,;:!?)]/g, (u) => `<a href="${u}" style="color:#11960B;">${u}</a>`);
-  const paras = String(bodyText).replace(/\r\n/g, '\n').trim().split(/\n\s*\n/);
-  // A greeting on its own ("Hi Karen,") doesn't count as a paragraph.
-  const greeting = paras.length > 2 && /^(hi|hello|hey|dear|good (morning|afternoon|evening))\b[^\n]{0,40}$/i.test(paras[0].trim()) ? 1 : 0;
-  const cardAfter = Math.min(1 + greeting, paras.length - 1);
-  const blocks = [];
-  paras.forEach((p, i) => {
-    blocks.push({ text: true, html: linkify(escapeHtml(p.trim())).replace(/\n/g, '<br>') });
-    if (withCard && i === cardAfter) blocks.push({ card: true });
-  });
-  return blocks;
 }
 
 function customerLabel(plan, customer) {

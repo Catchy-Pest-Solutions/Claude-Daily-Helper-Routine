@@ -120,6 +120,27 @@ Briostack callback task for each caller, and builds two Slack messages (the
   `src/callReview/followUpText.js` and `textable.js`; needs
   `TEXTABLE_ACCOUNT_UID` and `TEXTABLE_API_TOKEN`.
 
+- Briostack's automatic tasks (since Dec 1, 2026): every run also handles
+  the open tasks Briostack creates itself (`createdBy` "system"), then
+  closes them. **Document Review** (an e-signature document unsigned for
+  2 days, made 2 PM ET): text the customer the signing link(s) from the
+  "Please sign" email on their Communications tab (every link from the
+  last 20 days; one reminder per customer every 3 days). **Document
+  Expired** (20 days, 2 PM ET): log "never signed, emailed on <date> by
+  <who>" on Communications. **Auto Invoice Payment Failed** (about 8 AM
+  ET): text and email (as office@, signed "Dan") the amount, Briostack's
+  decline message and the balance, asking them to call or update the card
+  in the customer portal; skipped if the invoice is already paid. Each
+  action is logged on Communications as "[AI TASK] ... (task N)" and a
+  task with that entry is only closed on a retry, never re-sent. A task
+  stays open when its message couldn't go out, and the owner's report
+  lists every task under "🗂️ Briostack automatic tasks". Settings:
+  `systemTasks` in `config.js`; code `src/callReview/systemTasks.js`;
+  standalone `node src/callReview/systemTasks.js [--dry-run]`. Email needs
+  `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`.
+- Slack caps a message at 5,000 characters: when the owner's report runs
+  long, only the slowest returned calls are listed.
+
 How ATS data maps to "missed" is documented at the top of
 `src/callReview/callAnalysis.js`. What the Briostack API does and doesn't
 support (no phone search; which task fields it accepts) is documented at

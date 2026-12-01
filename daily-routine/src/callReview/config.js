@@ -60,6 +60,23 @@ module.exports = {
     sendHours: ['08:00', '19:00'],
   },
 
+  // Briostack's own automatic tasks (systemTasks.js): unsigned-agreement
+  // reminders, expired agreements and failed auto payments. Each is acted on
+  // (text/email/log), then closed. enabled: false turns the step off.
+  systemTasks: {
+    enabled: true,
+    textFrom: '+18282634804',
+    senderEmail: 'office@catchypestsolutions.com',
+    officePhone: '(828) 263-4804',
+    signedAs: 'Dan',
+    portalUrl: 'https://default.briostack.com/customer/index.html#/login',
+    // Settings > Documents > Signatures: links stop working after 20 days.
+    signingExpiresDays: 20,
+    // Don't text the same customer another signing reminder within this many days.
+    remindAgainAfterDays: 3,
+    maxTasksPerRun: 30,
+  },
+
   // Weekly trend in Monday's report compares the last N full weeks.
   weeklyTrendWeeks: 2,
 };
