@@ -33,6 +33,7 @@ const { buildTask } = require('./taskBuilder');
 const reports = require('./reports');
 const { sendFollowUpTexts } = require('./followUpText');
 const { createTextableClient, textableCredentials } = require('./textable');
+const { handleSystemTasks, createMailer } = require('./systemTasks');
 
 // Pull a little before the window so calls that straddle the start are
 // seen whole (and then excluded, since they belong to the previous run).
@@ -47,7 +48,7 @@ function parseArgs(argv) {
   return args;
 }
 
-async function runCallReview({ nowMs, dryRun, ats, brio, textable = null }) {
+async function runCallReview({ nowMs, dryRun, ats, brio, textable = null, systemTasks = null }) {
   const window = cal.runWindow(nowMs);
   if (window.skip) return { status: 'skipped', window, reason: `${window.today} is ${window.reason}` };
 
@@ -148,6 +149,19 @@ async function runCallReview({ nowMs, dryRun, ats, brio, textable = null }) {
       (m) => m.handled?.doubleCall && !m.handled.doubleCall.followed && m.callerType !== 'current',
     );
 
+    // Briostack's automatic tasks (signatures, failed payments). Never fails
+    // the run; anything unfinished stays open and lands in problems.
+    step = 'Briostack automatic tasks';
+    let systemTaskResult = null;
+    if (systemTasks) {
+      try {
+        systemTaskResult = await systemTasks({ nowMs, dryRun });
+        problems.push(...systemTaskResult.problems);
+      } catch (err) {
+        problems.push(`Couldn't handle Briostack's automatic tasks (they're still open): ${err.message}`);
+      }
+    }
+
     step = 'weekly trend';
     let weekly = null;
     if (isFirstRunOfWeek(window)) {
@@ -158,7 +172,11 @@ async function runCallReview({ nowMs, dryRun, ats, brio, textable = null }) {
       }
     }
 
-    const apiUsage = { ats: ats.requestCount(), briostack: brio ? brio.requestCount() : 0, textable: textable ? textable.requestCount() : 0 };
+    const apiUsage = {
+      ats: ats.requestCount(),
+      briostack: (brio ? brio.requestCount() : 0) + (systemTaskResult?.requests || 0),
+      textable: textable ? textable.requestCount() : 0,
+    };
     const robocalls = likelyRobocalls.map((e) => ({ phone: e.phone, callerName: e.callerName, calls: e.misses.length, summary: reports.missSummary(e) }));
     return {
       status: 'ok',
@@ -168,9 +186,10 @@ async function runCallReview({ nowMs, dryRun, ats, brio, textable = null }) {
       problems,
       officeOnlyMessage: reports.officeOnlyMessage({ window, analysis, tasks, followUp, doubleCallMisses, likelyRobocalls: robocalls, earlierOpen: earlierCallbackTasks(openTasks, nowMs), config }),
       followUpTexts: followUp,
+      systemTasks: systemTaskResult,
       alreadyOpen: alreadyOpen.map((e) => e.phone),
       likelyRobocalls: robocalls,
-      ownerMessage: reports.ownerReport({ window, analysis, tasks, followUp, alreadyOpen, likelyRobocalls: robocalls, texts, apiUsage, problems, weekly, doubleCallMisses, config }),
+      ownerMessage: reports.fitOwnerReport({ window, analysis, tasks, followUp, alreadyOpen, likelyRobocalls: robocalls, texts, apiUsage, problems, weekly, doubleCallMisses, systemTasks: systemTaskResult, config }),
     };
   } catch (err) {
     return {
@@ -242,7 +261,19 @@ async function main() {
     : null;
   const creds = textableCredentials(env);
   const textable = creds ? createTextableClient(creds) : null;
-  const result = await runCallReview({ ...args, ats, brio, textable });
+  // Briostack's automatic tasks use the fuller Briostack client from the
+  // new-customer follow-up (communications, task updates).
+  let systemTasks = null;
+  if (env.BRIOSTACK_API_KEY && config.systemTasks?.enabled) {
+    const { createBriostack } = require('../../lead-followup/lib/briostack');
+    const brio2 = createBriostack();
+    const sendMail = createMailer(config.systemTasks);
+    systemTasks = async ({ nowMs, dryRun }) => {
+      const r = await handleSystemTasks({ brio: brio2, textable, sendMail, settings: config.systemTasks, nowMs, dryRun });
+      return { ...r, requests: brio2.requestCount() };
+    };
+  }
+  const result = await runCallReview({ ...args, ats, brio, textable, systemTasks });
   process.stdout.write(JSON.stringify(result, null, 2) + '\n');
 }
 

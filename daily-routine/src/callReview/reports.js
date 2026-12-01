@@ -2,6 +2,7 @@
 // its Slack connector; this module only formats them.
 const cal = require('./calendar');
 const { formatPhone, OUTCOME_TEXT } = require('./callAnalysis');
+const { systemTaskLines } = require('./systemTasks');
 
 const pct = (n, d) => (d ? `${Math.round((100 * n) / d)}%` : '—');
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -149,7 +150,7 @@ function ideas(stats, missed, robocallCalls = 0) {
 }
 
 // Owner's DM: how the run went plus the business picture.
-function ownerReport({ window: w, analysis, tasks, followUp = null, alreadyOpen = [], likelyRobocalls = [], texts, apiUsage, problems, weekly, doubleCallMisses = [], config }) {
+function ownerReport({ window: w, analysis, tasks, followUp = null, alreadyOpen = [], likelyRobocalls = [], texts, apiUsage, problems, weekly, doubleCallMisses = [], systemTasks = null, config, maxHandledLines = Infinity }) {
   const nameOf = (ext) => config.staff[ext]?.name || `ext ${ext}`;
   const s = analysis.stats;
   const L = [];
@@ -185,11 +186,15 @@ function ownerReport({ window: w, analysis, tasks, followUp = null, alreadyOpen 
   L.push('🔁 *Callbacks*');
   if (s.handledCount) {
     L.push(`• ${s.handledCount} of ${s.missed} missed calls were already handled · median ${cal.formatDuration(s.medianCallbackSec)} · slowest ${cal.formatDuration(s.slowestCallbackSec)}`);
-    for (const m of analysis.missedCalls.filter((x) => x.handled)) {
+    const handled = analysis.missedCalls.filter((x) => x.handled);
+    // Short version (fitOwnerReport): only the slowest few.
+    const shown = handled.length > maxHandledLines ? [...handled].sort((a, b) => b.handled.delaySec - a.handled.delaySec).slice(0, maxHandledLines) : handled;
+    for (const m of shown) {
       const by = m.handled.agent ? nameOf(m.handled.agent) : 'someone';
       const how = { callback: `${by} called back`, caller_got_through: `caller got through to ${by}`, texted: 'we texted them' }[m.handled.kind];
       L.push(`   ◦ ${m.callerName || formatPhone(m.phone)} — missed ${cal.formatTime(m.startMs)} → ${how} after ${cal.formatDuration(m.handled.delaySec)}`);
     }
+    if (shown.length < handled.length) L.push(shown.length ? `   ◦ _…and ${handled.length - shown.length} more returned faster_` : '   ◦ _(list left out so the report fits in one Slack message)_');
   } else {
     L.push('• None of the missed calls had been returned yet.');
   }
@@ -212,6 +217,7 @@ function ownerReport({ window: w, analysis, tasks, followUp = null, alreadyOpen 
   L.push('');
 
   L.push(...followUpLines(followUp));
+  L.push(...systemTaskLines(systemTasks));
 
   L.push('👩‍💼 *Team*');
   L.push(...teamLines(s));
@@ -279,6 +285,18 @@ function followUpLines(followUp) {
   return L;
 }
 
+// Slack caps a message at 5,000 characters. When the report runs long, list
+// only the slowest returned calls.
+const SLACK_LIMIT = 4900;
+function fitOwnerReport(args) {
+  let msg = ownerReport(args);
+  for (const max of [5, 0]) {
+    if (msg.length <= SLACK_LIMIT) break;
+    msg = ownerReport({ ...args, maxHandledLines: max });
+  }
+  return msg;
+}
+
 function failureReport({ step, error, window: w, config }) {
   return [
     `${config?.ownerSlackId ? `<@${config.ownerSlackId}> ` : ''}⚠️ *Daily call review didn’t run successfully*`,
@@ -305,4 +323,4 @@ function missSummary(entry, { short = false } = {}) {
   return `${count}${cal.formatDay(first.startMs)} ${cal.formatTime(first.startMs)}, ${(short ? SHORT_OUTCOME : OUTCOME_TEXT)[first.outcome]}`;
 }
 
-module.exports = { officeOnlyMessage, ownerReport, failureReport, missSummary, windowLabel };
+module.exports = { officeOnlyMessage, ownerReport, fitOwnerReport, failureReport, missSummary, windowLabel };
