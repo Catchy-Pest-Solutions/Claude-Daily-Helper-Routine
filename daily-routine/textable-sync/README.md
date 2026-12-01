@@ -47,8 +47,10 @@ workday (its Step 9B). Four days covers a weekend plus a holiday. The
 new-customer follow-up also creates or updates the contact the moment it
 texts a new customer (see "From another script").
 
-Backfill on Dec 1, 2026: 4,522 customers, 4,253 phone numbers. See the
-commit history for the counts.
+Backfill on Dec 1, 2026: 4,522 customers, 4,253 phone numbers: 3,834
+contacts created, 417 renamed or given an email, 2 left as they were
+(hand-typed names). Two writes reported "fetch failed" but had gone
+through; a dry run right after showed all 4,253 unchanged.
 
 ## From another script
 
