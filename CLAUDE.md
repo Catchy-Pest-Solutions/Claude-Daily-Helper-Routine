@@ -24,6 +24,9 @@ Reference docs, read the relevant one before touching an integration:
   Slack DMs after Daniel approves), plus the inspection findings bonus and
   the Google review pool, listed alphabetically by last name for
   QuickBooks. Instructions: `payroll/ROUTINE_PROMPT.md`.
+- `daily-routine/textable-sync/README.md`: names ATS Texting contacts
+  "First Last #<Briostack ID>" from Briostack customers (backfill, daily
+  sync in the daily summary, `syncCustomerContact` for other scripts).
 - `daily-routine/daily-summary/ROUTINE_PROMPT.md`: the daily technician
   briefing, office check-list, trap counts and same-address add-on tasks
   (Briostack API + Slack). Change the routine by editing this file.

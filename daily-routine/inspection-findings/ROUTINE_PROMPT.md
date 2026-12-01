@@ -59,7 +59,7 @@ action per post per plan:
 - **skip** (didn't count): no customer ID or a name that doesn't match; no
   visit by this tech that day or the day before (`visit` null); apartment
   or mobile home (from the wide photo or the description); not one of the
-  seven findings; already covered (`checks.covered[plan]`, or Catchy Club:
+  seven findings; already covered at this home (`checks.covered[plan]`, or Catchy Club:
   skip without a quote); already quoted and still open (`priorOffers`; a finding posted after that quote went out earns no extra bonus, Daniel Nov 10); the
   photos don't show what the tech described. (No photos isn't a skip: see
   Quote request.)
@@ -216,6 +216,24 @@ instead; the report goes out on the run after he answers. More photos in
 the tech's next post for the same home: `alsoPosts`. A regular findings
 post for the same visit is still quoted as usual.
 
+**Customers with several properties** (Aaron, Nov 30): one Briostack
+account can have more than one house. Everything is judged for the house
+the tech visited (the visit's service address, which is also the address
+on the card, email and task):
+- `checks.covered` only lists plans serviced at that address. A plan at
+  another house (same account or another record) is in
+  `checks.coveredElsewhere` and doesn't stop a quote: quote as usual (the
+  price still gets the 50% other-plan tier).
+- `priorOffers` only lists open quotes for that address. Open quotes for
+  their other houses are in `offersElsewhere` and don't block this one.
+- Quotes for two different houses of the same customer go out as separate
+  texts, emails and office tasks (send.js groups by customer and address).
+  Write each house's first decision with its own `text` and `email`
+  intro/closing naming that street ("During your service at 21 Sleepy
+  Hollow Dr on Friday ...").
+- When the customer has plans elsewhere, name the visited street in the
+  text and email so they know which house it's for.
+
 **Covered yard burrows**: mole, vole or groundhog burrows on a Critter
 Control customer are skipped (no bonus), but the `techMessage` tells the
 tech they're covered and to treat them as part of the Critter Control
@@ -226,7 +244,7 @@ deadline, "wants it before Thanksgiving", "call my wife", "only the back
 deck") goes in `customerNotes`. It shows on the office task; never in the
 customer's messages.
 
-**One text and one email per customer** (Daniel, Nov 11): when a customer
+**One text and one email per customer (per house)** (Daniel, Nov 11): when a customer
 gets quotes for two plans in one run (siding to ground and an entry
 point), they still get a single text with both quote cards and a single
 email with a section for each quote and both PDFs. Write one decision per
@@ -237,7 +255,7 @@ pictures)"; its `email.intro` says what you found overall and its
 `email.closing` asks for the YES and signs off. The other decision has no `text` and no
 `email.intro`/`email.closing`, only `headline`, `photos`, `found`, `why`
 and `email.body` (its own section). send.js does the grouping. Steve
-gets one Briostack task per customer covering all of it (Daniel, Nov 11);
+gets one Briostack task per customer and property covering all of it (Daniel, Nov 11);
 logs and sheet rows stay one per quote.
 
 ## Step 3: write `$S/decisions.json`

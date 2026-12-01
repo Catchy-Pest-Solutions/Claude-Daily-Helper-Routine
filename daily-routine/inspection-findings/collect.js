@@ -27,6 +27,7 @@ const sheet = require('./lib/sheet');
 const pricing = require('./lib/pricing');
 const { loadConfig, TEST_LOG_PREFIX } = require('./lib/common');
 
+const postOf = (id) => String(id || '').split(':')[0];
 const PHOTO_TYPES = /^image\/(jpeg|png|heic|heif|webp)$/;
 
 function nameMatch(posted, customer) {
@@ -85,7 +86,30 @@ function parseOfferLog(entry) {
   const plan = /Plan key:\s*(\w+)/.exec(text)?.[1] || null;
   const until = /Credit good through:\s*(\d{4}-\d{2}-\d{2})/.exec(text)?.[1] || null;
   const quoted = /Quote date:\s*(\d{4}-\d{2}-\d{2})/.exec(text)?.[1] || String(entry.date || '').slice(0, 10);
-  return { plan, until, quoted, test, communicationId: entry.communicationId };
+  const lead = /Lead:\s*(\S+)/.exec(text)?.[1] || null;
+  // Which house it was for: "Property:" (Nov 30 on), else the email subject
+  // ("What your technician found at <street>" / "Your quote for <street>").
+  const address = /Property:\s*(.+)/.exec(text)?.[1]?.trim() || /Subject:.*?(?:found at|quote for)\s+(.+)/.exec(text)?.[1]?.trim() || null;
+  return { plan, until, quoted, test, lead, address, communicationId: entry.communicationId };
+}
+
+// Open offers that count against this visit: same plan logic as before, but
+// only for the house the tech visited (a customer can have several
+// properties on one account; Nov 30). A sheet row is the same offer as the
+// Briostack entry with its Lead key, so it's only used when Briostack has
+// no entry for it (then the house is unknown and it still counts).
+function openOffers({ offers, sheetRows, customerId, postTs, today, test, visitAddress }) {
+  const fromBrio = offers.filter((o) => o.plan && o.until && o.until >= today && (test || !o.test));
+  const brioLeads = new Set(offers.map((o) => o.lead).filter(Boolean));
+  const fromSheet = sheetRows
+    .filter((r) => r['Customer ID'] === String(customerId) && r.Status === 'quoted' && sheet.toYmd(r['Credit good through']) >= today && postOf(r['Post ID']) !== postTs)
+    .filter((r) => !brioLeads.has(r['Post ID']))
+    .map((r) => ({ source: 'sheet', plan: [String(r['Post ID']).split(':')[1]].filter((k) => k && k !== 'none')[0] || null, until: sheet.toYmd(r['Credit good through']), quoted: sheet.toYmd(r['Visit date']), address: null }));
+  const all = [...fromBrio.map((o) => ({ source: 'briostack', ...o })), ...fromSheet];
+  return {
+    here: all.filter((o) => pricing.sameProperty(o.address, visitAddress)),
+    elsewhere: all.filter((o) => !pricing.sameProperty(o.address, visitAddress)),
+  };
 }
 
 async function main() {
@@ -110,7 +134,6 @@ async function main() {
   const sheetRows = sheetId && !args['no-sheet'] ? (await sheet.readSheet(sheetId)).items : [];
   // Rows are keyed "<ts>:<plan>" (or "<ts>"); a post is settled once it has
   // rows and none of them is "waiting".
-  const postOf = (id) => String(id || '').split(':')[0];
   const waitingPosts = new Set(sheetRows.filter((r) => r.Status === 'waiting').map((r) => postOf(r['Post ID'])));
   const settled = new Set(sheetRows.map((r) => postOf(r['Post ID'])).filter((ts) => !waitingPosts.has(ts)));
   const team = await slack.team();
@@ -195,6 +218,7 @@ async function main() {
 
     // Other properties: other customer records with the same primary phone.
     const otherRecords = [];
+    const otherAppointments = [];
     const phone = customer.primaryPhone?.number;
     if (phone) {
       try {
@@ -203,6 +227,10 @@ async function main() {
           const s = await brio.getServices(c.customerId);
           otherRecords.push({ customerId: String(c.customerId), name: `${c.firstName || ''} ${c.lastName || ''}`.trim(), services: s.length });
           services.push(...s.map((x) => ({ ...x, customerId: String(c.customerId) })));
+          // Where those plans are serviced, so a plan at another house doesn't count as covering this one.
+          if (s.some((x) => x.statusId === 'CSC_ACTIVE')) {
+            otherAppointments.push(...(await brio.getAppointments(c.customerId)).map((a) => ({ ...a, customerId: String(c.customerId) })));
+          }
         }
       } catch (err) {
         post.problems.push(`couldn't check for other properties (${err.message})`);
@@ -218,18 +246,17 @@ async function main() {
     }
     post.tech = tech;
 
-    const analysis = pricing.analyzeServices(services, config, { todayDate: today });
+    const analysis = pricing.analyzeServices(services, config, {
+      todayDate: today,
+      appointments: [...appointments.map((a) => ({ ...a, customerId: String(parsed.customerId) })), ...otherAppointments],
+      visitAddress: visit?.serviceAddress || null,
+    });
     const comms = await brio.listCommunications(parsed.customerId);
     // The list leaves out content; open each of our entries for its details.
     const ours = comms.filter((c) => String(c.subject || '').startsWith('[INSPECTION FINDINGS'));
     const offers = [];
     for (const c of ours) offers.push(parseOfferLog({ ...c, ...(await brio.getCommunication(parsed.customerId, c.communicationId)) }));
-    const priorOffers = [
-      ...offers.filter((o) => o.plan && o.until && o.until >= today && (test || !o.test)).map((o) => ({ source: 'briostack', ...o })),
-      ...sheetRows
-        .filter((r) => r['Customer ID'] === String(parsed.customerId) && r.Status === 'quoted' && sheet.toYmd(r['Credit good through']) >= today && postOf(r['Post ID']) !== m.ts)
-        .map((r) => ({ source: 'sheet', plan: [String(r['Post ID']).split(':')[1]].filter((k) => k && k !== 'none')[0] || null, until: sheet.toYmd(r['Credit good through']), quoted: sheet.toYmd(r['Visit date']) })),
-    ];
+    const { here: priorOffers, elsewhere: offersElsewhere } = openOffers({ offers, sheetRows, customerId: parsed.customerId, postTs: m.ts, today, test, visitAddress: visit?.serviceAddress || null });
 
     const addr = visit?.serviceAddress || customer.primaryAddress || {};
     post.customer = {
@@ -251,6 +278,7 @@ async function main() {
     if (visit && (config.wdir?.categories || []).includes(String(visit.category))) post.wdir = true;
     post.plans = analysis;
     post.priorOffers = priorOffers;
+    post.offersElsewhere = offersElsewhere; // open quotes for the customer's other properties (don't block this one)
     post.prices = pricing.allPrices(analysis, config);
     post.creditExpires = pricing.creditExpiry(today, config);
 
@@ -263,6 +291,7 @@ async function main() {
       commercial: customer.accountTypeId === 'ACCOUNT_TYPE_COMMERCIAL' || analysis.commercialPlan,
       catchyClub: analysis.catchyClub,
       covered: analysis.covered,
+      coveredElsewhere: analysis.elsewhere,
       priorOfferPlans: [...new Set(priorOffers.map((o) => o.plan))],
       inspectionVisit: Boolean(visit && config.inspectionCategories.includes(visit.category)),
     };
@@ -284,4 +313,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { nameMatch, findVisit, parseOfferLog };
+module.exports = { nameMatch, findVisit, parseOfferLog, openOffers };
