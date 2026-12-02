@@ -672,11 +672,14 @@ test('booked: "collect signature on next appointment" on live booked services on
     listCommunications: async () => [],
     createCommunication: async () => ({ communicationId: 'c1' }),
     getServices: async () => {
-      calls++;
       if (broken) throw new Error('boom');
       return brio.getServices();
     },
-    getService: brio.getService,
+    // Only the signature step reads single services.
+    getService: async (...a) => {
+      calls++;
+      return brio.getService(...a);
+    },
     updateService: async () => {},
   });
   const deps = (testMode, broken = false) => ({ config: { ...config, testMode }, createBriostack: fakeBrio(broken), sendText: async () => 'sent', contactsClient: () => ({ findExisting: async () => ({}), create: async () => {} }) });
@@ -691,4 +694,61 @@ test('booked: "collect signature on next appointment" on live booked services on
   assert.strictEqual((await run(['--plan', planFile], deps(false))).signature, 'skipped (not booked)');
   assert.strictEqual(calls, before);
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('trapping: a booked Critter Control needs a trapping service starting the same day, with a DM for the sales rep', () => {
+  const { checkTrapping } = require('../trapping');
+  const customer = { customerId: '500', firstName: 'Karen ', lastName: 'Smith' };
+  const staff = { 16195: { first: 'Shelley', slack: 'U_SHELLEY' } };
+  const critter = { serviceId: 'c1', serviceCategoryName: 'HomeShield - Critter Control ', statusId: 'CSC_ACTIVE', primarySalesRepId: '16195' };
+  const trap = { serviceId: 't1', serviceCategoryName: 'Wildlife / Rodent Trapping Service', statusId: 'CSC_ACTIVE' };
+  const appt = (serviceId, appointmentDate, appointmentTypeName = 'Regular', statusId = 'SVC_TICK_ACTIVE') => ({ serviceId, appointmentDate, appointmentTypeName, statusId });
+  const run = (services, appointments, extra = {}) => checkTrapping({ customer, services, appointments, staff, danielSlack: 'U_DANIEL', ...extra });
+
+  // No Critter Control (or only a quote, or a scratched one): nothing to check.
+  assert.strictEqual(run([], []).status, 'no critter');
+  assert.strictEqual(run([{ ...critter, serviceCategoryName: 'Quote - Critter Control' }], []).status, 'no critter');
+  assert.strictEqual(run([{ ...critter, statusId: 'CSC_SCRATCH' }], []).status, 'no critter');
+
+  // Missing: message to the Critter Control's sales rep, with the initial day.
+  const missing = run([critter], [appt('c1', '2026-12-03', 'Initial')]);
+  assert.strictEqual(missing.status, 'missing');
+  assert.deepStrictEqual({ name: missing.rep.name, slackId: missing.rep.slackId }, { name: 'Shelley', slackId: 'U_SHELLEY' });
+  assert.strictEqual(missing.message, 'Hi Shelley, Karen Smith (Briostack 500) has HomeShield - Critter Control booked (initial Thursday, Dec 3) but no Wildlife / Rodent Trapping Service. Every Critter Control gets 7 days of trapping to start, with the first trapping visit on the same day as the Critter Control initial. Can you add it?');
+  // A scratched trapping service doesn't count.
+  assert.strictEqual(run([critter, { ...trap, statusId: 'CSC_SCRATCH' }], [appt('c1', '2026-12-03', 'Initial')]).status, 'missing');
+
+  // Trapping with no visits, or starting another day.
+  assert.strictEqual(run([critter, trap], [appt('c1', '2026-12-03', 'Initial')]).status, 'no visits');
+  const late = run([critter, trap], [appt('c1', '2026-12-03', 'Initial'), appt('t1', '2026-12-04', 'Initial'), appt('t1', '2026-12-05')]);
+  assert.strictEqual(late.status, 'wrong date');
+  assert.match(late.message, /first trapping visit is Friday, Dec 4\. .*Can you move it\?$/);
+  // Cancelled visits don't count: the real first visit is the 3rd.
+  const ok = run([critter, trap], [appt('c1', '2026-12-03', 'Initial'), appt('t1', '2026-12-02', 'Initial', 'SVC_TICK_CANCELLED'), appt('t1', '2026-12-03'), appt('t1', '2026-12-04')]);
+  assert.strictEqual(ok.status, 'ok');
+  assert.strictEqual(ok.trapping.visits, 2);
+  assert.strictEqual(ok.message, undefined);
+
+  // No sales rep on the service: Daniel, told why. Test mode: Daniel, marked TEST.
+  const noRep = run([{ ...critter, primarySalesRepId: '' }], [appt('c1', '2026-12-03', 'Initial')]);
+  assert.strictEqual(noRep.rep.slackId, 'U_DANIEL');
+  assert.match(noRep.message, /^Hi Daniel, .*\(It came to you because the Critter Control service has no sales rep\.\)$/);
+  const test = run([critter], [appt('c1', '2026-12-03', 'Initial')], { testMode: true });
+  assert.strictEqual(test.rep.slackId, 'U_DANIEL');
+  assert.match(test.message, /^TEST \(would go to Shelley\): Hi Daniel, Karen Smith/);
+});
+
+test('trapping: send.js reports the check last, and a Briostack error never touches the text', async () => {
+  const { trappingFor, staffDirectory } = require('../trapping');
+  // The real staff directory maps Briostack employee IDs to Slack.
+  assert.strictEqual(staffDirectory()['16195'].first, 'Shelley');
+  const customer = { customerId: '500', firstName: 'Karen', lastName: 'Smith' };
+  const brio = {
+    getServices: async () => [{ serviceId: 'c1', serviceCategoryName: 'HomeShield - Critter Control', statusId: 'CSC_ACTIVE', primarySalesRepId: '16195' }],
+    getAppointments: async () => [{ serviceId: 'c1', appointmentDate: '2026-12-03', appointmentTypeName: 'Initial', statusId: 'SVC_TICK_ACTIVE' }],
+  };
+  const r = await trappingFor(brio, customer, { danielSlackUserId: 'U_D', testMode: false });
+  assert.strictEqual(r.status, 'missing');
+  assert.strictEqual(r.rep.name, 'Shelley');
+  assert.match((await trappingFor({ getServices: async () => { throw new Error('500'); } }, customer, {})).status, /^error: 500/);
 });

@@ -36,6 +36,7 @@ and writes the messages. Claude never writes HTML or calls an API by hand.
 | `prepare.js` | Step 1: gathers the customer, services, call and transcript |
 | `render.js` | Step 3b: quote card + PDF, uploaded and shared. Step 3a: the booked Service Summary PDF |
 | `send.js` | Step 5: text, email, Briostack log and the customer's ATS Texting contact |
+| `trapping.js` | The Critter Control trapping check (`send.js` runs it; `--customer <id>` runs it alone) |
 | `templates/` | `card.html` (1080 wide, 1350-1620 tall picture), `quote.html` (letter PDF), `email.html` |
 | `programs.json` | What each program's first fee covers: the fixed lines on the card and PDF (Daniel, Nov 10) |
 | `terms.json` | The key terms on every quote PDF and booked Service Summary (Daniel, Dec 1). Fixed text; the routine never writes terms |
@@ -256,7 +257,17 @@ node daily-routine/lead-followup/send.js --plan $S/plan.json [--no-log] [--previ
   signed at the first visit if the e-sign email hasn't been signed. Reads
   each service first (the list leaves the flag out) and PATCHes only that
   field (Briostack PATCH changes only the fields sent). Skipped in test mode.
-- `--no-log` skips Briostack, the signature flag and the contact (testing). `--preview` writes
+- **Trapping check** (Daniel, Dec 1), last, on fresh data, read-only:
+  every live booked HomeShield - Critter Control needs a live "Wildlife /
+  Rodent Trapping Service" with visits, the first one on the same day as the
+  Critter Control's first visit (7 days of trapping to start). `trapping`
+  reports `ok`, `no critter`, `missing`, `no visits`, `wrong date` or
+  `error: ...`. For a problem it names `rep` (the Critter Control service's
+  `primarySalesRepId`, mapped to Slack through `payroll/config.json`; Daniel
+  when there's no rep or no Slack ID, and in test mode) and the exact
+  `message` the routine sends on Slack. `trapping.js --customer <id>` runs
+  the same check on its own.
+- `--no-log` skips Briostack, the signature flag, the trapping check and the contact (testing). `--preview` writes
   `text-preview.txt` and `email-preview.html` next to the plan and sends or
   writes nothing else.
 
@@ -269,7 +280,9 @@ Text: `sent`, `scheduled`, `opted_out`, `skipped (no number)` or
 `skipped (test mode)`, `skipped (preview)`, `skipped (--no-log)` or
 `failed: ...`. Signature: `set (N services)`, `already set`,
 `skipped (not booked)`, `skipped (no booked service)`, `skipped (test mode)`,
-`skipped (preview)`, `skipped (--no-log)` or `failed: ...`. Contact: `created`, `updated`, `unchanged`,
+`skipped (preview)`, `skipped (--no-log)` or `failed: ...`. Trapping: an
+object, `{"status": ...}` plus `customer`, `critter`, `trapping`, `rep` and
+`message` when there's a Critter Control. Contact: `created`, `updated`, `unchanged`,
 `skipped (no phone)`, `skipped (preview)`, `skipped (--no-log)` or
 `failed: ...`.
 
