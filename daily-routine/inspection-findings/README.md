@@ -14,7 +14,7 @@ the pay-week bonus summary. The spec is `DESIGN.md`; the routine's
 instructions are `ROUTINE_PROMPT.md`.
 
 ```
-route-quotes.js -> route-quotes.json (each tech's customers today with an open quote, posted in his office channel)
+route-quotes.js -> route-quotes.json (each tech's customers today with an open quote, DMed to him from Daniel)
 collect.js  -> posts.json (posts, photos, Briostack facts, prices)
   routine reads photos + text, writes decisions.json (words only)
 render.js   -> stamped photos, quote card JPG, proposal PDF (Drive links)

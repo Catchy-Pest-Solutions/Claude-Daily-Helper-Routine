@@ -31,10 +31,11 @@ It reads today's Briostack schedule and the Leads sheet and writes
 `$S/route-quotes.json`: one message per tech who has a customer today
 with an open quote (sent, and its 90-day "good through" date hasn't
 passed; a quote for the plan they're getting today is left out, since
-they said yes). Post each `text` word for word in that tech's office
-channel (`channel`, Slack connector). First read that channel's messages
-from today and skip a tech who already has an "Already quoted on today's
-route" message (a re-run). No message for a tech means nobody on his
+they said yes). Send each `text` word for word as a direct message from
+Daniel to the tech (`channel` is the tech's Slack user ID; Slack
+connector), never in an office channel (Daniel, Dec 2). First read that
+DM's messages from today and skip a tech who already has an "Already
+quoted on today's route" message (a re-run). No message for a tech means nobody on his
 route has an open quote: say nothing. If the script fails, tell Daniel
 in the report and carry on.
 

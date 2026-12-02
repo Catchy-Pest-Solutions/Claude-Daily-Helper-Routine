@@ -575,7 +575,7 @@ test("route check: each tech's customers today with an open quote, minus the pla
   const msgs = techMessages({ appointments, rows, config, today: '2026-12-02' });
   assert.equal(msgs.length, 1);
   assert.equal(msgs[0].slackUser, aaron);
-  assert.equal(msgs[0].channel, config.technicians[aaron].officeChannel);
+  assert.equal(msgs[0].channel, aaron); // a DM from Daniel to the tech
   assert.deepEqual(msgs[0].customers.map((c) => c.customerId), ['1']); // 2: getting TermiteShield today; 3: expired; 4: not sent
   assert.match(msgs[0].text, /Pat Sample1, 1 Test Ln: TermiteShield \$399 \(quoted Nov 20, open until Feb 18\)/);
 });

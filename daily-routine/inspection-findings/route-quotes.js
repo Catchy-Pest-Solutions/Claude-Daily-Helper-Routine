@@ -12,8 +12,9 @@
 // (the customer said yes and this is the service).
 // Writes $S/route-quotes.json ({ date, messages: [{ tech, slackUser,
 // channel, text, customers }] }, one per tech with at least one customer)
-// and prints one JSON line. Sends nothing: the routine posts each text in
-// the tech's office channel.
+// and prints one JSON line. Sends nothing: the routine sends each text as
+// a direct message from Daniel to the tech (channel = the tech's Slack
+// user ID; Daniel, Dec 2: not the office channel).
 require('../lead-followup/lib/proxy');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -71,11 +72,11 @@ function techMessages({ appointments, rows, config, today }) {
     if (!customers.length) continue;
     const lines = customers.map((c) => `• ${c.name}${c.address ? `, ${c.address}` : ''}: ${c.quotes.map((q) => `${shortPlan(q.planName)}${q.quote ? ` ${q.quote}` : ''} (quoted ${shortDate(q.quoted)}, open until ${shortDate(q.until)})`).join('; ')}`);
     const text = [
-      `<@${slackUser}> Already quoted on today's route. No need to post these again for the same problem:`,
+      "Already quoted on today's route. No need to post these again for the same problem:",
       ...lines,
       "Something new that needs a different plan still counts, so post that as usual. If the customer asks, the office can answer questions about their quote.",
     ].join('\n');
-    messages.push({ tech: tech.fullName || tech.name, slackUser, channel: tech.officeChannel || null, text, customers });
+    messages.push({ tech: tech.fullName || tech.name, slackUser, channel: slackUser, text, customers });
   }
   return messages;
 }
