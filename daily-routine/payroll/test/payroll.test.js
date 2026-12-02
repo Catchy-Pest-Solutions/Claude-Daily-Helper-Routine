@@ -237,3 +237,17 @@ test('QuickBooks list: techs and office together, alphabetical by last name; rev
   assert.ok(/8 new reviews × \$10\.00 = \$80\.00, split by hours: \*\$60\.00\*/.test(dm.text));
   assert.ok(/Total this week: \*\$112\.00\*/.test(dm.text));
 });
+
+test('Google profiles: the Places search result is matched by street number + ZIP (two profiles share a name)', () => {
+  const profiles = config.googleReviews.profiles;
+  const results = [
+    { id: 'A', displayName: { text: 'Catchy Pest Solutions' }, formattedAddress: '1796 Hendersonville Rd Suite H, Asheville, NC 28803, USA', userRatingCount: 919 },
+    { id: 'W', displayName: { text: 'Catchy Pest Solutions' }, formattedAddress: '491 Allens Creek Rd Suite 2, Waynesville, NC 28786, USA', userRatingCount: 40 },
+    { id: 'X', displayName: { text: 'Other Pest Co' }, formattedAddress: '491 Allens Creek Rd, Waynesville, NC 28786, USA' },
+  ];
+  assert.equal(profiles.length, 6);
+  assert.equal(Bn.matchPlace(results, profiles.find((p) => p.name === 'Asheville')).id, 'A');
+  assert.equal(Bn.matchPlace(results, profiles.find((p) => p.name === 'Waynesville')).id, 'W');
+  assert.throws(() => Bn.matchPlace(results, profiles.find((p) => p.name === 'Morganton')), /no match/);
+  assert.throws(() => Bn.matchPlace([...results, { ...results[0], id: 'A2' }], profiles.find((p) => p.name === 'Asheville')), /2 matches/);
+});

@@ -107,10 +107,26 @@ function reviewPool(history, counts, config, period) {
   return out;
 }
 
+// Picks the Places search result that is this profile: same ZIP code and
+// same street number as the address in config.json (several Catchy
+// profiles share a name, so the name alone can't tell them apart).
+// results: [{id, displayName: {text}, formattedAddress, userRatingCount}].
+// Returns the one match, or throws when there's none or more than one.
+function matchPlace(results, profile) {
+  const zip = (profile.address.match(/\b(\d{5})\b(?!.*\b\d{5}\b)/) || [])[1];
+  const num = (profile.address.match(/^\s*(\d+)/) || [])[1];
+  const hits = (results || []).filter((r) => {
+    const a = String(r.formattedAddress || '');
+    return zip && num && new RegExp(`\\b${zip}\\b`).test(a) && new RegExp(`^\\s*${num}\\b`).test(a) && /catchy/i.test(r.displayName?.text || '');
+  });
+  if (hits.length !== 1) throw new Error(`Google profile "${profile.name}" (${profile.address}): ${hits.length ? `${hits.length} matches` : 'no match'} in the Places search (${(results || []).map((r) => `${r.displayName?.text} | ${r.formattedAddress}`).join('; ') || 'no results'})`);
+  return hits[0];
+}
+
 // Split an amount among the techs by clock minutes, like the commission.
 function splitByMinutes(amount, minutes) {
   const total = Object.values(minutes).reduce((s, m) => s + m, 0);
   return Object.fromEntries(Object.entries(minutes).map(([id, m]) => [id, total ? round2((amount * m) / total) : 0]));
 }
 
-module.exports = { inspectionWindow, inspectionBonuses, reviewPool, splitByMinutes, toYmd, toNumber };
+module.exports = { inspectionWindow, inspectionBonuses, reviewPool, matchPlace, splitByMinutes, toYmd, toNumber };

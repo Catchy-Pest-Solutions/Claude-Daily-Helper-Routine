@@ -45,6 +45,13 @@
     "perReview": 10,
     "startsFrom": "2026-11-27",
     "sheetId": "1WAcOpdpbXuNxElsOssb7ISuogtNDivN131213fAOtWg",
-    "profiles": []
+    "profiles": [
+      { "name": "Arden", "business": "Catchy Pest Solutions - Arden", "address": "25 Business Park Circle, Unit 25, Arden, NC 28704", "placeId": "" },
+      { "name": "Asheville", "business": "Catchy Pest Solutions", "address": "1796 Hendersonville Rd., Suite H, Asheville, NC 28803", "placeId": "" },
+      { "name": "Black Mountain", "business": "Catchy Pest Solutions - Black Mountain", "address": "105 W State St, Suite 2, Black Mountain, NC 28711", "placeId": "" },
+      { "name": "Hendersonville", "business": "Catchy Pest Solutions - Hendersonville", "address": "1620 Asheville Hwy, Suite 212, Hendersonville, NC 28791", "placeId": "" },
+      { "name": "Morganton", "business": "Catchy Pest Solutions - Morganton", "address": "301 W Meeting St., Suite F, Morganton, NC 28655", "placeId": "" },
+      { "name": "Waynesville", "business": "Catchy Pest Solutions", "address": "491 Allens Creek Road, Suite 2, Waynesville, NC 28786", "placeId": "" }
+    ]
   }
 }
