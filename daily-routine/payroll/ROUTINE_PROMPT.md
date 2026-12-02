@@ -72,11 +72,32 @@ Then the bonuses:
 node payroll/bonuses.js --out $S
 ```
 
-It reads the Leads sheet and prints each tech's inspection findings bonus.
-The review counts come later from Daniel (Step 3), so at this point the
-review pool shows $0 with a "no review counts" flag; that's expected. If
-the Leads sheet can't be read, it says so in `flags`: tell Daniel, don't
-guess.
+It reads the Leads sheet (each tech's inspection findings bonus) and the
+review count of each of the six Google Business Profiles in `config.json`
+`googleReviews.profiles` through the Places API (`GOOGLE_PLACES_API_KEY`;
+a profile is found by its business name + address the first time, then by
+the place ID kept in the Google Reviews sheet). It compares the total with
+the highest total of earlier weeks, records this week's counts in the
+sheet and prints the pool. If a part can't be read it says so in `flags`
+and counts $0 for it: tell Daniel, don't guess. Never use a number from
+web search for pay (Dec 1, 2026: search found one profile and an old
+count; Google Maps is blocked here).
+
+**First week only** (the Google Reviews sheet had no earlier week, so the
+flag says "first week, no earlier count"): the pool starts with the pay
+period beginning Nov 27, 2026, but there's no count from Nov 26 to
+compare with. Ask Daniel how many new Google reviews each profile got
+since Friday Nov 27 (he can see the dates in each profile's review list).
+Write the Nov 26 starting counts (this week's count minus those new
+reviews) to a file and record them, then rerun:
+
+```
+node payroll/setup-reviews.js --baseline $S/baseline.json --week-ending 2026-11-26
+node payroll/bonuses.js --out $S
+```
+
+(`baseline.json`: `[{"name": "Arden", "reviews": 123}, ...]`, the six
+profile names exactly as in config.json.)
 
 ## Step 2: ask Daniel for hours
 
@@ -86,14 +107,11 @@ bonus from Step 1 (people in alphabetical order by last name), any flags
 in plain words, then:
 
 "Send me screenshots of the time clock for <period> and I'll split the
-technician commission by hours. Also send the current Google review count
-on each of our six Google Business Profiles (a screenshot of each profile,
-or the numbers), for the review pool."
+technician commission by hours."
 
-The review counts can't be read reliably from here: Google Maps is
-blocked from this environment and web search results show old or wrong
-numbers (Dec 1, 2026: one profile found, and an out-of-date count).
-Never use a searched number for pay.
+Only if `bonuses.js` couldn't read the review counts (no key, an API
+error), also ask for the current review count on each of the six profiles
+(a screenshot or the numbers).
 
 Then wait for his reply. Nothing more happens until he sends them.
 
@@ -117,17 +135,16 @@ included, one object per row, exactly as shown:
 - Make sure every weekday of the period has rows. If a day is missing,
   ask Daniel for that screenshot instead of guessing.
 
-Write the Google review counts into `$S/reviews.json`, one object per
-profile, the profile names exactly as in `config.json`
-`googleReviews.profiles` (if that list is empty, use the names Daniel
-gives and the same names every week):
+Only if Daniel sent review counts by hand (the API couldn't read them):
+write them into `$S/reviews.json`, one object per profile, names exactly
+as in `config.json` `googleReviews.profiles` (all six; ask for a missing
+one instead of guessing):
 
 ```
-[{"name": "Catchy Pest Solutions - Asheville", "reviews": 919, "source": "Daniel's screenshot"}, ...]
+[{"name": "Asheville", "reviews": 919, "source": "Daniel's screenshot"}, ...]
 ```
 
-All six every week. If one is missing, ask Daniel for it instead of
-guessing. Then run:
+Then run:
 
 ```
 node payroll/bonuses.js --out $S

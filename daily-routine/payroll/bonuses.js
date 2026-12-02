@@ -8,11 +8,13 @@
 //   config.json sheet.liveId) through office@'s Drive token and totals each
 //   tech's counted bonuses for the sheet's pay week (a day behind payroll).
 // - Google review pool: reads each Business Profile's review count
-//   (userRatingCount) from the Places API with GOOGLE_PLACES_API_KEY,
-//   compares the total with the last recorded week in the Google Reviews
-//   sheet (config.googleReviews.sheetId) and records this week's counts
-//   there (one row per profile, replacing this period's rows on a rerun).
-//   --no-record reads without writing.
+//   (userRatingCount) from the Places API with GOOGLE_PLACES_API_KEY (a
+//   profile without a place ID is found by its business name + address;
+//   the ID is then kept in the sheet), or from $S/reviews.json when Daniel
+//   gave the counts by hand. Compares the total with the highest earlier
+//   week in the Google Reviews sheet (config.googleReviews.sheetId) and
+//   records this week's counts there (one row per profile, replacing this
+//   period's rows on a rerun). --no-record reads without writing.
 // Writes $S/bonuses.json, prints one JSON line. Sends nothing. If a part
 // can't run (no key, no profiles), it says so in flags and pays $0 for it.
 require('../lead-followup/lib/proxy');
@@ -57,6 +59,32 @@ async function reviewCount(placeId, key) {
   return Number(j.userRatingCount) || 0;
 }
 
+async function searchPlace(profile, key) {
+  const res = await fetch('https://places.googleapis.com/v1/places:searchText', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': key, 'X-Goog-FieldMask': 'places.id,places.displayName,places.formattedAddress,places.userRatingCount' },
+    body: JSON.stringify({ textQuery: `${profile.business}, ${profile.address}`, pageSize: 10 }),
+  });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(`Places search for ${profile.name} -> ${res.status} ${j.error?.message || ''}`);
+  return B.matchPlace(j.places, profile);
+}
+
+// Each profile's count: by its place ID (config.json, else the last one
+// recorded in the Google Reviews sheet), or found by business name + address.
+async function readCounts(profiles, history, key) {
+  const counts = [];
+  for (const p of profiles) {
+    const known = p.placeId || history.find((r) => r.Profile === p.name && r['Place ID'])?.['Place ID'];
+    if (known) counts.push({ name: p.name, placeId: known, reviews: await reviewCount(known, key), source: 'Places API' });
+    else {
+      const hit = await searchPlace(p, key);
+      counts.push({ name: p.name, placeId: hit.id, reviews: Number(hit.userRatingCount) || 0, source: `Places API search: ${hit.formattedAddress}` });
+    }
+  }
+  return counts;
+}
+
 async function main() {
   const args = parseArgs(process.argv.slice(2), { values: ['out'], flags: ['no-record'] });
   if (!args.out) throw new Error('--out is required');
@@ -80,12 +108,13 @@ async function main() {
   let reviews = { total: null, pool: 0, newReviews: 0, held: true, flags: [] };
   const countsFile = path.join(args.out, 'reviews.json');
   const fromFile = fs.existsSync(countsFile);
-  const apiReady = g.profiles.length && g.profiles.every((p) => p.placeId) && key;
+  const apiReady = g.profiles.length && key;
   if (!g.sheetId || !(fromFile || apiReady)) {
-    reviews.flags.push(`Google review pool: ${!g.sheetId ? 'no Google Reviews sheet in payroll/config.json' : `no review counts (write $S/reviews.json from Daniel's numbers or screenshots)`}; $0 this week.`);
+    reviews.flags.push(`Google review pool: ${!g.sheetId ? 'no Google Reviews sheet in payroll/config.json' : `no GOOGLE_PLACES_API_KEY and no $S/reviews.json (ask Daniel for the six counts)`}; $0 this week.`);
   } else {
     try {
-      const counts = [];
+      let counts = [];
+      const history = await exportCsv(g.sheetId);
       if (fromFile) {
         // [{name, reviews, source}] read off Daniel's numbers/screenshots.
         for (const c of JSON.parse(fs.readFileSync(countsFile, 'utf8'))) {
@@ -96,9 +125,8 @@ async function main() {
         const off = known.length ? [...counts.map((c) => c.name).filter((n) => !known.includes(n)), ...known.filter((n) => !counts.some((c) => c.name === n))] : [];
         if (off.length) throw new Error(`reviews.json doesn't match the profiles in config.json googleReviews.profiles (${off.join(', ')})`);
       } else {
-        for (const p of g.profiles) counts.push({ name: p.name, placeId: p.placeId, reviews: await reviewCount(p.placeId, key) });
+        counts = await readCounts(g.profiles, history, key);
       }
-      const history = await exportCsv(g.sheetId);
       reviews = B.reviewPool(history, counts, config, period);
       if (!args['no-record']) {
         const at = new Date().toISOString();

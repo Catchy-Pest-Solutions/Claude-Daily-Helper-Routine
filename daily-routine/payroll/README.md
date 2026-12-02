@@ -30,11 +30,17 @@ approves) DMs each person their number in Slack.
   among the techs by clock hours. New = this week's total − the highest
   total of any earlier week (removed reviews don't come back), never below
   $0. Replaces $10 to the tech a review names (names often didn't match
-  customers, and Google removed 30–50% of reviews). Counts: Daniel sends
-  them with the time clock screenshots → `$S/reviews.json` (Google Maps is
-  blocked from the routine's environment and web search numbers are stale;
-  the Places API path, `GOOGLE_PLACES_API_KEY` + each profile's `placeId`,
-  works if a key is ever added). Weekly history: the "Google Reviews
+  customers, and Google removed 30–50% of reviews). Counts: Places API
+  `userRatingCount` with `GOOGLE_PLACES_API_KEY` (Google Cloud project
+  "Catchy Payroll", key restricted to Places API (New), 50 requests/day
+  quotas; about 26 lookups a month, inside the 1,000 free). The six
+  profiles (Daniel's Business Profile list, Dec 2, 2026) are in
+  `googleReviews.profiles` by business name + address; each is found by
+  Text Search the first time (matched on street number + ZIP, since two
+  share the name "Catchy Pest Solutions") and its place ID is kept in the
+  sheet. Fallback: Daniel's numbers in `$S/reviews.json`. Not web search
+  (Google Maps is blocked from the routine's environment; search numbers
+  are stale). Weekly history: the "Google Reviews
   (payroll)" sheet in office@'s Drive (`googleReviews.sheetId`, created
   Dec 1, 2026). `setup-reviews.js --baseline` records a starting count for
   a week with no payroll run.
