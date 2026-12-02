@@ -14,6 +14,7 @@ the pay-week bonus summary. The spec is `DESIGN.md`; the routine's
 instructions are `ROUTINE_PROMPT.md`.
 
 ```
+route-quotes.js -> route-quotes.json (each tech's customers today with an open quote, DMed to him from Daniel)
 collect.js  -> posts.json (posts, photos, Briostack facts, prices)
   routine reads photos + text, writes decisions.json (words only)
 render.js   -> stamped photos, quote card JPG, proposal PDF (Drive links)
@@ -58,8 +59,10 @@ follow-up routine doesn't call them.
 Customers who already have an active plan (tier 1) get no contract at
 all: no 12-month commitment, cancel anytime, same price (Daniel, Nov 24).
 Everyone else: the 12-month price; no annual commitment is +$50 on the
-initial. The discount is shown as a credit good for 90 days; it is not
-entered in Briostack.
+initial. The discount is shown as the regular price struck through next
+to the price, with the reason in words ("50% off for current customers",
+good for 90 days; Daniel, Dec 2: the old "$323 credit" next to a $324
+price confused customers). It is not entered in Briostack.
 
 The routine only writes words. `render.js` and `send.js` refuse a decision
 whose text quotes any price other than the computed initial fee (or the

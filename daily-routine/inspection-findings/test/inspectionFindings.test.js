@@ -535,3 +535,47 @@ test('two houses of one customer: separate texts, emails and tasks (Nov 30)', ()
   assert.notEqual(Q.propertyKey(posts[0]), Q.propertyKey(posts[1]));
   assert.equal(Q.propertyKey(posts[0]), Q.propertyKey(posts[2]));
 });
+
+test('customers see the regular price struck through and the discount in words, not a "credit" (Daniel, Dec 2)', () => {
+  const m = Q.quoteModel(decision, post, config, { today: '2026-11-06' });
+  assert.deepEqual([m.wasPrice, m.initial, m.offerLine], ['$447', '$200', '$247 off for your visit']);
+  const club = { ...post, plans: pricing.analyzeServices([svc('GPCONETIME', 'CSC_ACTIVE')], config) };
+  const termite = { ts: '1.1', action: 'quote', findings: ['wood_to_ground'], plan: 'termite', headline: 'x', found: ['x'] };
+  const t = Q.quoteModel(termite, club, config, { today: '2026-11-06' });
+  assert.deepEqual([t.wasPrice, t.initial, t.offerLine], ['$797', '$399', '50% off for current customers']);
+  const large = Q.quoteModel({ ...termite, largeHome: true }, club, config, { today: '2026-11-06' });
+  assert.equal(large.offerLine, '44% off for current customers'); // $897 -> $499: the +$100 comes after the discount
+  const back = Q.quoteModel(termite, { ...post, plans: pricing.analyzeServices([], config) }, config, { today: '2026-11-06' });
+  assert.deepEqual([back.wasPrice, back.initial, back.offerLine], ['$797', '$718', '10% off for returning customers']);
+  // The text may say the regular price ("normally $797"), but not the credit amount.
+  assert.equal(Q.checkTextPrice('for $399 (normally $797)', t), null);
+  assert.match(Q.checkTextPrice('for $399. Your $398 credit is good through Feb 4.', t), /isn't this quote: \$398/);
+});
+
+test('an answered question closes its "waiting" row once the quote is written', () => {
+  const { answeredRows } = require('../send');
+  const posts = [
+    { ts: '5.1', sheetRows: [{ 'Post ID': '5.1:none', Status: 'waiting', Notes: 'asked where' }] },
+    { ts: '5.2', sheetRows: [{ 'Post ID': '5.2:none', Status: 'waiting', Notes: 'asked which customer' }] },
+  ];
+  const rows = [{ 'Post ID': '5.1:critter', Status: 'quoted' }, { 'Post ID': '5.2:none', Status: 'waiting' }];
+  const out = answeredRows(rows, posts);
+  assert.equal(out.length, 1); // 5.2 asked again: its row is rewritten as waiting, not closed
+  assert.deepEqual([out[0]['Post ID'], out[0].Status], ['5.1:none', 'answered']);
+  assert.match(out[0].Notes, /^asked where \(answered/);
+});
+
+test("route check: each tech's customers today with an open quote, minus the plan they're getting today", () => {
+  const { techMessages } = require('../route-quotes');
+  const [aaron] = Object.entries(config.technicians).find(([, t]) => t.name === 'Aaron');
+  const appt = (customerId, serviceCategoryId, extra = {}) => ({ customerId, serviceCategoryId, primaryTechnicianId: '15783', statusId: 'SVC_TICK_OPEN', customerFirstName: 'Pat', customerLastName: `Sample${customerId}`, serviceAddress: { address: `${customerId} Test Ln` }, ...extra });
+  const row = (id, plan, extra = {}) => ({ 'Customer ID': id, Status: 'quoted', Plan: plan === 'termite' ? 'Carolina TermiteShield' : 'HomeShield Critter Control', Quote: '399', 'Visit date': '2026-11-20', 'Credit good through': '2027-02-18', 'Post ID': `9.${id}:${plan}`, ...extra });
+  const rows = [row('1', 'termite'), row('2', 'termite'), row('3', 'critter', { 'Credit good through': '2026-11-30' }), row('4', 'critter', { Status: 'waiting' })];
+  const appointments = [appt('1', 'GPCONETIME'), appt('2', 'TERMSRV'), appt('3', 'GPCONETIME'), appt('4', 'GPCONETIME'), appt('1', 'GPCONETIME', { statusId: 'NOT_HAPPENING' }), appt('5', 'GPCONETIME', { primaryTechnicianId: '1' })];
+  const msgs = techMessages({ appointments, rows, config, today: '2026-12-02' });
+  assert.equal(msgs.length, 1);
+  assert.equal(msgs[0].slackUser, aaron);
+  assert.equal(msgs[0].channel, aaron); // a DM from Daniel to the tech
+  assert.deepEqual(msgs[0].customers.map((c) => c.customerId), ['1']); // 2: getting TermiteShield today; 3: expired; 4: not sent
+  assert.match(msgs[0].text, /Pat Sample1, 1 Test Ln: TermiteShield \$399 \(quoted Nov 20, open until Feb 18\)/);
+});

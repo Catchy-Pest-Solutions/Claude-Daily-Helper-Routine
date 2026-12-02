@@ -173,7 +173,10 @@ function customerGroups(decisions, posts) {
 function checkGroupText(body, models, { hasEmail }) {
   const errs = [];
   const amounts = [...String(body).matchAll(/\$\s?([\d,]+)/g)].map((m) => Number(m[1].replace(/,/g, '')));
-  const allowed = new Set(models.flatMap((m) => [m.price.initial, m.price.credit]));
+  // The initial fee, the regular price it's down from ("normally $797"),
+  // the bat consultation credit, and what an inspection-only customer paid
+  // ("less the $247 you paid for your visit"). Never the 50%-off "credit".
+  const allowed = new Set(models.flatMap((m) => [m.price.initial, m.price.regularInitial, ...(m.plan === 'bat' || m.price.tier === 'visit_credit' ? [m.price.credit] : [])]));
   for (const m of models) {
     if (!amounts.includes(m.price.initial)) errs.push(`text.body must quote the ${m.planName} initial fee ${m.initial}`);
     const c = checkTextCovers(body, m);
@@ -182,7 +185,7 @@ function checkGroupText(body, models, { hasEmail }) {
   const bad = amounts.filter((a) => !allowed.has(a));
   if (bad.length) errs.push(`text.body has a price that isn't this quote: ${bad.map(money).join(', ')}`);
   const mentions = /\be-?mail/i.test(body);
-  if (hasEmail && !mentions) errs.push('text.body should say we emailed them too ("I also emailed you the photos and details.")');
+  if (hasEmail && !mentions) errs.push('text.body should say we emailed them too ("We also emailed you the photos and details.")');
   if (!hasEmail && mentions) errs.push("text.body mentions an email, but there's no email address on file");
   return errs;
 }
@@ -197,10 +200,10 @@ function checkQuoteMessages(decision, post, config, decisions, posts, { today })
     const models = info.group.map((d) => quoteModel(d, posts.find((p) => p.ts === d.ts), config, { today }));
     errs.push(...checkGroupText(decision.text.body, models, { hasEmail: Boolean(post.customer?.email) }));
   }
-  // "Your $323 credit is good through Feb 22": the real expiry date.
+  // "This price is good through Feb 22": the real expiry date.
   for (const m of String(decision.text?.body || '').matchAll(/good through ([A-Z][a-z]{2,8}\.? \d{1,2})/g)) {
     const said = m[1].replace('.', '');
-    if (said !== model.creditExpires && !model.creditExpiresLong.startsWith(`${said},`)) errs.push(`text.body says the credit is good through ${m[1]}, but it's ${model.creditExpires}`);
+    if (said !== model.creditExpires && !model.creditExpiresLong.startsWith(`${said},`)) errs.push(`text.body says the price is good through ${m[1]}, but it's ${model.creditExpires}`);
   }
   const dayErr = checkDayNames([decision.text?.body, ...(decision.email?.intro || []), ...(decision.email?.body || []), ...(decision.email?.closing || [])], model);
   if (dayErr) errs.push(dayErr);
@@ -227,6 +230,17 @@ function priceCovers(plan, findings, exclusion, monthly, config) {
   // The tech's specific concern (a finding's own line) shows in bold.
   const items = sorted(def.lines).map((i) => ({ text: i.text, top: top(i) && !findings.includes('quote_request') }));
   return { lines: items.map((i) => i.text), items, monthlyLine: `Then ${monthly} a month, starting month 4`, text, details: pick(def.details), finePrint: def.finePrint || [] };
+}
+
+// "50% off for current customers": the discount in words, from the tier.
+// The percent is worked out from the prices, so a large home (+$100 after
+// the discount) says what it really is.
+function discountLabel(price, post) {
+  const pct = Math.round((100 * price.credit) / price.regularInitial);
+  if (price.tier === 'other_plan') return `${pct}% off for current customers`;
+  if (price.tier === 'returning') return `${pct}% off for returning customers`;
+  if (price.tier === 'visit_credit') return `${money(price.credit)} off for your ${post?.visit?.category === '12501' ? 'inspection' : 'visit'}`;
+  return `${money(price.credit)} off`;
 }
 
 // Everything the templates and messages need for a quote decision.
@@ -260,6 +274,12 @@ function quoteModel(decision, post, config, { today }) {
     bat: batQuote,
     batDraft: isBat && !decision.bat?.approved,
     creditLabel: isBat ? 'consultation credit' : 'credit',
+    // What customers see instead of "credit" (Daniel, Dec 2: "$324 with a
+    // $323 credit" confused people). The regular price shows struck through
+    // next to the price; this says why it's lower. Bat quotes keep their
+    // consultation credit.
+    wasPrice: price.credit > 0 ? money(price.regularInitial) : null,
+    offerLine: price.credit > 0 ? (isBat ? `Includes your ${money(price.credit)} consultation credit` : discountLabel(price, post)) : null,
     // Customers who already have an active plan: no contract, cancel
     // anytime, never "12-month" (Daniel, Nov 24).
     noCommitment,
@@ -277,7 +297,7 @@ function quoteModel(decision, post, config, { today }) {
       : noCommitment
       ? `${money(price.initial)} to start, then ${money(price.monthly)} a month. No contract (they have an active plan): cancel anytime.`
       : `${money(price.initial)} to start (12-month plan), then ${money(price.monthly)} a month. No annual commitment: ${money(price.noAnnualInitial)} to start.`,
-    creditReason: isBat ? 'your consultation credit' : { other_plan: `50% off with your ${post.plans.otherPlans[0] || 'current plan'}`, visit_credit: 'what you paid for your inspection visit', returning: 'returning-customer discount' }[price.tier],
+    creditReason: isBat ? 'your consultation credit' : { other_plan: `with your ${post.plans.otherPlans[0] || 'current plan'}`, visit_credit: 'what you paid for your inspection visit', returning: 'returning-customer discount' }[price.tier],
     creditReasonOffice: isBat ? `${isExistingCustomer(post) ? 'existing-customer' : 'new-customer'} consultation credit` : { other_plan: `50% off because they have ${post.plans.otherPlans[0] || 'another plan'}`, visit_credit: 'what they paid for their inspection visits', returning: '10% returning-customer discount' }[price.tier],
     creditExpires: shortDate(creditExpires),
     creditExpiresLong: longDate(creditExpires),
@@ -338,7 +358,7 @@ function batApproval(post) {
 // The text must quote the computed initial fee and no other price.
 function checkTextPrice(body, model) {
   const amounts = [...String(body).matchAll(/\$\s?([\d,]+)/g)].map((m) => Number(m[1].replace(/,/g, '')));
-  const allowed = new Set([model.price.initial, model.price.credit]);
+  const allowed = new Set([model.price.initial, model.price.regularInitial, ...(model.plan === 'bat' || model.price.tier === 'visit_credit' ? [model.price.credit] : [])]);
   if (!amounts.includes(model.price.initial)) return `text.body must quote the initial fee ${model.initial}`;
   const bad = amounts.filter((a) => !allowed.has(a));
   return bad.length ? `text.body has a price that isn't this quote: ${bad.map(money).join(', ')}` : null;
