@@ -18,6 +18,29 @@ approves) DMs each person their number in Slack.
   in neither list with sales commissionable dollars is flagged. (Week of
   Nov 20, 2026 paid only Initial types and missed TermiteShield and WDIR
   sales; corrected with a separate check.)
+- **Inspection findings bonus (Dec 1, 2026):** every bonus on the
+  Inspection Findings Leads sheet (`inspection-findings/`) for the sheet's
+  pay week (Thursday–Wednesday by visit date, a day behind payroll),
+  including rows marked Counted = no that carry a bonus (Daniel: pay them;
+  this matches the sheet's week-total rows. For Nov 12–18 those rows were
+  $14 of the sheet's $137). Note: the inspection routine's own Thursday
+  Slack summary and tech notes still count only Counted = yes.
+- **Google review pool (Dec 1, 2026; from the pay period starting Fri Nov
+  27):** $10 × new Google reviews across all six Business Profiles, split
+  among the techs by clock hours. New = this week's total − the highest
+  total of any earlier week (removed reviews don't come back), never below
+  $0. Replaces $10 to the tech a review names (names often didn't match
+  customers, and Google removed 30–50% of reviews). Counts: Daniel sends
+  them with the time clock screenshots → `$S/reviews.json` (Google Maps is
+  blocked from the routine's environment and web search numbers are stale;
+  the Places API path, `GOOGLE_PLACES_API_KEY` + each profile's `placeId`,
+  works if a key is ever added). Weekly history: the "Google Reviews
+  (payroll)" sheet in office@'s Drive (`googleReviews.sheetId`, created
+  Dec 1, 2026). `setup-reviews.js --baseline` records a starting count for
+  a week with no payroll run.
+- **QuickBooks list:** `payroll.md` starts with everyone (techs and office)
+  alphabetical by last name (`last` / `fullName` in config.json), with
+  commission, inspection findings, review pool and total.
 - **Pay period:** Friday–Thursday. Run early for a holiday and it ends
   that day (`--thru`).
 
@@ -26,6 +49,9 @@ approves) DMs each person their number in Slack.
 | `ROUTINE_PROMPT.md` | The routine's instructions |
 | `config.json` | Rates, the commission appointment type per service category, techs (Briostack ID, Slack ID, time clock names), office reps |
 | `collect.js` | Step 1: Briostack → `$S/production.json` |
+| `bonuses.js` | Leads sheet + `$S/reviews.json` (Daniel's review counts) → `$S/bonuses.json`; records this week's review counts |
+| `lib/bonuses.js` | Inspection findings totals, review pool, split by hours (tested) |
+| `setup-reviews.js` | Setup: create the Google Reviews sheet, record a starting count, find place IDs (API key needed) |
 | `split.js` | Step 3: `production.json` + `hours.json` (read from the time clock screenshots) → `payroll.md`, `dms.json` |
 | `lib/commission.js` | The math, period and DM text (tested in `test/payroll.test.js`) |
 
@@ -59,6 +85,7 @@ $135.06.
 
 ```
 node payroll/collect.js --out /tmp/pay [--thru 2026-11-25]
+node payroll/bonuses.js --out /tmp/pay [--no-record]
 node payroll/split.js --out /tmp/pay      # after writing /tmp/pay/hours.json
 npm test
 ```

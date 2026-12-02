@@ -21,7 +21,9 @@ Reference docs, read the relevant one before touching an integration:
   fills from a tech's WDIR post, signs and emails to the office.
 - `daily-routine/payroll/README.md`: the Thursday 6 PM commission payroll
   (technician 6% production split by clock hours, office 4% on initials,
-  Slack DMs after Daniel approves). Instructions: `payroll/ROUTINE_PROMPT.md`.
+  Slack DMs after Daniel approves), plus the inspection findings bonus and
+  the Google review pool, listed alphabetically by last name for
+  QuickBooks. Instructions: `payroll/ROUTINE_PROMPT.md`.
 - `daily-routine/textable-sync/README.md`: names ATS Texting contacts
   "First Last #<Briostack ID>" from Briostack customers (backfill, daily
   sync in the daily summary, `syncCustomerContact` for other scripts).

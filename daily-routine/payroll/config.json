@@ -24,19 +24,27 @@
     "18677": "Leads Nurture (placeholder for leads)"
   },
   "techs": [
-    { "id": "15783", "name": "Aaron W.", "first": "Aaron", "slack": "U09NRTFNAG2", "clock": ["Aaron K. White"] },
-    { "id": "17047", "name": "Steve H.", "first": "Steve", "slack": "U0A6N1FUYG3", "clock": ["Robert S. Hayden"] },
-    { "id": "17829", "name": "Dustin M.", "first": "Dustin", "slack": "U0B4DP8PJ59", "clock": ["Dustin T. McCrystal"] },
-    { "id": "17907", "name": "Max R.", "first": "Max", "slack": "U0B73RK14N4", "clock": ["Maxim W. Rockwell"] },
-    { "id": "15724", "name": "Sidney M.", "first": "Sidney", "slack": "U0BCZ2CK6PN", "clock": ["Sidney C. Martinez"] },
-    { "id": "19570", "name": "Joey J.", "first": "Joey", "slack": "U0C6QBF7491", "clock": ["Joseph R. Jargo"] }
+    { "id": "15783", "last": "White", "fullName": "Aaron White", "name": "Aaron W.", "first": "Aaron", "slack": "U09NRTFNAG2", "clock": ["Aaron K. White"] },
+    { "id": "17047", "last": "Hayden", "fullName": "Robert (Steve) Hayden", "name": "Steve H.", "first": "Steve", "slack": "U0A6N1FUYG3", "clock": ["Robert S. Hayden"] },
+    { "id": "17829", "last": "McCrystal", "fullName": "Dustin McCrystal", "name": "Dustin M.", "first": "Dustin", "slack": "U0B4DP8PJ59", "clock": ["Dustin T. McCrystal"] },
+    { "id": "17907", "last": "Rockwell", "fullName": "Max Rockwell", "name": "Max R.", "first": "Max", "slack": "U0B73RK14N4", "clock": ["Maxim W. Rockwell"] },
+    { "id": "15724", "last": "Martinez", "fullName": "Sidney Martinez", "name": "Sidney M.", "first": "Sidney", "slack": "U0BCZ2CK6PN", "clock": ["Sidney C. Martinez"] },
+    { "id": "19570", "last": "Jargo", "fullName": "Joey Jargo", "name": "Joey J.", "first": "Joey", "slack": "U0C6QBF7491", "clock": ["Joseph R. Jargo"] }
   ],
   "officeReps": [
-    { "id": "16635", "name": "Steve B", "first": "Steve", "slack": "U09NNDKSB4M" },
-    { "id": "16195", "name": "Shelley", "first": "Shelley", "slack": "U09NPRFAENS" },
-    { "id": "12883", "name": "Daniel W.", "first": "Daniel", "slack": "U09LQDUPQTC", "noDm": true }
+    { "id": "16635", "last": "Barona", "fullName": "Steve Barona", "name": "Steve B", "first": "Steve", "slack": "U09NNDKSB4M" },
+    { "id": "16195", "last": "Heaton", "fullName": "Shelley Heaton", "name": "Shelley", "first": "Shelley", "slack": "U09NPRFAENS" },
+    { "id": "12883", "last": "Wilde", "fullName": "Daniel Wilde", "name": "Daniel W.", "first": "Daniel", "slack": "U09LQDUPQTC", "noDm": true }
   ],
   "officeClockNames": ["Steve Barona", "Shelley E. Heaton"],
   "danielSlack": "U09LQDUPQTC",
-  "signOff": "– Daniel"
+  "signOff": "– Daniel",
+  "_inspectionBonus": "Inspection findings bonuses (Daniel, Dec 1, 2026): read from the Leads sheet in inspection-findings/config.json (sheet.liveId), every row's Bonus, Counted yes or no (Daniel: pay them). The sheet's pay week runs a day behind (Thursday-Wednesday by visit date), so the window is the pay period shifted back one day.",
+  "_googleReviews": "Google review pool (Daniel, Dec 1, 2026): $10 per new Google review across all six Business Profiles: this week's total minus the highest total of any earlier week (removed reviews don't come back), never below $0, pooled and split among the techs by clock hours. Counts: Daniel's numbers or screenshots, written to $S/reviews.json (or the Places API with GOOGLE_PLACES_API_KEY and each profile's placeId, optional). Each week's counts are kept in the Google Reviews sheet (sheetId). The pool starts with the pay period beginning startsFrom (Nov 27, 2026); the counts recorded for the week ending Nov 26 are the starting point.",
+  "googleReviews": {
+    "perReview": 10,
+    "startsFrom": "2026-11-27",
+    "sheetId": "1WAcOpdpbXuNxElsOssb7ISuogtNDivN131213fAOtWg",
+    "profiles": []
+  }
 }

@@ -36,6 +36,20 @@ write customer data or credentials into the repo.
   `salesCommissionableAmount`, paid to the service's primary sales rep:
   Steve B or Shelley. Daniel can be the rep too; his is shown but not DMed.
 - Only completed visits count. Visits still open are flagged, not counted.
+- **Inspection findings bonus** (Daniel, Dec 1, 2026): every bonus on the
+  Inspection Findings Leads sheet for the tech, including rows marked
+  Counted = no that carry a bonus (Daniel: pay them; they're listed in
+  flags). The sheet's pay week runs a day behind (Thursday–Wednesday by
+  visit date).
+- **Google review pool** (Daniel, Dec 1, 2026; starts with the pay period
+  beginning Fri Nov 27, 2026): $10 × the new Google reviews across all six
+  Business Profiles, split among the techs by clock hours like the
+  commission. New reviews = this week's total minus the **highest total of
+  any earlier week** (removed reviews don't come back), never below $0. It
+  replaces paying $10 to the tech a review names.
+- **Lists for QuickBooks:** whenever you give Daniel amounts, give one list
+  of everyone (techs and office together) in alphabetical order by last
+  name, the way QuickBooks has them. `payroll.md` starts with it.
 
 ## Step 1: pull the week
 
@@ -52,14 +66,34 @@ office commissions and `flags`.
 
 If it fails, tell Daniel what the error said and stop. Don't estimate.
 
+Then the bonuses:
+
+```
+node payroll/bonuses.js --out $S
+```
+
+It reads the Leads sheet and prints each tech's inspection findings bonus.
+The review counts come later from Daniel (Step 3), so at this point the
+review pool shows $0 with a "no review counts" flag; that's expected. If
+the Leads sheet can't be read, it says so in `flags`: tell Daniel, don't
+guess.
+
 ## Step 2: ask Daniel for hours
 
 Send Daniel a short message: the pay period, team production, each tech's
-production and each office rep's commission from Step 1, any flags in
-plain words, then:
+production, each office rep's commission, each tech's inspection findings
+bonus from Step 1 (people in alphabetical order by last name), any flags
+in plain words, then:
 
 "Send me screenshots of the time clock for <period> and I'll split the
-technician commission by hours."
+technician commission by hours. Also send the current Google review count
+on each of our six Google Business Profiles (a screenshot of each profile,
+or the numbers), for the review pool."
+
+The review counts can't be read reliably from here: Google Maps is
+blocked from this environment and web search results show old or wrong
+numbers (Dec 1, 2026: one profile found, and an out-of-date count).
+Never use a searched number for pay.
 
 Then wait for his reply. Nothing more happens until he sends them.
 
@@ -83,11 +117,28 @@ included, one object per row, exactly as shown:
 - Make sure every weekday of the period has rows. If a day is missing,
   ask Daniel for that screenshot instead of guessing.
 
-Then run:
+Write the Google review counts into `$S/reviews.json`, one object per
+profile, the profile names exactly as in `config.json`
+`googleReviews.profiles` (if that list is empty, use the names Daniel
+gives and the same names every week):
 
 ```
+[{"name": "Catchy Pest Solutions - Asheville", "reviews": 919, "source": "Daniel's screenshot"}, ...]
+```
+
+All six every week. If one is missing, ask Daniel for it instead of
+guessing. Then run:
+
+```
+node payroll/bonuses.js --out $S
 node payroll/split.js --out $S
 ```
+
+`bonuses.js` compares the total with the highest total recorded in earlier
+weeks (the Google Reviews sheet, `googleReviews.sheetId`), records this
+week's counts there (a rerun replaces this period's rows) and prints the
+pool. The first week's counts (week ending Nov 26, 2026) are the starting
+point only.
 
 Exit code 2 with `{"errors": [...]}` means a row couldn't be used (an
 unknown name, a date outside the period). Fix your reading if it was
@@ -97,20 +148,25 @@ so for this run leave them out and say so).
 
 ## Step 4: show Daniel the payroll
 
-Post `$S/payroll.md` as it is: the technician table, the office table,
-the daily production check, and "Check these". Point out anything in
+Post `$S/payroll.md` as it is: the QuickBooks list (everyone, alphabetical
+by last name: commission, inspection findings, Google review pool, total),
+the technician table, the office table, the daily production check, and
+"Check these". Point out anything in
 "Check these" that changes someone's pay. Ask Daniel to look it over, enter
 it in QuickBooks, and tell you when payroll is submitted.
 
 If he corrects something (an hours row, an end date), fix `hours.json` or
 rerun Step 1 with the right dates, rerun `split.js`, and show the new
-`payroll.md`.
+`payroll.md`. A corrected review count: fix `reviews.json`, rerun
+`bonuses.js` and `split.js`. A changed inspection bonus: it's edited on
+the Leads sheet; rerun `bonuses.js` and `split.js`.
 
 ## Step 5: commission DMs (only after Daniel says payroll is submitted)
 
 When Daniel says payroll is submitted (or asks for the DMs), show him
 every message in `$S/dms.json` exactly as it will go: who it's to, then
-the text. Ask: "Send these DMs?"
+the text. A tech's DM includes their inspection findings bonus and review
+pool share when they have one, with a weekly total. Ask: "Send these DMs?"
 
 Send only after he clearly says yes, and only the ones he approves. Use
 the Slack connector to DM each person at their `slack` ID, the `text` as
