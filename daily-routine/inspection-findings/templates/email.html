@@ -14,8 +14,8 @@
     {{#hasWhy}}<p style="margin:0 0 6px 0;"><strong>Why it matters</strong></p><ul style="margin:0 0 16px 0; padding-left:20px;">{{#why}}<li style="margin:0 0 6px 0;">{{.}}</li>{{/why}}</ul>{{/hasWhy}}
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#EEF1EE; border-left:8px solid #15BA0D; border-radius:8px; margin:4px 0 18px 0;"><tr><td style="padding:16px 20px; font-family:Arial, Helvetica, sans-serif; color:#0E120E;">
       <div style="font-size:13px; letter-spacing:2px; text-transform:uppercase; color:#11960B; font-weight:bold;">{{fixTitle}}</div>
-      <div style="font-size:34px; font-weight:bold; line-height:1.2;">{{initial}}</div>
-      <div style="font-size:15px; line-height:1.5;">{{fixLine}}{{#credit}}<br>Includes your <strong>{{credit}} {{creditLabel}}</strong>, good through {{creditExpiresLong}}.{{/credit}}</div>
+      <div style="font-size:34px; font-weight:bold; line-height:1.2;">{{#wasPrice}}<span style="font-size:22px; color:#7A847B; text-decoration:line-through;">{{wasPrice}}</span>&nbsp; {{/wasPrice}}{{initial}}</div>
+      <div style="font-size:15px; line-height:1.5;">{{fixLine}}{{#offerLine}}<br><strong>{{offerLine}}</strong>, good through {{creditExpiresLong}}.{{/offerLine}}</div>
       <div style="font-size:13px; letter-spacing:2px; text-transform:uppercase; color:#11960B; font-weight:bold; margin-top:14px;">How we fix it</div>
       {{#coversDetails}}<div style="font-size:15px; line-height:1.5; margin-top:6px;">{{.}}</div>{{/coversDetails}}
       {{#finePrint}}<div style="font-size:12px; line-height:1.5; color:#5C665D; margin-top:8px;">{{.}}</div>{{/finePrint}}

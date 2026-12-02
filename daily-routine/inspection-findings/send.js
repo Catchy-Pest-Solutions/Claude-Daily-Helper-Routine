@@ -139,7 +139,7 @@ function emailPlain({ intro, closing, parts }) {
       ...(multi ? [`${i + 1}. ${decision.headline}`] : []),
       ...(decision.email.body || []),
       ...(decision.why?.length ? ['Why it matters:', ...decision.why.map((w) => `- ${w}`)] : []),
-      `The fix: ${model.fixLine}${model.credit ? ` Includes your ${model.credit} ${model.creditLabel}, good through ${model.creditExpiresLong}.` : ''}`,
+      `The fix: ${model.wasPrice ? `${model.initial} (normally ${model.wasPrice}). ` : ''}${model.fixLine}${model.offerLine ? ` ${model.offerLine}, good through ${model.creditExpiresLong}.` : ''}`,
       ...(model.coversDetails.length ? ['How we fix it:', ...model.coversDetails] : []),
       ...model.finePrint,
       model.detailsLine,
@@ -686,6 +686,7 @@ async function main() {
     }
   }
 
+  rows.push(...answeredRows(rows, collected.posts));
   if (!args.preview && !args['no-sheet'] && sheetId && rows.length) {
     try {
       await sheet.upsertRows(sheetId, rows);
@@ -699,6 +700,25 @@ async function main() {
   process.stdout.write(`${JSON.stringify({ results, testMode: test })}\n`);
 }
 
+// A question the tech has now answered: the post's old "waiting" row (the
+// ask, "<ts>:none") would keep it coming back every run, so once this run
+// writes a different row for that post (the quote, a skip, ...), the
+// waiting row becomes "answered". Bat drafts keep their own key, so an
+// approval simply replaces that row.
+function answeredRows(rows, posts) {
+  const written = new Set(rows.map((r) => r['Post ID']));
+  const touched = new Set([...written].map((id) => String(id).split(':')[0]));
+  const out = [];
+  for (const post of posts) {
+    if (!touched.has(post.ts)) continue;
+    for (const old of post.sheetRows || []) {
+      if (old.Status !== 'waiting' || written.has(old['Post ID'])) continue;
+      out.push({ ...old, Status: 'answered', Notes: `${old.Notes ? `${old.Notes} ` : ''}(answered in the thread; see this post's other row)` });
+    }
+  }
+  return out;
+}
+
 if (require.main === module) {
   main().catch((err) => {
     process.stdout.write(`${JSON.stringify({ error: err.message })}\n`);
@@ -706,4 +726,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { batDraftMessage, groupTask, fitTaskTitle, textSendAt, taskDue, textNumbers, logBody, taskDescription, mergedRows, sheetPostId };
+module.exports = { answeredRows, batDraftMessage, groupTask, fitTaskTitle, textSendAt, taskDue, textNumbers, logBody, taskDescription, mergedRows, sheetPostId };

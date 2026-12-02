@@ -37,12 +37,12 @@
   "sheet": { "liveId": "1U0b-dBSQvrSeZaeXm69vZbHoAmekPE6agnl1nAqfPEM", "testId": "1xs8orQ7ot6Cqen05DESubJyphOQ_E5fiYebRcTIDlr4", "shareWith": "dwilde@catchypestsolutions.com" },
 
   "technicians": {
-    "U0A6N1FUYG3": { "name": "Steve", "fullName": "Steve H", "employeeId": "17047" },
-    "U09NRTFNAG2": { "name": "Aaron", "fullName": "Aaron W", "employeeId": "15783" },
-    "U0BCZ2CK6PN": { "name": "Sidney", "fullName": "Sidney M", "employeeId": "15724", "otherEmployeeIds": ["15990"], "signMessages": false },
-    "U0B4DP8PJ59": { "name": "Dustin", "fullName": "Dustin M.", "employeeId": "17829" },
-    "U0B73RK14N4": { "name": "Max", "fullName": "Max R.", "employeeId": "17907" },
-    "U0C6QBF7491": { "name": "Joey", "fullName": "Joey J", "employeeId": "19570" }
+    "U0A6N1FUYG3": { "name": "Steve", "fullName": "Steve H", "employeeId": "17047", "officeChannel": "C0A6UU134M8" },
+    "U09NRTFNAG2": { "name": "Aaron", "fullName": "Aaron W", "employeeId": "15783", "officeChannel": "C09P95DKL5A" },
+    "U0BCZ2CK6PN": { "name": "Sidney", "fullName": "Sidney M", "employeeId": "15724", "officeChannel": "C09P95KKVJ8", "otherEmployeeIds": ["15990"], "signMessages": false },
+    "U0B4DP8PJ59": { "name": "Dustin", "fullName": "Dustin M.", "employeeId": "17829", "officeChannel": "C0B4QMAQAQN" },
+    "U0B73RK14N4": { "name": "Max", "fullName": "Max R.", "employeeId": "17907", "officeChannel": "C0B9EJ75TKK" },
+    "U0C6QBF7491": { "name": "Joey", "fullName": "Joey J", "employeeId": "19570", "officeChannel": "C0C6WR9TER0" }
   },
 
   "inspectionCategories": ["12501", "12504"],

@@ -18,6 +18,26 @@ Runs Mon-Sat at 9:00 AM Eastern; quotes go out as soon as they're ready. Skip of
 
 `S` is a fresh scratch folder. Run every command from `daily-routine/`.
 
+## Step 0: already quoted on today's route
+
+Every run, first thing (Daniel, Dec 2: so techs don't post the same thing
+twice):
+
+```
+node inspection-findings/route-quotes.js --out $S
+```
+
+It reads today's Briostack schedule and the Leads sheet and writes
+`$S/route-quotes.json`: one message per tech who has a customer today
+with an open quote (sent, and its 90-day "good through" date hasn't
+passed; a quote for the plan they're getting today is left out, since
+they said yes). Post each `text` word for word in that tech's office
+channel (`channel`, Slack connector). First read that channel's messages
+from today and skip a tech who already has an "Already quoted on today's
+route" message (a re-run). No message for a tech means nobody on his
+route has an open quote: say nothing. If the script fails, tell Daniel
+in the report and carry on.
+
 ## Step 1: collect
 
 ```
@@ -32,6 +52,10 @@ customer, the matching visit, the plans (`plans`, `checks.covered`,
 `checks.catchyClub`, `checks.commercial`), open earlier offers
 (`priorOffers`), `problems`, and the price of every plan (`prices`). N = 0:
 stop (on Thursday, still do Step 5).
+
+The routine reads the threads for you: a post you asked about stays
+"waiting" on the sheet and comes back every run (for 8 days) with its
+thread in `thread`, so a tech's answer is picked up the next morning.
 
 **Fixing the customer** (Daniel, Nov 13): don't skip or ask over these;
 find the account and run collect.js again with
@@ -76,9 +100,23 @@ action per post per plan:
   as one short tip for next time (the "Quote sent ..." part is added for
   you, so don't repeat it).
 - **ask**: something doesn't make sense and a question would fix it (which
-  customer, where in the house, is exclusion needed). One short question.
-  A post that's been "waiting" with no reply for 3+ days: tell Daniel in
-  Slack and skip it.
+  customer, where in the house, is exclusion needed). One short question,
+  ending "Reply here in the thread." (an answer posted as a new message in
+  the channel isn't tied to the post). A post that's been "waiting" with
+  no reply for 3+ days: tell Daniel in Slack and skip it.
+- **The tech answered** (Daniel, Dec 2): a post that comes back with a
+  "waiting" row in `sheetRows` and a reply in `thread` after your
+  question (from the tech, or from Daniel answering for him) is the
+  trigger: judge it again with the answer and send the quote today
+  (or skip, or whatever the answer calls for), exactly like a new post.
+  Use what he said in `found` and the messages. Its "waiting" row closes
+  by itself when send.js writes the new one. Still unclear: one more
+  short question. The `techMessage` thanks him for the answer ("Thanks,
+  Aaron! Quote sent ...") only when there's a tip; otherwise the normal
+  note is fine. A reply that disagrees with a skip ("it's not a mobile
+  home, it's modular") on a post that's already settled doesn't come
+  back by itself: if you see one while reading the channel, tell Daniel
+  in the report.
 - **commercial**: a business. Task for the office to price it; nothing to
   the customer; the tech still earns the bonus.
 - **Quote request** (the post says "Quote request", **or has no photos**:
@@ -320,17 +358,55 @@ Joey", and say plainly that the office will schedule it.
   address, say so before the question: "(details in the picture). We
   also emailed you the photos and details." No email on file: leave that
   sentence out. The scripts check it.
-- **Credit deadline**: when there's a credit (`prices.<plan>.credit`),
-  give a reason to answer now: "Your $323 credit is good through Feb 22."
-  Use the credit and date render.js shows on the card (90 days from
+- **Show the discount, not a "credit"** (Daniel, Dec 2: "$324 with a $323
+  credit" confused customers). The card, email and PDF show the regular
+  price struck through next to the price (~~$647~~ $324) and say why in
+  words ("50% off for current customers · good through Mar 2"),
+  automatically. In the text, put the regular price
+  (`prices.<plan>.regularInitial`) in parentheses after the price, with
+  the reason that fits `prices.<plan>.tier`:
+  - `other_plan`: "$324 (normally $647, 50% off since you're already a
+    customer)". Use the percent the card shows (a large home is 44%).
+  - `returning`: "$718 (normally $797, 10% off since you've been with us
+    before)".
+  - `visit_credit`: "$200 (normally $447, less the $247 you paid for your
+    visit)".
+  Never write "credit" for these, and never the credit amount on its own
+  (except `visit_credit` as above, and the bat consultation credit). The
+  scripts refuse any other dollar amount.
+- **Price deadline**: give a reason to answer now: "This price is good
+  through Feb 22." Use the date render.js shows on the card (90 days from
   today); the scripts check the date.
+- **Why we're reaching out** (Daniel, Dec 2: sound like a person, not a
+  sales pitch). One short sentence, right after what was found, in the
+  text and the email intro. Pick by the findings:
+  - **Nothing active, just a condition that invites pests** (wood or
+    siding touching the ground, an entry point with no rodent signs, a
+    quote request for prevention): it isn't urgent, but it's worth fixing
+    before pests find it. "This isn't urgent, but it's exactly the kind of
+    spot termites look for, so we'd recommend taking care of it before
+    they find it." / "It isn't urgent, but it's an easy way in for mice,
+    especially as it gets colder, so we'd recommend sealing it up."
+  - **Something active** (termites, rodent droppings, chewed insulation,
+    burrows, bats, a live nest, fresh carpenter bee holes): "Normally we
+    wouldn't reach out after a service, but since Joey found signs of
+    mice in your crawl space, we wanted you to know and see if you'd like
+    our help."
+  - Both on one quote or one text: use the active one.
+  Company voice as always ("we", "your technician, Joey", never "I").
+  Never say nothing active was found unless the tech says he looked
+  (`checkedOk`): "isn't urgent" is about the kind of problem, not a claim
+  that he checked.
 - **Text example**:
   "Hi Laura, this is Catchy Pest Solutions. During your service on Monday,
   your technician, Joey, found vole activity in your mulch beds and a gap
-  under your siding where mice can get in. We can take care of it for
-  $324, which covers sealing the entry points, 7 days of daily visits and
-  a granular repellent (details in the picture). Your $323 credit is good
-  through Feb 22, and we also emailed you the photos and details.
+  under your siding where mice can get in. Normally we wouldn't reach out
+  after a service, but since the voles are active, we wanted you to know.
+  We can take care of it for $324 (normally $647, 50% off since you're
+  already a customer), which covers sealing the entry points, 7 days of
+  daily visits and a granular repellent (details in the picture). This
+  price is good through Feb 22, and we also emailed you the photos and
+  details.
 
   Would you like us to schedule this? Reply YES and our office will get
   you on the schedule, or NO if not right now. Questions? Just call or
@@ -338,19 +414,22 @@ Joey", and say plainly that the office will schedule it.
 - **Quote request text**: "Hi Pat, this is Catchy Pest Solutions. During
   your service on Friday you asked your technician, Dustin, about termite
   protection, so we put together a quote. We can protect your home for
-  $718, which covers the soil treatment and bait stations, with a damage
-  warranty (details in the picture). ..." For something the customer
+  $718 (normally $797, 10% off since you've been with us before), which
+  covers the soil treatment and bait stations, with a damage warranty
+  (details in the picture). ..." For something the customer
   mentioned: "During your service on Wednesday you mentioned finding dead
   mice in your crawl space, so we put together a quote. We can take care
   of it for $647, which covers sealing the entry points, 7 days of daily
   visits and a granular repellent (details in the picture). ..." Don't
   claim the tech saw anything he didn't: if he checked and found nothing,
   don't say he did.
-- **Text**: short, confident, assumes the sale. The problem, then the
-  initial fee only (`prices.<plan>.initial`, or `prices.critter_no_exclusion`),
+- **Text**: short, confident, assumes the sale. The problem, why we're
+  reaching out, then the initial fee (`prices.<plan>.initial`, or
+  `prices.critter_no_exclusion`) with the regular price in parentheses,
   then what it covers in the fixed words, then "(details in the picture)":
-  "We can take care of it for $174, which covers foaming the carpenter bee
-  holes and your first 3 treatments (details in the picture)." No
+  "We can take care of it for $174 (normally $347, 50% off since you're
+  already a customer), which covers foaming the carpenter bee holes and
+  your first 3 treatments (details in the picture)." No
   12-month plan, no monthly fee, no contract talk (the card and email
   have the terms). The script refuses a text with any other price, the
   wrong weekday, without the covers words, or without the email sentence
@@ -373,8 +452,9 @@ Joey", and say plainly that the office will schedule it.
   damage.
 - **Email**: intro (greeting + what your technician found), photos go
   after the intro automatically, body (where, how much, why it's worth
-  fixing now), then the script adds "Why it matters", the fix box (price,
-  what it covers, how we fix it, credit, terms), closing, the infographic
+  fixing now), then the script adds "Why it matters", the fix box (price
+  with the regular price struck through, the discount, what it covers,
+  how we fix it, terms), closing, the infographic
   and the video. The closing asks for the answer: "Would you like us to
   take care of it? Just reply YES to this email or to our text and our
   office will get you on the schedule, or reply NO if now isn't a good
@@ -444,6 +524,8 @@ DM Daniel (`U09LQDUPQTC`) the contents of `$S/payroll.md`.
 ## Step 6: report
 
 DM Daniel one short summary: posts read, quoted (customer, plan, price),
+questions the techs answered (and what happened), the route heads-ups
+posted (tech: customers),
 WDIR reports emailed to the office (customer, address),
 skipped and why, questions asked, bat drafts waiting for him, anything
 that failed.

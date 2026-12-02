@@ -168,10 +168,13 @@ $198; Critter $647 - $247 = $400; TermiteShield $797 - $149 = $648.
 
 **No active plan otherwise**: regular 12-month price.
 
-The 50% (or the visit credit) is presented as an **account credit in an
-exact dollar amount, good for 90 days** ("You have a $173 credit toward
-this, good through Feb 3"). It is not entered in Briostack; the office
-honors it at booking from the Communications log.
+The 50% (or the visit credit) is presented as **the regular price struck
+through next to the price, with the discount in words, good for 90 days**
+(~~$347~~ $174, "50% off for current customers · good through Feb 3"; the
+text says "$174 (normally $347, 50% off since you're already a
+customer)"). Until Dec 2 it was an account credit in dollars ("Your $173
+credit"), which customers confused with the price. It is not entered in
+Briostack; the office honors it at booking from the Communications log.
 
 ## Messages
 
@@ -187,8 +190,9 @@ honors it at booking from the Communications log.
 - **Text**: short, confident, assumes the sale. Initial fee only and, in a
   few fixed words, what it covers ("$399, which covers the soil treatment
   and bait stations, with a damage warranty"), then "(details in the
-  picture)", the credit deadline ("Your $398 credit is good through Feb
-  22") and that we emailed them. Don't mention the 12-month plan in the
+  picture)", the deadline ("This price is good through Feb 22") and that
+  we emailed them. The regular price goes in parentheses after the price
+  ("$399 (normally $797, 50% off since you're already a customer)"). Don't mention the 12-month plan in the
   text. Ends with a direct yes-or-no question on its own line (Daniel,
   Nov 24, for the reply rate): "Would you like us to schedule this? Reply
   YES and our office will get you on the schedule, or NO if not right

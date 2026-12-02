@@ -62,8 +62,8 @@
   <section class="fixpart">
   <h2>The fix</h2>
   <div class="fix">
-    <div>{{#credit}}<div class="was">{{regularInitial}}</div>{{/credit}}<div class="price heavy">{{initial}}</div><div style="font-size:12px">initial fee</div></div>
-    <div class="lines"><b>{{planName}}</b><br>{{fixLine}}<br>{{#credit}}Includes your <b>{{credit}} credit</b> ({{creditReason}}), good through {{creditExpiresLong}}.{{/credit}}</div>
+    <div>{{#wasPrice}}<div class="was">{{wasPrice}}</div>{{/wasPrice}}<div class="price heavy">{{initial}}</div><div style="font-size:12px">initial fee</div></div>
+    <div class="lines"><b>{{planName}}</b><br>{{fixLine}}<br>{{#offerLine}}<b>{{offerLine}}</b>, good through {{creditExpiresLong}}.{{/offerLine}}</div>
   </div>
   <div class="covers">
     <div><h3>Price covers</h3><ul>{{#coversItems}}<li{{#top}} class="top"{{/top}}>{{text}}</li>{{/coversItems}}</ul><p class="monthly">{{monthlyLine}}</p></div>
