@@ -122,7 +122,7 @@ test('failed payment: texts and emails with the portal, or skips when already pa
   let f = fakes({ tasks: [billing], customers: { 17640: tracy }, invoices: { 40784: { totalAmount: 29, paidAmount: 0 } } });
   let r = await handleSystemTasks({ ...f, settings: config.systemTasks, nowMs: NOW });
   assert.match(f.calls.texts[0].message, /\$29\.00 on 11\/28 didn't go through \("Payment was not authorized"\)\. Your current balance is \$58\.00\./);
-  assert.match(f.calls.texts[0].message, /customer\/index\.html#\/login \(log in with beth@example\.com\)/);
+  assert.match(f.calls.texts[0].message, /catchypestsolutions\.briostack\.com\/customer\/ \(log in with beth@example\.com\)/);
   assert.equal(f.calls.emails[0].to, 'beth@example.com');
   assert.match(f.calls.emails[0].bodyText, /Payment was not authorized\./);
   assert.equal(f.calls.logged.length, 2);
