@@ -69,7 +69,7 @@ module.exports = {
     senderEmail: 'office@catchypestsolutions.com',
     officePhone: '(828) 263-4804',
     signedAs: 'Dan',
-    portalUrl: 'https://default.briostack.com/customer/index.html#/login',
+    portalUrl: 'https://catchypestsolutions.briostack.com/customer/',
     // Settings > Documents > Signatures: links stop working after 20 days.
     signingExpiresDays: 20,
     // Don't text the same customer another signing reminder within this many days.
