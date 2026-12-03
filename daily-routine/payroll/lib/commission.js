@@ -221,9 +221,22 @@ function split(summary, hours, config) {
   };
 }
 
+// Customer review shout-outs naming this person (bonuses.json shoutouts),
+// added to the same payroll DM (Daniel, Dec 3, 2026).
+function shoutoutLines(list) {
+  if (!list || !list.length) return [];
+  return [
+    '',
+    `⭐ *Customer shout-out${list.length === 1 ? '' : 's'} this week:*`,
+    ...list.map((x) => `> "${x.text}"\n> — ${x.reviewer}, Google review${x.profile ? ` of ${x.profile}` : ''} (${shortDate(x.date)})`),
+    '',
+  ];
+}
+
 // extra (optional): {inspection, review, newReviews, pool} for this tech,
 // from bonuses.json; lines are added only when there's something to say.
-function techDm(row, s, config, period, extra) {
+// shout: this tech's review shout-outs.
+function techDm(row, s, config, period, extra, shout = []) {
   const lines = [
     `Hi ${row.first}, here's your production commission for ${period.label}:`,
     `• Team production: ${money(s.teamProduction)} over ${s.teamHours} tech hours = ${money(s.perHour)}/hr`,
@@ -235,6 +248,7 @@ function techDm(row, s, config, period, extra) {
     if (extra.pool) lines.push(`• Google review pool: ${extra.newReviews} new review${extra.newReviews === 1 ? '' : 's'} × ${money(config.googleReviews.perReview)} = ${money(extra.pool)}, split by hours: *${money(extra.review)}*`);
     if (extra.inspection || extra.pool) lines.push(`• Total this week: *${money(row.commission + (extra.inspection || 0) + (extra.review || 0))}*`);
   }
+  lines.push(...shoutoutLines(shout));
   lines.push(`Thanks for all the hard work this week! ${config.signOff}`);
   return lines.join('\n');
 }
@@ -269,7 +283,7 @@ function quickbooksRows(summary, s, config, bonuses) {
   return rows.sort((a, b) => a.last.localeCompare(b.last) || a.name.localeCompare(b.name));
 }
 
-function officeDm(rep, config, period) {
+function officeDm(rep, config, period, shout = []) {
   const pct = `${Math.round(config.officeRate * 100)}%`;
   const lines = [`Hi ${rep.first}, here's your office commission for ${period.label}:`];
   if (!rep.initials.length) {
@@ -280,6 +294,7 @@ function officeDm(rep, config, period) {
     lines.push(`• Sales commissionable total: ${money(rep.sales)}`);
     lines.push(`• Commission: ${pct} × ${money(rep.sales)} = *${money(rep.commission)}*`);
   }
+  lines.push(...shoutoutLines(shout));
   lines.push(`Thanks! ${config.signOff}`);
   return lines.join('\n');
 }
@@ -309,6 +324,14 @@ function report(summary, s, hours, config, bonuses = null) {
   } else {
     md.push('_No bonuses.json: inspection findings and Google review bonuses not included._', '');
   }
+  const shout = bonuses?.shoutouts || [];
+  const shoutFor = (id) => shout.filter((x) => x.personId === id);
+  if (bonuses) {
+    md.push('## Review shout-outs (added to their DMs)', '');
+    if (!shout.length) md.push('- None this week.');
+    for (const x of shout) md.push(`- **${x.person}**: "${x.text}" — ${x.reviewer}${x.profile ? `, ${x.profile}` : ''} (${shortDate(x.date)})${x.truncated ? ' _(Google cut this review off)_' : ''}`);
+    md.push('');
+  }
   md.push(`## Technician production commission (${Math.round(config.techRate * 100)}%, split by hours)`, '');
   md.push(`Team production ${money(s.teamProduction)} ÷ ${s.teamHours} tech hours = ${money(s.perHour)}/hr → ${money(s.ratePerHour)} per hour worked.`, '');
   md.push('| Tech | Hours | Own production | Commission |', '|---|---|---|---|');
@@ -337,12 +360,12 @@ function report(summary, s, hours, config, bonuses = null) {
     const t = techCfg[r.id];
     if (!r.minutes && !r.production) continue;
     const b = bonuses ? tb[r.id] : null;
-    dms.push({ to: t.name, slack: t.slack, amount: round2(r.commission + (b ? b.inspection + b.review : 0)), text: techDm({ ...r, first: t.first }, s, config, period, b) });
+    dms.push({ to: t.name, slack: t.slack, amount: round2(r.commission + (b ? b.inspection + b.review : 0)), text: techDm({ ...r, first: t.first }, s, config, period, b, shoutFor(r.id)) });
   }
   for (const r of summary.office) {
     const c = repCfg[r.id];
     if (c.noDm) continue;
-    dms.push({ to: c.name, slack: c.slack, amount: r.commission, text: officeDm({ ...r, first: c.first }, config, period) });
+    dms.push({ to: c.name, slack: c.slack, amount: r.commission, text: officeDm({ ...r, first: c.first }, config, period, shoutFor(r.id)) });
   }
   const daniel = summary.office.find((r) => repCfg[r.id].noDm && r.initials.length);
   if (daniel) md.push(`Daniel's own initials as sales rep: ${daniel.initials.length}, ${money(daniel.sales)} sales commissionable (${money(daniel.commission)} at ${Math.round(config.officeRate * 100)}%, no DM).`, '');
