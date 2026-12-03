@@ -122,7 +122,8 @@ test('failed payment: texts and emails with the portal, or skips when already pa
   let f = fakes({ tasks: [billing], customers: { 17640: tracy }, invoices: { 40784: { totalAmount: 29, paidAmount: 0 } } });
   let r = await handleSystemTasks({ ...f, settings: config.systemTasks, nowMs: NOW });
   assert.match(f.calls.texts[0].message, /\$29\.00 on 11\/28 didn't go through \("Payment was not authorized"\)\. Your current balance is \$58\.00\./);
-  assert.match(f.calls.texts[0].message, /catchypestsolutions\.briostack\.com\/customer\/ \(log in with beth@example\.com\)/);
+  assert.match(f.calls.texts[0].message, /to update your card, or update it yourself anytime in your customer portal at https:\/\/catchypestsolutions\.briostack\.com\/customer\/ \(just log in with your email address, beth@example\.com\)\. Thank you!$/);
+  assert.match(f.calls.emails[0].bodyText, /Just log in with your email address, beth@example\.com\./);
   assert.equal(f.calls.emails[0].to, 'beth@example.com');
   assert.match(f.calls.emails[0].bodyText, /Payment was not authorized\./);
   assert.equal(f.calls.logged.length, 2);
@@ -134,6 +135,20 @@ test('failed payment: texts and emails with the portal, or skips when already pa
   r = await handleSystemTasks({ ...f, settings: config.systemTasks, nowMs: NOW });
   assert.equal(f.calls.texts.length + f.calls.emails.length, 0);
   assert.equal(f.calls.patched.length, 1);
+
+  // An expired card says so in plain words, and the portal line still names the login email.
+  const expiredCard = { ...billing, description: billing.description.replace('Payment was not authorized', 'The card has expired') };
+  f = fakes({ tasks: [expiredCard], customers: { 17640: tracy }, invoices: { 40784: { totalAmount: 29, paidAmount: 0 } } });
+  await handleSystemTasks({ ...f, settings: config.systemTasks, nowMs: NOW });
+  assert.match(f.calls.texts[0].message, /didn't go through because the card on file has expired\./);
+  assert.match(f.calls.texts[0].message, /to add your new card, or add it yourself anytime .*\(just log in with your email address, beth@example\.com\)\./);
+  assert.match(f.calls.emails[0].bodyText, /The card we have on file has expired\./);
+
+  // No email in Briostack: text only, no portal line.
+  f = fakes({ tasks: [billing], customers: { 17640: { ...tracy, primaryEmail: null } }, invoices: { 40784: { totalAmount: 29, paidAmount: 0 } } });
+  await handleSystemTasks({ ...f, settings: config.systemTasks, nowMs: NOW });
+  assert.doesNotMatch(f.calls.texts[0].message, /portal/);
+  assert.equal(f.calls.emails.length, 0);
 });
 
 test('dry run sends and closes nothing', async () => {

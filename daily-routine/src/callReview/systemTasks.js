@@ -94,20 +94,28 @@ function signingText({ name, links, settings }) {
   ].join('\n');
 }
 
+// The login line comes from the customer's Briostack account: their primary
+// email is their portal username. With no email on file there's no portal
+// line, just the office number.
 function billingMessages({ name, bill, amountDue, email, settings }) {
   const amount = bill.amount != null ? `of ${money(bill.amount)} ` : '';
   const when = bill.date ? ` on ${bill.date.replace(/\/\d{4}$/, '')}` : '';
-  const why = bill.reason ? ` ("${bill.reason}")` : '';
+  const expired = /expir/i.test(bill.reason || '');
+  const why = expired ? ' because the card on file has expired' : bill.reason ? ` ("${bill.reason}")` : '';
+  const fix = expired ? 'add your new card' : 'update your card';
+  const fixIt = expired ? 'add it' : 'update it';
   const balance = amountDue != null && bill.amount != null && amountDue > bill.amount + 0.005 ? ` Your current balance is ${money(amountDue)}.` : '';
-  const portal = email ? `, or update it yourself in your customer portal: ${settings.portalUrl} (log in with ${email.address})` : '';
+  const portal = email
+    ? `, or ${fixIt} yourself anytime in your customer portal at ${settings.portalUrl} (just log in with your email address, ${email.address})`
+    : '';
   const text =
     `${name ? `Hi ${name}, this` : 'Hi, this'} is ${settings.signedAs} with Catchy Pest Solutions. Your automatic payment ${amount}${when} didn't go through${why}.${balance} ` +
-    `Please call us at ${settings.officePhone} to update your card${portal}. Thank you!`;
+    `Please call us at ${settings.officePhone} to ${fix}${portal}. Thank you!`;
   const emailBody = email
     ? [
         `Hi ${name || 'there'},`,
-        `Your automatic payment ${amount}for invoice #${bill.invoiceId}${bill.date ? ` on ${bill.date}` : ''} didn't go through.${bill.reason ? ` The card on file returned: "${bill.reason}."` : ''}${balance}`,
-        `To get it updated, give us a call at ${settings.officePhone}, or update your card yourself in your customer portal:\n${settings.portalUrl}\nLog in with this email address (${email.address}).`,
+        `Your automatic payment ${amount}for invoice #${bill.invoiceId}${bill.date ? ` on ${bill.date}` : ''} didn't go through.${expired ? ' The card we have on file has expired.' : bill.reason ? ` The card on file returned: "${bill.reason}."` : ''}${balance}`,
+        `To ${fix}, give us a call at ${settings.officePhone}, or take care of it yourself anytime in your customer portal:\n${settings.portalUrl}\nJust log in with your email address, ${email.address}.`,
         `Thank you!\n${settings.signedAs}\nCatchy Pest Solutions`,
       ].join('\n\n')
     : null;

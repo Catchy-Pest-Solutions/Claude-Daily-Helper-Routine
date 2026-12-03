@@ -129,8 +129,10 @@ Briostack callback task for each caller, and builds two Slack messages (the
   Expired** (20 days, 2 PM ET): log "never signed, emailed on <date> by
   <who>" on Communications. **Auto Invoice Payment Failed** (about 8 AM
   ET): text and email (as office@, signed "Dan") the amount, Briostack's
-  decline message and the balance, asking them to call or update the card
-  in the customer portal; skipped if the invoice is already paid. Each
+  decline message (or "the card on file has expired") and the balance,
+  asking them to call or update the card in the customer portal, with
+  their login email from Briostack (portal line left out when Briostack
+  has no email); skipped if the invoice is already paid. Each
   action is logged on Communications as "[AI TASK] ... (task N)" and a
   task with that entry is only closed on a retry, never re-sent. A task
   stays open when its message couldn't go out, and the owner's report
