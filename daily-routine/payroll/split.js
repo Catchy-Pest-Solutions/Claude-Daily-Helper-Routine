@@ -32,6 +32,13 @@ function main() {
   const s = C.split(summary, hours, config);
   const bonusFile = path.join(args.out, 'bonuses.json');
   const bonuses = fs.existsSync(bonusFile) ? JSON.parse(fs.readFileSync(bonusFile, 'utf8')) : null;
+  // Review shout-outs the routine (or Daniel) dropped because they aren't
+  // praise: $S/shoutouts-drop.json [{"person": "Max R.", "reviewer": "Jason Trent"}].
+  const dropFile = path.join(args.out, 'shoutouts-drop.json');
+  if (bonuses?.shoutouts && fs.existsSync(dropFile)) {
+    const drop = JSON.parse(fs.readFileSync(dropFile, 'utf8'));
+    bonuses.shoutouts = bonuses.shoutouts.filter((x) => !drop.some((d) => d.person === x.person && d.reviewer === x.reviewer));
+  }
   const { markdown, dms, flags } = C.report(summary, s, hours, config, bonuses);
   fs.writeFileSync(path.join(args.out, 'payroll.md'), markdown);
   fs.writeFileSync(path.join(args.out, 'dms.json'), JSON.stringify(dms, null, 2));

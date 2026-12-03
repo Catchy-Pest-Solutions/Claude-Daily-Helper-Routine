@@ -44,6 +44,15 @@ approves) DMs each person their number in Slack.
   (payroll)" sheet in office@'s Drive (`googleReviews.sheetId`, created
   Dec 1, 2026). `setup-reviews.js --baseline` records a starting count for
   a week with no payroll run.
+- **Review shout-outs (Dec 3, 2026):** `bonuses.js` reads the pay
+  period's Google Business Profile review emails
+  (`businessprofile-noreply@google.com`, office@'s Gmail, trash included:
+  Daniel deletes them) and finds reviews naming a tech or Shelley by first
+  name ("Steve" = Steve H.). They're quoted in that person's payroll DM,
+  same message. Limits of the emails: long reviews are cut off ("..."), a
+  digest lists at most 5 reviews, no stars per review; the routine drops
+  any that isn't praise (`$S/shoutouts-drop.json`). Checked Dec 3 on Nov 27
+  – Dec 3: Joey (h.m. rowe), Max (Jason Trent), Steve H. (Stephanie Nicole).
 - **QuickBooks list:** `payroll.md` starts with everyone (techs and office)
   alphabetical by last name (`last` / `fullName` in config.json), with
   commission, inspection findings, review pool and total.

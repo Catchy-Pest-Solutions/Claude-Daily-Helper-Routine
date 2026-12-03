@@ -24,6 +24,7 @@ const { parseArgs } = require('../lead-followup/lib/env');
 const google = require('../lead-followup/lib/google');
 const leads = require('../inspection-findings/lib/sheet');
 const B = require('./lib/bonuses');
+const cal = require('../src/callReview/calendar');
 
 const config = JSON.parse(fs.readFileSync(path.join(__dirname, 'config.json'), 'utf8'));
 const ifConfig = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'inspection-findings', 'config.json'), 'utf8'));
@@ -139,7 +140,24 @@ async function main() {
   }
   flags.push(...reviews.flags);
 
-  const out = { period, inspection, reviews, flags };
+  // Review shout-outs: Google Business Profile review emails in office@'s
+  // Gmail for the pay period (trash too: Daniel deletes them).
+  let shoutouts = [];
+  try {
+    const after = cal.addDays(period.from, -1).replace(/-/g, '/');
+    const before = cal.addDays(period.thru, 2).replace(/-/g, '/');
+    const ids = await google.listMessages(`from:businessprofile-noreply@google.com after:${after} before:${before}`, 100, { includeSpamTrash: true });
+    const emails = [];
+    for (const id of ids) {
+      const m = await google.getMessage(id);
+      emails.push({ id, date: cal.toEastern(m.internalDate).date, subject: m.subject, html: m.html });
+    }
+    shoutouts = B.reviewShoutouts(emails, config, period);
+  } catch (e) {
+    flags.push(`Google review emails could NOT be read (${e.message}); no review shout-outs this week.`);
+  }
+
+  const out = { period, inspection, reviews, shoutouts, flags };
   fs.writeFileSync(path.join(args.out, 'bonuses.json'), JSON.stringify(out, null, 2));
   const name = Object.fromEntries(config.techs.map((t) => [t.id, t.name]));
   console.log(
@@ -147,6 +165,7 @@ async function main() {
       inspectionWindow: `${inspection.window.from}..${inspection.window.thru}`,
       inspection: Object.fromEntries(Object.entries(inspection.byTech).map(([id, t]) => [name[id], t.total])),
       inspectionTotal: inspection.total,
+      shoutouts: shoutouts.map((s) => `${s.person}: ${s.reviewer} (${s.date}) "${s.text}"`),
       reviewsTotal: reviews.total,
       lastWeekTotal: reviews.lastTotal ?? null,
       newReviews: reviews.newReviews,

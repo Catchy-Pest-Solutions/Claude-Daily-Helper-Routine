@@ -50,6 +50,12 @@ write customer data or credentials into the repo.
 - **Lists for QuickBooks:** whenever you give Daniel amounts, give one list
   of everyone (techs and office together) in alphabetical order by last
   name, the way QuickBooks has them. `payroll.md` starts with it.
+- **Customer review shout-outs** (Daniel, Dec 3, 2026): Google Business
+  Profile emails office@ about new reviews almost daily (Daniel deletes
+  them, so they're read from the trash too). Every positive review from
+  the pay period that names a tech (or Shelley) is quoted word for word in
+  that person's payroll DM: the **same** Slack message, never a separate
+  one. A review that says "Steve" goes to Steve H. (the tech), never Steve B.
 
 ## Step 1: pull the week
 
@@ -82,6 +88,15 @@ sheet and prints the pool. If a part can't be read it says so in `flags`
 and counts $0 for it: tell Daniel, don't guess. Never use a number from
 web search for pay (Dec 1, 2026: search found one profile and an old
 count; Google Maps is blocked here).
+
+It also reads the Google review emails for the pay period
+(`from:businessprofile-noreply@google.com` in office@'s Gmail, trash
+included) and lists in `shoutouts` every review that names a tech or
+Shelley by first name. Read each one: if it isn't clearly praise (a
+complaint that names someone, "Max was late"), add it to
+`$S/shoutouts-drop.json` (`[{"person": "Max R.", "reviewer": "..."}]`) so
+`split.js` leaves it out. Never reword a review; quote it exactly, "..."
+and all (Google cuts long reviews off).
 
 **First week only** (the Google Reviews sheet had no earlier week, so the
 flag says "first week, no earlier count"): the pool starts with the pay
@@ -167,8 +182,8 @@ so for this run leave them out and say so).
 
 Post `$S/payroll.md` as it is: the QuickBooks list (everyone, alphabetical
 by last name: commission, inspection findings, Google review pool, total),
-the technician table, the office table, the daily production check, and
-"Check these". Point out anything in
+the review shout-outs, the technician table, the office table, the daily
+production check, and "Check these". Point out anything in
 "Check these" that changes someone's pay. Ask Daniel to look it over, enter
 it in QuickBooks, and tell you when payroll is submitted.
 
@@ -183,7 +198,10 @@ the Leads sheet; rerun `bonuses.js` and `split.js`.
 When Daniel says payroll is submitted (or asks for the DMs), show him
 every message in `$S/dms.json` exactly as it will go: who it's to, then
 the text. A tech's DM includes their inspection findings bonus and review
-pool share when they have one, with a weekly total. Ask: "Send these DMs?"
+pool share when they have one, with a weekly total, and any customer
+review shout-outs naming them (quoted, in the same message). Ask: "Send
+these DMs?" If Daniel wants a shout-out left out, add it to
+`$S/shoutouts-drop.json`, rerun `split.js` and show the DMs again.
 
 Send only after he clearly says yes, and only the ones he approves. Use
 the Slack connector to DM each person at their `slack` ID, the `text` as

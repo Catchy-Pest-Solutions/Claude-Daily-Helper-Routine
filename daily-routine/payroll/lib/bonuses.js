@@ -123,10 +123,79 @@ function matchPlace(results, profile) {
   return hits[0];
 }
 
+// ---- Review shout-outs (Daniel, Dec 3, 2026) ------------------------------
+// Google Business Profile emails Daniel daily ("X left a review for ...",
+// "..., you got N new reviews") to office@; he deletes them, so they're read
+// from the trash too. Each lists up to 5 reviews: reviewer, then the text
+// (cut off with "..." when long, or "This user only left a rating"), then
+// "Reply to review". No stars per review in the digests.
+
+const htmlLines = (html) =>
+  String(html || '')
+    .replace(/<style[\s\S]*?<\/style>/gi, '')
+    .replace(/<br\s*\/?>|<\/(p|div|tr|td|h\d|li|table|a)>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&#39;|&rsquo;|&#8217;/g, '’')
+    .replace(/&quot;|&ldquo;|&rdquo;/g, '"')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .split('\n')
+    .map((l) => l.replace(/\s+/g, ' ').trim())
+    .filter(Boolean);
+
+// The profile the email is about, from its subject.
+function reviewProfile(subject) {
+  const s = String(subject || '').trim();
+  const m = s.match(/left a review for (.+)$/i) || s.match(/^(.+?), you got (?:a |\d+ )?new/i);
+  return m ? m[1].trim() : '';
+}
+
+// -> [{reviewer, text, truncated}] (rating-only reviews left out).
+function parseReviewEmail(html) {
+  const lines = htmlLines(html);
+  const out = [];
+  for (let i = 2; i < lines.length; i++) {
+    if (!/^Reply to review$/i.test(lines[i])) continue;
+    const text = lines[i - 1];
+    if (/only left a rating/i.test(text)) continue;
+    out.push({ reviewer: lines[i - 2], text, truncated: /\.{3,}\s*$|…\s*$/.test(text) });
+  }
+  return out;
+}
+
+// emails: [{id, date (YYYY-MM-DD, Eastern), subject, html}]. People: the
+// techs and office reps who get DMs, matched on first name as a whole word
+// (Daniel: a "Steve" is Steve H., the tech, never Steve B.). Returns one
+// entry per review per person named; the routine drops any that isn't
+// praise before Daniel sees the DMs.
+function reviewShoutouts(emails, config, period) {
+  const people = [
+    ...config.techs.map((t) => ({ id: t.id, name: t.name, first: t.first })),
+    ...config.officeReps.filter((r) => !r.noDm && r.first !== 'Steve').map((r) => ({ id: r.id, name: r.name, first: r.first })),
+  ];
+  const out = [];
+  const seen = new Set();
+  for (const e of [...emails].sort((a, b) => a.date.localeCompare(b.date))) {
+    if (e.date < period.from || e.date > period.thru) continue;
+    for (const r of parseReviewEmail(e.html)) {
+      for (const p of people) {
+        if (!new RegExp(`\\b${p.first}\\b`, 'i').test(r.text)) continue;
+        const key = `${p.id}|${r.reviewer}|${r.text}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push({ personId: p.id, person: p.name, date: e.date, profile: reviewProfile(e.subject), reviewer: r.reviewer, text: r.text, truncated: r.truncated, emailId: e.id });
+      }
+    }
+  }
+  return out;
+}
+
 // Split an amount among the techs by clock minutes, like the commission.
 function splitByMinutes(amount, minutes) {
   const total = Object.values(minutes).reduce((s, m) => s + m, 0);
   return Object.fromEntries(Object.entries(minutes).map(([id, m]) => [id, total ? round2((amount * m) / total) : 0]));
 }
 
-module.exports = { inspectionWindow, inspectionBonuses, reviewPool, matchPlace, splitByMinutes, toYmd, toNumber };
+module.exports = { inspectionWindow, inspectionBonuses, reviewPool, matchPlace, reviewProfile, parseReviewEmail, reviewShoutouts, splitByMinutes, toYmd, toNumber };

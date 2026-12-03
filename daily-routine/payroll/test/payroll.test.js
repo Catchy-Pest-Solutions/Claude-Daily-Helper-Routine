@@ -251,3 +251,39 @@ test('Google profiles: the Places search result is matched by street number + ZI
   assert.throws(() => Bn.matchPlace(results, profiles.find((p) => p.name === 'Morganton')), /no match/);
   assert.throws(() => Bn.matchPlace([...results, { ...results[0], id: 'A2' }], profiles.find((p) => p.name === 'Asheville')), /2 matches/);
 });
+
+test('review shout-outs: Google review emails -> reviews naming a tech (a "Steve" is Steve H.), added to that DM', () => {
+  const email = (id, date, subject, items) => ({
+    id,
+    date,
+    subject,
+    html: `<div>Reviews can provide valuable feedback</div>${items.map(([who, text]) => `<div>${who}</div><div>${text}</div><a href="x">Reply to review</a>`).join('')}<div>See all reviews</div>`,
+  });
+  const emails = [
+    email('1', '2026-11-30', 'h.m. left a review for Catchy Pest Solutions - Hendersonville', [['h.m. rowe', 'Joey was friendly, quick, and efficient. Thank you.']]),
+    email('2', '2026-12-03', 'Catchy Pest Solutions, you got 6 new reviews', [
+      ['Alexis de Seze', 'This user only left a rating'],
+      ['Stephanie Nicole', 'We love Steve!!!! He always goes above and beyond!!!'],
+      ['Sam Maxwell', 'Great service, Maximum effort.'], // "Max" only as a whole word
+      ['Pat Lee', 'Dustin got here early morning and got our pest control done. He let me know to keep the dogs in for....'],
+    ]),
+    email('3', '2026-11-26', 'Catchy Pest Solutions, you got 1 new review', [['Old', 'Aaron was great']]), // before the period
+  ];
+  const period = C.payPeriod({ today: '2026-12-03' });
+  assert.equal(Bn.reviewProfile('Jim left a review for Catchy Pest Solutions - Hendersonville'), 'Catchy Pest Solutions - Hendersonville');
+  assert.equal(Bn.reviewProfile('Catchy Pest Solutions - Hendersonville, you got 9 new reviews'), 'Catchy Pest Solutions - Hendersonville');
+  const sh = Bn.reviewShoutouts(emails, config, period);
+  assert.deepEqual(sh.map((x) => [x.person, x.reviewer, x.truncated]), [['Joey J.', 'h.m. rowe', false], ['Steve H.', 'Stephanie Nicole', false], ['Dustin M.', 'Pat Lee', true]]);
+  assert.equal(sh[0].profile, 'Catchy Pest Solutions - Hendersonville');
+
+  const { summary, s } = hoursSplit();
+  summary.period = period;
+  const bonuses = { inspection: { byTech: {} }, reviews: {}, shoutouts: sh, flags: [] };
+  const { markdown, dms } = C.report(summary, s, { flags: [] }, config, bonuses);
+  assert.ok(/## Review shout-outs[\s\S]*\*\*Steve H\.\*\*: "We love Steve/.test(markdown));
+  // Steve H. has no hours in this split, so no DM; check a tech who does via techDm directly.
+  const dm = C.techDm({ first: 'Joey', hours: 30, commission: 100 }, s, config, period, null, sh.filter((x) => x.person === 'Joey J.'));
+  assert.ok(/⭐ \*Customer shout-out this week:\*\n> "Joey was friendly, quick, and efficient\. Thank you\."\n> — h\.m\. rowe, Google review of Catchy Pest Solutions - Hendersonville \(Nov 30\)/.test(dm));
+  assert.ok(dm.indexOf('shout-out') < dm.indexOf('Thanks for all the hard work'));
+  assert.ok(!dms.some((d) => /shout-out/.test(d.text) && !/Joey|Steve|Dustin/.test(d.to)));
+});
