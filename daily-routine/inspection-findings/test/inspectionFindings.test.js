@@ -317,7 +317,11 @@ test('a merged post gets its own sheet row: its findings, its bonus, no second q
   assert.equal(row.Status, 'quoted');
   assert.match(row.Finding, /burrows/);
   assert.match(row.Notes, /same quote as post 1\.1/);
-  const [noBonus] = mergedRows({ decision: { ...merged, alsoPosts: [{ ts: '2.2', findings: ['yard_burrows'], missingSteps: ['wide photo'] }] }, model: m, posts: [post, other], config });
+  // Dec 4: a sent quote pays even with missing steps; the sheet notes the tip.
+  const [tip] = mergedRows({ decision: { ...merged, alsoPosts: [{ ts: '2.2', findings: ['yard_burrows'], missingSteps: ['wide photo'] }] }, model: m, posts: [post, other], config });
+  assert.deepEqual([tip.Bonus, tip.Counted], [1, 'yes']);
+  assert.match(tip.Notes, /bonus paid; tip for next time: wide photo/);
+  const [noBonus] = mergedRows({ decision: { ...merged, action: 'commercial', alsoPosts: [{ ts: '2.2', findings: ['yard_burrows'], missingSteps: ['wide photo'] }] }, model: m, posts: [post, other], config });
   assert.deepEqual([noBonus.Bonus, noBonus.Counted], [0, 'no']);
 });
 
@@ -349,12 +353,14 @@ test('tech notes: thank you with the bonus and the pay-week total, read from the
     decisions: [
       { ts: '1.1', action: 'quote', plan: 'termite' },
       { ts: '2.2', action: 'quote', plan: 'critter', techMessage: 'Next time add a second photo.' },
+      { ts: '3.3', action: 'quote', plan: 'termite', missingSteps: ['a second photo'], techMessage: 'Tip: next time add a second photo.' },
       { ts: '4.4', action: 'skip', techMessage: "Didn't count: they already have Critter Control." },
     ],
   });
   assert.equal(notes[0].text, 'Quote sent to Karen Gerry (TermiteShield, $399). $2 bonus added, thank you Aaron! Your bonuses this pay week (Nov 5 - Nov 11): $4.');
   assert.equal(notes[1].text, 'Quote sent to Jim Kerley (Critter Control, $324). Next time add a second photo. Your bonuses this pay week (Nov 5 - Nov 11): $4.');
-  assert.equal(notes[2].text, "Didn't count: they already have Critter Control.");
+  assert.equal(notes[2].text, 'Quote sent to Susan Justus (TermiteShield, $399). $2 bonus added, thank you Aaron! Tip: next time add a second photo. Your bonuses this pay week (Nov 5 - Nov 11): $4.');
+  assert.equal(notes[3].text, "Didn't count: they already have Critter Control.");
 });
 
 test('one Briostack task per customer: both quotes under one header and one Next', () => {

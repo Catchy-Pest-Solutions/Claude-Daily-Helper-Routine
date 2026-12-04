@@ -88,18 +88,22 @@ action per post per plan:
   skip without a quote); already quoted and still open (`priorOffers`; a finding posted after that quote went out earns no extra bonus, Daniel Nov 10); the
   photos don't show what the tech described. (No photos isn't a skip: see
   Quote request.)
-- **Photos for the bonus** (Daniel, Nov 11: be lenient): 2 or more photos
+- **Photos** (Daniel, Nov 11: be lenient): the goal is 2 or more photos
   where you can see the problem, at least one far enough back that you can
   tell it's this customer's house (not all super close-ups). A full wide
   shot of the house isn't required: a close-up plus a step-back photo of
   that wall, corner or yard counts. A quote can still go out when the tech
   missed something (only one photo of the problem, only super close-ups,
   only far-away shots where you can't see the problem, no description of
-  what or where, or posted after leaving), but there's no bonus: list
-  what's missing in `"missingSteps": ["a photo showing the problem"]`
-  (bonus becomes $0, the sheet says why) and say it in the `techMessage`
-  as one short tip for next time (the "Quote sent ..." part is added for
-  you, so don't repeat it).
+  what or where, or posted after leaving). **Every quote that goes out to
+  the customer pays the tech's bonus** (Daniel, Dec 4: be flexible), even
+  with one photo: list what's missing in
+  `"missingSteps": ["a photo showing the problem"]` (the sheet notes it as
+  a tip; the bonus stays) and say it in the `techMessage` as one short tip
+  for next time. The tech's note is "Quote sent ... $2 bonus added, thank
+  you Sidney! <your tip> ..." (the "Quote sent" and thank-you parts are
+  added for you, so don't repeat them). Missing steps still zero the
+  bonus on anything that isn't a sent quote (a `commercial` office task).
 - **ask**: something doesn't make sense and a question would fix it (which
   customer, where in the house, is exclusion needed). One short question,
   ending "Reply here in the thread." (an answer posted as a new message in
@@ -506,8 +510,9 @@ node inspection-findings/tech-notes.js --posts $S/posts.json --decisions $S/deci
 
 It prints one note per post, read from the Leads sheet after sending:
 "Quote sent to Karen Gerry (TermiteShield, $399). $2 bonus added, thank
-you Aaron! Your bonuses this pay week (Nov 5 - Nov 11): $8." (no bonus:
-the `techMessage` tip instead of the thank you; skip/ask: the
+you Aaron! Your bonuses this pay week (Nov 5 - Nov 11): $8." (a quote
+with `missingSteps`: the `techMessage` tip right after the thank you; no
+bonus: the `techMessage` instead of the thank you; skip/ask: the
 `techMessage` alone). In Slack (from Daniel's account, the Slack
 connector), reply in each post's thread with its note, word for word.
 Techs are in the channel, so keep `techMessage`s short and friendly. Plain

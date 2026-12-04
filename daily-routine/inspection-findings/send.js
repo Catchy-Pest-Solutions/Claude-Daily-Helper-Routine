@@ -317,6 +317,15 @@ function sheetRow({ decision, post, model, status, counted, reason, bonus, confi
   };
 }
 
+// Missing photo steps (Daniel, Dec 4): a quote that went out to the
+// customer always pays the tech's bonus; what was missing is noted on the
+// sheet and sent to the tech as a tip for next time. Other actions (an
+// office task) still pay nothing when steps are missing.
+function missingNote(missing, paid) {
+  if (!missing.length) return '';
+  return paid ? `bonus paid; tip for next time: ${missing.join(', ')}` : `no bonus: missing ${missing.join(', ')}`;
+}
+
 // Posts merged into a quote (alsoPosts): one sheet row each, so each post
 // is settled and its tech is paid for its own findings. The quote and
 // credit stay on the first post's row only, so totals don't double count.
@@ -326,14 +335,15 @@ function mergedRows({ decision: d, model, posts, config }) {
     const missing = (a.missingSteps || []).filter(Boolean);
     const plan = model?.plan || d.plan || config.findings.find((f) => f.key === a.findings[0])?.plan;
     const bonus = require('./lib/pricing').bonusFor(a.findings, { visitCategory: other.visit?.category }, config).perPlan[plan] ?? 0;
+    const paid = d.action === 'quote' || !missing.length;
     const row = sheetRow({
       decision: { ...d, ts: a.ts, findings: a.findings, plan },
       post: other,
       model: model && { ...model, visitDate: other.visit?.date || other.postDate },
       status: d.action === 'quote' ? 'quoted' : 'task for office',
-      counted: !missing.length,
-      reason: [`same quote as post ${d.ts}`, missing.length ? `no bonus: missing ${missing.join(', ')}` : ''].filter(Boolean).join('; '),
-      bonus: missing.length ? 0 : bonus,
+      counted: paid,
+      reason: [`same quote as post ${d.ts}`, missingNote(missing, paid)].filter(Boolean).join('; '),
+      bonus: paid ? bonus : 0,
       config,
     });
     return { ...row, Quote: '', Credit: '' };
@@ -640,12 +650,13 @@ async function main() {
 
     const bonus = d.action === 'quote' ? model.bonus : require('./lib/pricing').bonusFor(d.action === 'quote_request' ? ['quote_request'] : d.findings, { visitCategory: post.visit?.category }, config).total;
     const missing = (d.missingSteps || []).filter(Boolean);
+    const paid = d.action === 'quote' || !missing.length;
     rows.push(sheetRow({
       decision: d, post, model,
       status: d.action === 'quote' ? 'quoted' : ['commercial', 'custom_quote'].includes(d.action) ? 'task for office' : 'quote request',
-      counted: !missing.length,
-      reason: missing.length ? `no bonus: missing ${missing.join(', ')}` : d.reason || (model?.request || d.action === 'quote_request' ? 'quote request' : ''),
-      bonus: missing.length ? 0 : bonus,
+      counted: paid,
+      reason: missingNote(missing, paid) || d.reason || (model?.request || d.action === 'quote_request' ? 'quote request' : ''),
+      bonus: paid ? bonus : 0,
       config,
     }));
 
