@@ -8,8 +8,10 @@
 //   counted   "Quote sent to Karen Gerry (TermiteShield, $399). $2 bonus
 //              added, thank you Aaron! Your bonuses this pay week (Nov 5 -
 //              Nov 11): $8."
+//   tip       counted, with the decision's techMessage (what was missing,
+//              for next time) after the thank you.
 //   no bonus  the same "Quote sent" line, then the decision's techMessage
-//              (what was missing) and the week total.
+//              and the week total.
 //   skip/ask  the decision's techMessage as written.
 //   wdir      "WDIR report for Jane Smith is done and emailed to the office
 //              to send out. Thanks Joey!" (no bonus)
@@ -56,7 +58,10 @@ function notesFor({ decisions, posts, rows }) {
     const what = d.action === 'quote'
       ? `Quote sent to ${mine[0].Customer}${quoted ? ` (${SHORT_PLAN[d.plan] || quoted.Plan}, ${quoted.Quote})` : merged ? ' (same quote as your other post)' : ''}.`
       : `Sent to the office to price for ${mine[0].Customer}.`;
-    const pay = bonus > 0 ? `${money(bonus)} bonus added, thank you ${first}!` : (merged?.techMessage || d.techMessage || 'No bonus on this one.');
+    // A sent quote pays the bonus even when photo steps were missing
+    // (Daniel, Dec 4); the tip still goes after the thank you.
+    const tip = merged ? merged.techMessage : d.techMessage;
+    const pay = bonus > 0 ? [`${money(bonus)} bonus added, thank you ${first}!`, tip].filter(Boolean).join(' ') : (merged?.techMessage || d.techMessage || 'No bonus on this one.');
     notes.push({ ts, tech, text: `${what} ${pay} Your bonuses this pay week (${week.replace(/, \d{4}$/, '')}): ${money(weekTotal(tech, week))}.` });
   };
   for (const d of decisions) {

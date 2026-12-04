@@ -62,7 +62,9 @@ together for a few days, aiming to go live the week of Nov 9, 2026.
    also shows it's a single-family home or business).
    (Nov 11: be lenient. Two or more photos where the problem shows, at
    least one far enough back to tell whose house it is, count for the
-   bonus; a full wide shot of the house isn't required.)
+   bonus; a full wide shot of the house isn't required. Dec 4: any quote
+   that goes out to the customer pays the bonus, even with one photo; the
+   tech gets a tip for next time instead.)
 3. **Voice-to-text what you see**: what it is, exactly where (side of the
    house, room, corner), how much, active or old, what the customer said,
    and what you checked that looked fine.
