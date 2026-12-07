@@ -10,7 +10,8 @@
 // Calls: ~4 list pages for the period, one GET appointments/{id} per done
 // visit (only the detail record has technicianCommissionableAmount and
 // salesCommissionableAmount, Nov 24, 2026), and one customers/{id}/services
-// per customer with a commission-type visit (config.commissionTypes) (the sales rep is on the service).
+// per customer with a commission-type visit (config.commissionTypes) or a
+// Remediation & Specialty visit (config.excludedCategories) (the sales rep is on the service).
 // About 350 calls / 3 minutes for a normal week. Writes $S/production.json
 // and prints one JSON line. Sends nothing.
 require('../lead-followup/lib/proxy');
@@ -47,7 +48,7 @@ async function main() {
     a.sca = Number(d.salesCommissionableAmount) || 0;
   }
 
-  const needRep = visits.filter((a) => done.has(a.statusId) && C.isSale(a, config));
+  const needRep = visits.filter((a) => done.has(a.statusId) && (C.isSale(a, config) || C.isExcluded(a, config)));
   const services = {};
   for (const cid of [...new Set(needRep.map((a) => a.customerId))]) {
     for (const s of await bs.getServices(cid)) services[s.serviceId] = s;
@@ -68,6 +69,7 @@ async function main() {
       teamProduction: summary.teamProduction,
       techs: Object.fromEntries(summary.techs.map((t) => [t.name, t.production])),
       office: Object.fromEntries(summary.office.map((r) => [r.name, { initials: r.initials.length, sales: r.sales, commission: r.commission }])),
+      remediation: { visits: summary.remediation.visits.length, price: summary.remediation.price, tca: summary.remediation.tca, sca: summary.remediation.sca, open: summary.remediation.open.length },
       flags: summary.flags,
       briostackCalls: bs.requestCount(),
     }),

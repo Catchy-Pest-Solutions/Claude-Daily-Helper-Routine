@@ -44,6 +44,13 @@ const isSale = (a, config) => {
   return !!t && t === a.appointmentTypeName;
 };
 
+// Categories left out of every commission (config.excludedCategories,
+// Daniel Dec 7, 2026: Remediation & Specialty Services). Names are compared
+// ignoring case, spacing, punctuation and "&" vs "and".
+const normCat = (s) => String(s || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
+const isExcluded = (a, config) => (config.excludedCategories || []).some((c) => normCat(c) === normCat(a.serviceCategoryName));
+const looksExcluded = (name) => /remediation|specialty/.test(normCat(name));
+
 // visits: list records for the period, each merged with its detail record's
 // technicianCommissionableAmount / salesCommissionableAmount (as tca / sca)
 // and, for initial types, the service's primary sales rep (salesRepId,
@@ -64,9 +71,19 @@ function summarize(visits, config, period) {
   const openVisits = [];
   const notCompleted = [];
   let ignored = 0;
+  const excluded = { visits: [], open: [] };
+  const nearMiss = {};
 
   for (const a of visits) {
     const techId = a.primaryTechnicianId || '';
+    if (isExcluded(a, config)) {
+      const tech = techById[techId]?.name || (config.ignoreTechIds[techId] ? config.ignoreTechIds[techId].split(' (')[0] : `${a.primaryTechnicianFirstName || ''} ${a.primaryTechnicianLastName || ''}`.trim() || 'no technician');
+      const line = { date: a.appointmentDate, appointmentId: a.appointmentId, customer: custName(a), category: category(a), type: a.appointmentTypeName, tech, salesRep: repById[a.salesRepId]?.name || a.salesRepName || '', price: Number(a.price) || 0, tca: Number(a.tca) || 0, sca: Number(a.sca) || 0 };
+      if (a.statusId === config.openStatus && a.appointmentTypeName !== 'Place Holder') excluded.open.push(line);
+      else if (done.has(a.statusId)) excluded.visits.push(line);
+      continue;
+    }
+    if (looksExcluded(a.serviceCategoryName)) nearMiss[category(a)] = (nearMiss[category(a)] || 0) + 1;
     if (a.statusId === config.openStatus) {
       if (techById[techId] && a.appointmentTypeName !== 'Place Holder') openVisits.push(a);
       continue;
@@ -130,7 +147,15 @@ function summarize(visits, config, period) {
   for (const [c, u] of Object.entries(unknownCategories)) flags.push(`Service category "${c}" isn't in commissionTypes in payroll/config.json: ${u.visits} completed visit(s) (${[...u.types].join(', ')}) with ${money(u.sca)} sales commissionable NOT paid to anyone. Ask Daniel which appointment type is the sale for it.`);
   for (const l of otherRep) flags.push(`Sales rep ${l.rep} isn't an office rep: ${shortDate(l.date)} ${l.customer}, ${l.category} ${l.type}, ${money(l.sca)} (appt ${l.appointmentId}). Not paid.`);
 
-  return { period, teamProduction, techs: config.techs.map((t) => techs[t.id]), office: config.officeReps.map((r) => office[r.id]), ignoredVisits: ignored, flags };
+  for (const [c, n] of Object.entries(nearMiss)) flags.push(`Service category "${c}" (${n} visit(s)) looks like Remediation & Specialty Services but isn't in excludedCategories in payroll/config.json, so it IS counted in commissions. Ask Daniel whether it should be left out.`);
+
+  const byDate = (x, y) => (x.date + x.appointmentId).localeCompare(y.date + y.appointmentId);
+  excluded.visits.sort(byDate);
+  excluded.open.sort(byDate);
+  const tot = (k) => round2(excluded.visits.reduce((s, l) => s + l[k], 0));
+  const remediation = { categories: config.excludedCategories || [], visits: excluded.visits, open: excluded.open, price: tot('price'), tca: tot('tca'), sca: tot('sca') };
+
+  return { period, teamProduction, techs: config.techs.map((t) => techs[t.id]), office: config.officeReps.map((r) => office[r.id]), ignoredVisits: ignored, remediation, flags };
 }
 
 // "8h 22m", "47m", "8:22", "8h" -> minutes. Returns null for "–" / blank.
@@ -299,6 +324,23 @@ function officeDm(rep, config, period, shout = []) {
   return lines.join('\n');
 }
 
+// The weekly total of the categories left out of every commission
+// (Daniel, Dec 7, 2026: he pays Joey's 20% on these himself).
+function remediationLines(r) {
+  if (!r || !r.categories.length) return [];
+  const md = [`## ${r.categories.join(' / ')} (not in any commission)`, ''];
+  if (!r.visits.length) md.push('- No completed visits this week.');
+  else {
+    md.push(`Total price: **${money(r.price)}** over ${r.visits.length} completed visit${r.visits.length === 1 ? '' : 's'} (technician commissionable ${money(r.tca)}, sales commissionable ${money(r.sca)}). Left out of technician production and office commission.`, '');
+    md.push('| Date | Customer | Type | Tech | Sales rep | Price | Tech commissionable | Sales commissionable |', '|---|---|---|---|---|---|---|---|');
+    for (const l of r.visits) md.push(`| ${dayDate(l.date)} | ${l.customer} | ${l.type} | ${l.tech} | ${l.salesRep || '—'} | ${money(l.price)} | ${money(l.tca)} | ${money(l.sca)} |`);
+    md.push(`| **Total** | | | | | **${money(r.price)}** | ${money(r.tca)} | ${money(r.sca)} |`);
+  }
+  for (const l of r.open) md.push(`- Still open (not in the total): ${dayDate(l.date)} ${l.customer}, ${l.type}, ${l.tech} (appt ${l.appointmentId}).`);
+  md.push('');
+  return md;
+}
+
 // Everything Daniel sees in the conversation and the DMs he approves.
 function report(summary, s, hours, config, bonuses = null) {
   const { period } = summary;
@@ -341,6 +383,7 @@ function report(summary, s, hours, config, bonuses = null) {
   md.push('| Rep | Initials | Sales commissionable | Commission |', '|---|---|---|---|');
   for (const r of summary.office) md.push(`| ${r.name} | ${r.initials.length} | ${money(r.sales)} | **${money(r.commission)}** |`);
   md.push('');
+  md.push(...remediationLines(summary.remediation));
   md.push('## Daily production check', '');
   const dates = [];
   for (let d = period.from; d <= period.thru; d = cal.addDays(d, 1)) dates.push(d);
@@ -372,4 +415,4 @@ function report(summary, s, hours, config, bonuses = null) {
   return { markdown: md.join('\n'), dms, flags };
 }
 
-module.exports = { isSale, round2, money, payPeriod, summarize, parseDuration, parseClock, sumHours, split, techDm, officeDm, techBonuses, quickbooksRows, report, dayDate, hoursText };
+module.exports = { isSale, isExcluded, remediationLines, round2, money, payPeriod, summarize, parseDuration, parseClock, sumHours, split, techDm, officeDm, techBonuses, quickbooksRows, report, dayDate, hoursText };
