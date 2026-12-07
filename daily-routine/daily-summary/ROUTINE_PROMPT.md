@@ -6,7 +6,9 @@ tech heads-up for same-address add-on services.
 ## Purpose
 
 Each workday morning: pull today's schedule and recent trapping visits straight
-from the Briostack API, post the technician briefing to #catchy-company, post a
+from the Briostack API, DM each technician their route for the day (stops in
+order, trap day counts and the inspection findings they can post at each
+stop; since Dec 7, 2026 this replaces the #catchy-company briefing), post a
 heads-up in each tech's office channel when the office is adding a same-address
 service to their route, post one combined office check-list to #office-only,
 create Briostack tasks for trap reevaluation calls and same-day add-ons, and — on
@@ -75,8 +77,8 @@ customer data or credentials into the repo. Work in a scratch folder.
 - **No duplicates:** this routine may run several times in one morning
   (retries). Before sending ANY message or creating ANY task, check whether it
   was already done today (see each step) — never send duplicates.
-- #catchy-company is the intended destination for the tech summary even though
-  it's a public, company-wide channel — do not redirect it elsewhere.
+- The tech briefing goes to each tech as a direct message from Daniel (Step
+  7). Never post it in #catchy-company any more (Daniel, Dec 7, 2026).
 
 ---
 
@@ -105,10 +107,13 @@ customer data or credentials into the repo. Work in a scratch folder.
 
 Tech section order: Aaron W., Steve H., Dustin M., Max R., Sidney M., Joey J.
 
+`daily-summary/tech-route.js` (`TECHS`) has a copy of this table: change both
+when a tech joins or leaves.
+
 ### Channels
 
 - Daniel self-DM: `D09LU04BYJY` (sending a DM to `U09LQDUPQTC` lands here)
-- #catchy-company: `C09LQDV5PA6`
+- #catchy-company: `C09LQDV5PA6` (no longer used by this routine)
 - #office-only: `C09LNB93MQW`
 - #technicians: `C09LU09RHA8`
 - Tech office channels (private: one tech + the office team): see the
@@ -228,7 +233,39 @@ Fri Dec 22, Christmas off Mon Dec 25.) All other holidays are regular workdays.
 If today is a Saturday, Sunday, or company day off, stop immediately and send
 nothing.
 
-### Step 1 — Pull today's schedule
+### Step 1 — Pull today's schedule and build the route DMs
+
+Make a scratch folder `S` (outside the repo) and, from `daily-routine/`, run:
+
+```
+node daily-summary/tech-route.js --out $S
+```
+
+It takes about a minute and prints one JSON line. It reads today's schedule,
+the full visit history of every trapping job today (Reference C), the
+services of every customer on a tech's route and every trapping customer
+(Reference D) and the Inspection Findings Leads sheet, and writes
+`$S/tech-route.json`:
+
+- `messages`: one per field tech, in the Reference order: `slackUser`, and
+  `texts`, the DM already written (one or more messages; a long route is
+  split). Sent in Step 7.
+- `trapJobs`: Step 4 for every trapping job today (any assignee): customerId,
+  serviceId, customer, address, technicianId, `day`, `of`, `completed`,
+  `remaining`, `nextVisit`, `lastDay`, `setupDay`, `unclosed` (open visits
+  before today), `verified` (today's appointment is in the history),
+  `duplicateToday` (two open trap visits today on the same service), `error`.
+- `services`: Reference D for those customers (customerId -> list; null if
+  the call failed).
+- `errors`: anything that failed. The script carries on without it.
+
+Use `trapJobs` and `services` everywhere below instead of calling Reference C
+or D again for those customers. If the script prints `"error"`, run it once
+more; if it fails again, do Steps 4 and 5 by hand with Reference C and D,
+write the DMs yourself in the Step 7 format without the 🔍 lines, and tell
+Daniel (Step 10). If `errors` isn't empty, mention it in the Step 10 note.
+
+Then pull the raw schedule for Steps 3, 5 and 6:
 
 Call Reference A for today's date, paging until you have every appointment.
 Retry a failed call up to 3 times (wait about 2, 5, then 10 seconds). Treat it
@@ -294,6 +331,13 @@ and don't send it twice.
 
 ### Step 4 — Trap day counts (for every appointment in list 3d)
 
+`tech-route.json` `trapJobs` already has these counts (the rules below are
+how the script computes them). A job with `error` or `verified: false` goes in
+Office Section C ("couldn't verify trap history"). A job with
+`duplicateToday` goes in Section C too ("two open trap visits today on the
+same service, please check whether one is a duplicate"). Only call
+Reference C yourself for a 3d job that's missing from `trapJobs`.
+
 Call Reference C with the appointment's customerId and serviceId. This returns
 only that trapping job's visits, so old trapping services and other addresses
 are already excluded. Confirm that today's appointmentId is in that list. If it
@@ -333,7 +377,8 @@ or Daniel-assigned), create one Briostack task. **This is a task only — do not
 mention it in any Slack message.** The office works it from their Briostack task
 list.
 
-1. **Find the assignee.** Call Reference D for the customer, pick the service
+1. **Find the assignee.** Use `services` from tech-route.json (or call
+   Reference D for the customer), pick the service
    whose serviceId equals the job's serviceId, and read primarySalesRepId. If it
    is blank, missing, or 12883 (Daniel W, who doesn't work the office call
    list), use Steve B (16635).
@@ -370,7 +415,8 @@ edit or delete existing tasks.
 For every customer with at least one list-3a appointment that is NOT trapping
 (11004):
 
-Call Reference D. Keep only services where statusId is exactly `CSC_ACTIVE`
+Use `services` from tech-route.json (call Reference D only if it's missing or
+null). Keep only services where statusId is exactly `CSC_ACTIVE`
 (exclude `CSC_PENDING` and every other status), AND:
 
 - the service is not trapping (serviceCategoryId `11004`). Trapping runs as a
@@ -476,46 +522,66 @@ if it isn't in the table, use primaryTechnicianFirstName + LastName.
 
 ## PART 6 — SEND THE MESSAGES
 
-Send in this order: Step 7 (tech summary), then Step 7B (add-on heads-ups in tech
+Send in this order: Step 7 (route DMs), then Step 7B (add-on heads-ups in tech
 office channels), then Step 8 (#technicians, if it applies today), then Step 9
 (office message). Don't wait between them.
 
-### Step 7 — Tech summary → #catchy-company (`C09LQDV5PA6`)
+### Step 7 — Route DM → each technician
 
-**Duplicate check:** if #catchy-company already has today's "Daily Summary —
-[Today's Full Date]" message, skip this step.
+Send each tech's `texts` from `tech-route.json` `messages`, word for word and
+in order, as direct messages from Daniel (Slack `slack_send_message` with
+`channel_id` = the tech's `slackUser`). Every field tech gets one, including
+"No appointments on your schedule today". Pause 1.5 seconds between
+messages. Never post the briefing in #catchy-company, #technicians or an
+office channel.
 
-Techs read this on the Slack mobile app, so keep it short and mobile-friendly.
-Build one section per tech in the Reference order from list 3a, with trap counts
-from Step 4. A tech with no appointments gets a single line:
-"👷 MAX R. <@U0B73RK14N4> — No appointments today".
+**Duplicate check:** read that DM's messages from today first (channel = the
+tech's Slack user ID, `oldest` = today's midnight Eastern); if one already
+starts "🌅 Good morning" or "👷 Good morning", skip that tech.
 
-Format:
+What the script writes (techs read it on their phones; change the script, not
+the words):
 
 ```
-🌅 Good Morning, Team! Daily Summary — [Today's Full Date]
-━━━━━━━━━━━━━━━━━━━━━━━━
-👷 AARON W. <@U09NRTFNAG2> — [N] Appointments
-By Category:
-• [Category]: [count]          ← highest to lowest
-Initial Appointments: None     ← or one line each: 🆕 [Customer Name] — [Category] ⏰ [Window if any]
-Arrival Windows: None          ← or one line each: ⏰ [Customer Name] ([Category]) — [Start] – [End]
-Trap Checks:                   ← only if the tech has trapping appointments today
-🪤 [Customer Name] — Day [X] of [Y]
-🪤 [Customer Name] — Day [X] of [Y]
-⚠️ LAST DAY: remove ALL traps + note removal status & whether more trapping is recommended
-━━━━━━━━━━━━━━━━━━━━━━━━
-[Repeat for Steve H. <@U0A6N1FUYG3>, Dustin M. <@U0B4DP8PJ59>, Max R. <@U0B73RK14N4>, Sidney M. <@U0BCZ2CK6PN>, Joey J. <@U0C6QBF7491>]
-━━━━━━━━━━━━━━━━━━━━━━━━
-🔄 Reminder: Please refresh Briostack before you leave the office each morning as we make final tweaks for your day.
+🌅 Good morning, Steve! Your route for Monday, Dec 7: 14 stops, 15 appointments
+Wildlife/Rodent 7 · HomeShield Critter 5 · HomeShield Signature 3
+🔍 = inspection findings you can post at that stop, with your bonus
+
+**1. Trevor Kerr**
+📍 147 Church Rd, Fairview            ← a Google Maps link
+HomeShield Critter
+🔍 Hornet nest $2 · Carpenter bees $4 · Signs of termites $10 · Wood to ground $2 · Moisture over 20% $4 · Fungi/mold $3 · Standing water $3
+
+**2. Kimbel Orr**
+📍 16 Chickadee Ln, Fairview
+Wildlife/Rodent
+🪤 Day 3 of 3 — ⚠️ LAST DAY: remove ALL traps + note removal status & whether more trapping is recommended
+🔍 Hornet nest $2 · ...
+
+**3. Ron Pagliero**
+📍 201 Riene Ln, Swannanoa
+HomeShield Critter + Wildlife/Rodent · 🆕 Initial · ⏰ 1:00 PM – 3:00 PM
+🪤 Day 1 of 7 (setup day)
+🔍 ...
+
+🔄 Please refresh Briostack before you leave the office each morning as we make final tweaks for your day.
 ```
 
-Notes:
+- Stops are in Briostack's scheduled order, one per customer and address
+  (two appointments at one house are one stop).
+- 🔍 lists the inspection findings version 2.0 (`inspection-findings/config.json`)
+  the tech can still post there, with the bonus (1.5x on Inspection and One
+  Time visits). A finding is left out when the customer has an active or
+  pending plan that covers it or today's visit is for that plan (Catchy Club
+  covers Signature, Critter and Termite; trapping counts as Critter), when an
+  inspection findings quote for that plan is still open (90 days, from the
+  Leads sheet), or, for encapsulation (moisture, fungi/mold, standing
+  water), when the home was sent to the office for an encapsulation visit in
+  the last 180 days. "No inspection findings at this stop" when nothing is
+  left. The DM never says why.
 
-- Show customer names as "First Last". Use the short category names from the
-  Reference (e.g., "HomeShield Signature", "Wildlife/Rodent").
-- If one customer has two appointments today, add the street name to tell them
-  apart.
+If a send fails, carry on with the others and tell Daniel in the Step 10
+note ("Couldn't DM [tech] their route: [error]").
 
 ### Step 7B — Add-on service heads-up → each tech's office channel
 
@@ -550,7 +616,7 @@ definitions), e.g. a normal Friday or the Wednesday before Thanksgiving.
 **Duplicate check:** if #technicians already has today's "Trap Close-Out"
 message, skip this step.
 
-Use the Step 4 results for every job in list 3d. Skip the message if there are
+Use the Step 4 results (`trapJobs`) for every job in list 3d. Skip the message if there are
 no trapping jobs today. For each job:
 
 - REMOVE: the last-day flag is set (no visit booked after today).
@@ -566,7 +632,7 @@ Format:
 🪤 Trap Close-Out — [Today's Day & Date]
 [Break reason, e.g. "Heading into the weekend" / "Heading into Thanksgiving break — next workday is Monday, Dec 1"]
 
-REMOVE all traps if no visit is booked after today. Check the company daily summary: if your job shows "⚠️ LAST DAY," all traps come out.
+REMOVE all traps if no visit is booked after today. Check your route DM from this morning: if your job shows "⚠️ LAST DAY," all traps come out.
 CLOSE traps if the next visit is already booked (date shown). Check the previous tech notes in Briostack for trap count and locations so every trap gets closed.
 
 <@U09NRTFNAG2>

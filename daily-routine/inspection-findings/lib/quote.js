@@ -7,7 +7,11 @@ const pricing = require('./pricing');
 const bat = require('./bat');
 const cal = require('../../src/callReview/calendar');
 
-const ACTIONS = ['quote', 'commercial', 'custom_quote', 'quote_request', 'wdir', 'skip', 'ask'];
+const ACTIONS = ['quote', 'commercial', 'custom_quote', 'upsell', 'quote_request', 'wdir', 'skip', 'ask'];
+
+// Findings that book an in-person visit instead of a price (config.upsells:
+// encapsulation, Daniel Dec 7).
+const upsellPlan = (plan, config) => Boolean(plan && plan !== '_doc' && config.upsells?.[plan]);
 const W = require('../../wdir/lib/report');
 const money = (n) => `$${Number(n).toLocaleString('en-US')}`;
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -44,7 +48,7 @@ function checkDecision(decision, post, config, allPosts = [], { secondary = fals
   const findings = allFindings(decision);
   for (const a of decision.alsoPosts || []) {
     const other = allPosts.find((p) => p.ts === a.ts);
-    if (!['quote', 'commercial', 'custom_quote'].includes(decision.action)) errs.push('alsoPosts only goes on a quote, commercial or custom_quote decision');
+    if (!['quote', 'commercial', 'custom_quote', 'upsell'].includes(decision.action)) errs.push('alsoPosts only goes on a quote, commercial, custom_quote or upsell decision');
     else if (!other) errs.push(`alsoPosts: no collected post with ts ${a.ts}`);
     else if (a.ts === decision.ts) errs.push('alsoPosts lists the decision\'s own post');
     else if (String(other.customer?.id) !== String(post.customer?.id)) errs.push(`alsoPosts ${a.ts} is a different customer`);
@@ -66,6 +70,19 @@ function checkDecision(decision, post, config, allPosts = [], { secondary = fals
   const plans = request ? [decision.plan] : [...new Set(findings.map((k) => config.findings.find((f) => f.key === k)?.plan).filter(Boolean))];
   if (plans.length !== 1) errs.push(`findings must all point at one plan (got ${plans.join(', ') || 'none'}); write one decision per plan`);
   if (decision.plan && plans[0] && decision.plan !== plans[0]) errs.push(`plan "${decision.plan}" doesn't match the findings (${plans[0]})`);
+  // An in-person upsell visit (encapsulation): a task for the office to
+  // book it, nothing to the customer. No plan covers it, so plans and
+  // Catchy Club don't matter; the same upsell isn't booked twice for one
+  // home within config.upsells[plan].repeatDays (180).
+  const upsell = upsellPlan(plans[0], config);
+  if (decision.action === 'upsell') {
+    if (!decision.plan) errs.push(`upsell needs "plan": "${plans[0] || 'encapsulation'}" (the sheet's repeat check reads it)`);
+    if (!upsell) errs.push(`action "upsell" is only for ${Object.keys(config.upsells || {}).filter((k) => k !== '_doc').join(', ')} findings`);
+    if (!post.visit) errs.push('no matching visit');
+    if ((post.checks?.priorOfferPlans || []).includes(plans[0]) && !decision.allowRepeat) errs.push(`${plans[0]} was already sent to the office for this home in the last ${config.upsells?.[plans[0]]?.repeatDays} days: skip`);
+    return errs;
+  }
+  if (upsell) errs.push(`${plans[0]} findings book an in-person visit: use action "upsell"`);
   // A task for the office to price, nothing to the customer: a business,
   // or a custom job (bats) on a customer who already has the plan.
   if (['commercial', 'custom_quote'].includes(decision.action)) return errs;
@@ -131,7 +148,7 @@ function checkMerges(decision, decisions, config) {
   const errs = [];
   const planOf = (d) => d.plan || config.findings.find((f) => f.key === (d.findings || [])[0])?.plan || null;
   for (const a of decision.alsoPosts || []) {
-    if (decisions.some((d) => d !== decision && d.ts === a.ts && ['quote', 'commercial', 'custom_quote'].includes(d.action) && planOf(d) === planOf(decision))) errs.push(`post ${a.ts} is merged into this quote, so it can't have its own ${planOf(decision)} decision`);
+    if (decisions.some((d) => d !== decision && d.ts === a.ts && ['quote', 'commercial', 'custom_quote', 'upsell'].includes(d.action) && planOf(d) === planOf(decision))) errs.push(`post ${a.ts} is merged into this quote, so it can't have its own ${planOf(decision)} decision`);
     if (decisions.some((d) => d !== decision && (d.alsoPosts || []).some((x) => x.ts === a.ts) && planOf(d) === planOf(decision))) errs.push(`post ${a.ts} is merged into two quotes`);
   }
   return errs;
@@ -390,4 +407,4 @@ function checkedSentence(items, visitPhrase = 'the visit', techName = 'our techn
   return `During ${visitPhrase}, ${techName} didn't see any signs of ${joined}.`;
 }
 
-module.exports = { propertyKey, isBatDraft, batApproval, isExistingCustomer, customerGroups, checkGroupText, checkQuoteMessages, allFindings, stampWhen, checkMerges, isQuoteRequest, ACTIONS, checkDecision, quoteModel, priceCovers, checkTextPrice, checkTextCovers, checkDayNames, checkedSentence, leadKey, money, longDate, shortDate };
+module.exports = { upsellPlan, propertyKey, isBatDraft, batApproval, isExistingCustomer, customerGroups, checkGroupText, checkQuoteMessages, allFindings, stampWhen, checkMerges, isQuoteRequest, ACTIONS, checkDecision, quoteModel, priceCovers, checkTextPrice, checkTextCovers, checkDayNames, checkedSentence, leadKey, money, longDate, shortDate };

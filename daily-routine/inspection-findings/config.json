@@ -81,17 +81,25 @@
   "commercialCategories": ["GPCMONTHLY"],
   "otherPlanCategories": ["GPCONETIME", "RODENT", "TERMSRV", "11001", "GPCMONTHLY", "GPCBIMON", "GPCQTR", "GPCANNUAL", "10502", "11002"],
 
+  "findingsVersion": { "_doc": "Version 2.0 bonuses (Daniel, Dec 7, 2026). techList: the findings, in this order, that the daily summary lists under each stop in the tech's route DM (daily-summary/tech-route.js), with their short names.", "version": "2.0", "since": "2026-12-07" },
   "findings": [
-    { "key": "termites", "sheetLabel": "Termites", "label": "Signs of termites (damage or activity)", "plan": "termite", "bonus": 4, "infographic": "signs-of-termites" },
-    { "key": "rodent_droppings", "sheetLabel": "Rodent/wildlife droppings", "label": "Rodent or wildlife droppings in the attic, crawl space or home", "plan": "critter", "bonus": 3, "infographic": "rodent-droppings", "exclusionDefault": true },
-    { "key": "carpenter_bees", "sheetLabel": "Carpenter bees", "label": "Carpenter bee burrows", "plan": "signature", "bonus": 2, "infographic": "carpenter-bee-damage" },
+    { "key": "stinging_nest", "sheetLabel": "Hornet nest", "label": "Hornet nest (or a wasp or yellow jacket nest)", "short": "Hornet nest", "techList": true, "plan": "signature", "bonus": 2, "infographic": "stinging-insects" },
+    { "key": "carpenter_bees", "sheetLabel": "Carpenter bees", "label": "Carpenter bee burrows", "short": "Carpenter bees", "techList": true, "plan": "signature", "bonus": 4, "infographic": "carpenter-bee-damage" },
+    { "key": "rodent_droppings", "sheetLabel": "Droppings", "label": "Rodent, wildlife or bat droppings in the attic, crawl space or home", "short": "Droppings (rodent, wildlife, bats)", "techList": true, "plan": "critter", "bonus": 4, "infographic": "rodent-droppings", "exclusionDefault": true },
+    { "key": "yard_burrows", "sheetLabel": "Yard burrows", "label": "Mole, vole or groundhog burrows in the yard", "short": "Mole/vole/groundhog burrows", "techList": true, "plan": "critter", "bonus": 4, "infographic": "yard-burrowing", "exclusionDefault": false },
+    { "key": "termites", "sheetLabel": "Termites", "label": "Signs of termites (damage or activity)", "short": "Signs of termites", "techList": true, "plan": "termite", "bonus": 10, "infographic": "signs-of-termites" },
+    { "key": "wood_to_ground", "sheetLabel": "Wood/siding to ground", "label": "Wood or siding touching the ground", "short": "Wood to ground", "techList": true, "plan": "termite", "bonus": 2, "infographic": "termite-entry-points" },
+    { "key": "moisture_over_20", "sheetLabel": "Moisture over 20%", "label": "Moisture reading over 20% (crawl space wood or framing)", "short": "Moisture over 20%", "techList": true, "plan": "encapsulation", "bonus": 4 },
+    { "key": "fungi_mold", "sheetLabel": "Fungi/mold", "label": "Signs of fungi or mold (crawl space)", "short": "Fungi/mold", "techList": true, "plan": "encapsulation", "bonus": 3 },
+    { "key": "standing_water", "sheetLabel": "Standing water", "label": "Standing water (crawl space)", "short": "Standing water", "techList": true, "plan": "encapsulation", "bonus": 3 },
     { "key": "exclusion_needed", "sheetLabel": "Exclusion needed", "label": "Exclusion needed (a specific gap a mouse could fit through that our exclusion work can fix)", "plan": "critter", "bonus": 2, "infographic": "exclusion-needed", "exclusionDefault": true },
-    { "key": "wood_to_ground", "sheetLabel": "Wood/siding to ground", "label": "Wood or siding touching the ground", "plan": "termite", "bonus": 2, "infographic": "termite-entry-points" },
-    { "key": "stinging_nest", "sheetLabel": "Stinging nest", "label": "Wasp, hornet or yellow jacket nest", "plan": "signature", "bonus": 1, "infographic": "stinging-insects" },
-    { "key": "yard_burrows", "sheetLabel": "Yard burrows", "label": "Mole, vole or groundhog burrows in the yard", "plan": "critter", "bonus": 1, "infographic": "yard-burrowing", "exclusionDefault": false },
     { "key": "bats", "sheetLabel": "Bats", "label": "Bats (seen, heard, or droppings piled under a roof edge or porch ceiling)", "plan": "bat", "bonus": 3 },
     { "key": "quote_request", "sheetLabel": "Quote request", "label": "Quote request (the customer asked; no photos needed)", "plan": null, "bonus": 2 }
   ],
+  "upsells": {
+    "_doc": "Findings that book an in-person upsell visit instead of a price (action \"upsell\"): a task for the office to book it, nothing sent to the customer, the tech earns the bonus. repeatDays: the same customer and home can't get the same upsell again for this many days (Daniel, Dec 7: 180 for encapsulation). No plan covers these, so Catchy Club and plan customers still count.",
+    "encapsulation": { "name": "Crawl space encapsulation (in-person visit)", "short": "Encapsulation", "repeatDays": 180 }
+  },
   "priceCovers": {
     "bat": {
       "lines": [
