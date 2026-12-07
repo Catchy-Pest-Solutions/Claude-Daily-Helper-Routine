@@ -303,9 +303,14 @@
   }
 
   function render() {
-    var html = ((data ? data.testMode : false) ? '<div class="test">TEST LINK: answers go to the test task, not the office</div>' : '') + VIEWS[st.step]();
+    var banner = !data ? '' : data.demo ? 'DEMO: sample customer. Nothing is saved or sent.' : data.testMode ? 'TEST LINK: answers go to the test task, not the office' : '';
+    var html = (banner ? '<div class="test">' + banner + '</div>' : '') + VIEWS[st.step]();
     root.innerHTML = html;
   }
+
+  // ---------- demo ----------
+  // ?t=demo shows a sample customer for the office team. Nothing is saved or sent.
+  var DEMO = {"ok": true, "demo": true, "firstName": "Sarah", "since": "2024", "visits": 9, "testMode": false, "holidays": ["2026-12-24", "2026-12-25", "2026-12-31", "2027-01-01", "2027-05-31", "2027-07-05", "2027-09-06", "2027-11-25", "2027-11-26", "2027-12-24", "2027-12-31"], "plans": [{"serviceId": "demo1", "key": "signature", "name": "HomeShield Signature Pest Control", "address": "42 Maple Ridge Dr, Asheville", "covers": ["Covers and treats 30+ pests: ants, spiders, roaches, wasps, hornets, carpenter bees, stink bugs, crickets, silverfish, fleas, ticks and more", "At least 5 visits a year, about every 10 weeks, inside and out", "Free return visits if pests come back between treatments"], "seeing": ["Ants", "Spiders", "Roaches", "Wasps", "Stink bugs", "Other"], "fix": {"title": "Two free treatments to fix it", "body": "Two visits, 1\u20132 weeks apart. No bill until it's fixed."}, "eco": {"title": "Switch to our plant-based line", "body": "Essential-oil and plant-based products plus mechanical traps. Same price, same coverage, same warranty. Kids and pets can go back in once it's dry.", "cta": "Switch to plant-based"}, "monthly": 59, "prepay": 599, "fee": 0, "feeThrough": null, "finalVisit": "optional"}, {"serviceId": "demo2", "key": "critter", "name": "HomeShield Critter Control", "address": "42 Maple Ridge Dr, Asheville", "covers": ["Covers mice, rats, moles, voles, squirrels and more", "Every 10 weeks we check stations, traps and bait, and reapply repellent", "Free return visits if they come back"], "seeing": ["Mice", "Rats", "Moles or voles", "Squirrels", "Other"], "fix": {"title": "A week of trapping, on us", "body": "Daily trap checks for a week to get it out fast. No bill until it's done."}, "eco": {"title": "Traps, repellents and exclusion. No bait.", "body": "We'll switch to mechanical traps, essential-oil repellents and sealing entry points instead of rodent bait around your home. Same price.", "cta": "Switch to no-bait"}, "monthly": 49, "prepay": 499, "fee": 50, "feeThrough": "Jul 2027", "finalVisit": "required"}]};
 
   // ---------- submit ----------
   function submit(accepted) {
@@ -341,6 +346,7 @@
         access: accepted ? null : st.access
       }
     };
+    if (data.demo) return set({ step: 'done', accepted: accepted, done: st.done.concat([p.serviceId]) });
     sending = true;
     set({ error: '' });
     // text/plain keeps this a "simple" request: no CORS preflight to Apps Script.
@@ -405,6 +411,7 @@
 
   // ---------- load ----------
   st = fresh([]);
+  if (token === 'demo') { data = DEMO; return render(); }
   if (!token) { st.step = 'problem'; st.problem = 'not_found'; data = { holidays: [] }; return render(); }
   fetch(APPS_SCRIPT_URL + '?t=' + encodeURIComponent(token))
     .then(function (r) { return r.json(); })

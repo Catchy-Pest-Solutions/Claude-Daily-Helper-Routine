@@ -79,6 +79,10 @@ so it can't start the flow again.
 
 Test: `npm test` (`test/cancelFlow.test.js`).
 
+Demo for the office: `catchypestsolutions.com/cancel/?t=demo` runs the page on a
+built-in sample customer (`DEMO` in `cancel-page.html`); nothing is fetched,
+saved or sent.
+
 ## Setup
 
 1. **Sheet + Apps Script** (signed in as office@): create a Google Sheet
