@@ -108,7 +108,7 @@ together for a few days, aiming to go live the week of Nov 9, 2026.
 | Signs of fungi or mold | Encapsulation: in-person upsell visit (office task) | $3 |
 | Standing water | Encapsulation: in-person upsell visit (office task) | $3 |
 | Exclusion needed (kept from v1, not on the v2.0 list) | HomeShield Critter Control quote | $2 |
-| Bats (kept from v1: Bat Remediation quote) | Bat Remediation | $3 |
+| Bats: bat droppings fall under droppings (Daniel, Dec 7); bats seen or heard count too | Bat Remediation quote (Daniel approves) | $4 |
 | Quote request: the customer asked or mentioned it, no photos needed (Nov 11) | (whatever they asked for) | $2 flat |
 
 Encapsulation is new in v2.0: no plan covers it (Catchy Club and plan
@@ -355,7 +355,7 @@ leads; set a real minimum after 2-3 weeks of data.
   through that our normal exclusion work can fix: in scope, not
   unreasonably small or big, and fixing it actually helps the customer.
 - **Bats** (rare, 5-10 jobs a year): any evidence (seen, heard,
-  droppings) earns the $3 bonus, even with thin photos (Nov 10). Since
+  droppings) earns the droppings bonus ($3 until Dec 6, $4 in v2.0), even with thin photos (Nov 10). Since
   Nov 11 they get a **Bat Remediation quote** (finding `bats`, plan
   `bat`), Critter Control or not:
   - One charge, no monthly fee, covers the 1-year bat-free guarantee.

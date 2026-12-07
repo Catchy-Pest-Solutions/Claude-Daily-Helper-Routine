@@ -170,7 +170,8 @@ Findings keys (config.json `findings`; version 2.0 bonuses since Dec 7):
 `carpenter_bees` ($4), `rodent_droppings` (rodent, wildlife or bat
 droppings, $4), `yard_burrows` (mole, vole or groundhog, $4), `termites`
 ($10), `wood_to_ground` ($2), `moisture_over_20` ($4), `fungi_mold` ($3),
-`standing_water` ($3), `exclusion_needed` ($2), `bats` ($3),
+`standing_water` ($3), `exclusion_needed` ($2), `bats` ($4: bat droppings fall under
+the v2.0 droppings finding, Daniel Dec 7),
 `quote_request` ($2 flat). Never type a bonus: the scripts compute it.
 
 **Large homes** (TermiteShield; Daniel, Nov 23): when the tech says the
@@ -194,7 +195,8 @@ exclusion work (a missing wall, a roof repair) doesn't count: skip or ask.
 **Bats** (rare, 5-10 jobs a year; Daniel, Nov 11): any evidence counts
 (seen, heard, or droppings piled in one line under a roof edge or porch
 ceiling): `"findings": ["bats"]`, `"plan": "bat"`, `"action": "quote"`,
-the $3 bonus. It's a Bat Remediation quote, a one-time charge with a
+the $4 droppings bonus (v2.0: bat droppings fall under droppings; Daniel,
+Dec 7). It's still a Bat Remediation quote, a one-time charge with a
 1-year bat-free guarantee, whether or not they have Critter Control
 (bats aren't covered). A business: `commercial` as usual. **Daniel
 approves every bat quote before it goes out**, so the first run makes a
