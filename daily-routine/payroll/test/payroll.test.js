@@ -287,3 +287,29 @@ test('review shout-outs: Google review emails -> reviews naming a tech (a "Steve
   assert.ok(dm.indexOf('shout-out') < dm.indexOf('Thanks for all the hard work'));
   assert.ok(!dms.some((d) => /shout-out/.test(d.text) && !/Joey|Steve|Dustin/.test(d.to)));
 });
+
+test('Remediation & Specialty Services: left out of tech production and office commission, totaled every week (Daniel, Dec 7)', () => {
+  const rem = (o) => v({ serviceCategoryName: 'Remediation and Specialty Services ', appointmentDate: '2026-11-17', primaryTechnicianId: '19570', ...o });
+  const list = [
+    ...visits,
+    rem({ appointmentId: '20', appointmentTypeName: 'Initial', price: 4200, tca: 3000, sca: 4100, salesRepId: '19570', salesRepName: 'Joey Jargo' }),
+    rem({ appointmentId: '21', appointmentTypeName: 'Regular', price: 350, tca: 300 }),
+    rem({ appointmentId: '22', appointmentTypeName: 'Initial', statusId: 'SVC_TICK_ACTIVE', price: 900 }),
+    v({ appointmentId: '23', appointmentDate: '2026-11-17', primaryTechnicianId: '19570', serviceCategoryName: 'Specialty - Encapsulation', tca: 40 }),
+  ];
+  const s = C.summarize(list, config, period);
+  const by = Object.fromEntries(s.techs.map((t) => [t.name, t.production]));
+  assert.equal(by['Joey J.'], 40); // only the unlisted near-miss category counts
+  assert.equal(s.teamProduction, 1542);
+  assert.deepEqual([s.remediation.visits.length, s.remediation.price, s.remediation.tca, s.remediation.sca], [2, 4550, 3300, 4100]);
+  assert.equal(s.remediation.visits[0].tech, 'Joey J.');
+  assert.equal(s.remediation.visits[0].salesRep, 'Joey Jargo');
+  assert.equal(s.remediation.open.length, 1);
+  assert.ok(!s.flags.some((f) => /Still open.*Joey/.test(f)));
+  assert.ok(!s.flags.some((f) => /Remediation and Specialty.*commissionTypes/.test(f)));
+  assert.ok(s.flags.some((f) => /"Specialty - Encapsulation".*isn't in excludedCategories/.test(f)));
+  const md = C.remediationLines(s.remediation).join('\n');
+  assert.match(md, /Total price: \*\*\$4,550\.00\*\* over 2 completed visits/);
+  assert.match(md, /Still open \(not in the total\).*appt 22/);
+  assert.match(C.remediationLines({ ...s.remediation, visits: [], open: [] }).join('\n'), /No completed visits this week/);
+});

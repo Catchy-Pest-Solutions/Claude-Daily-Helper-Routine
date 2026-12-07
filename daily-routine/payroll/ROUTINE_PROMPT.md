@@ -36,6 +36,17 @@ write customer data or credentials into the repo.
   `salesCommissionableAmount`, paid to the service's primary sales rep:
   Steve B or Shelley. Daniel can be the rep too; his is shown but not DMed.
 - Only completed visits count. Visits still open are flagged, not counted.
+- **Remediation & Specialty Services** (Daniel, Dec 7, 2026:
+  encapsulations, major exclusion work, attic insulation removal and
+  replacement): every visit in that category, initial fees and all, is
+  left out of **every** commission, technician production and office
+  sales alike (`config.json` `excludedCategories`). Joey sells and does
+  these jobs for 20%, which Daniel pays himself; that may change. Tell
+  Daniel the category's total every week (`payroll.md` has a section for
+  it, "No completed visits" included). A flag about a category that
+  "looks like Remediation & Specialty Services" means a spelling the
+  config doesn't match: ask Daniel; adding it is a repo change for
+  another session.
 - **Inspection findings bonus** (Daniel, Dec 1, 2026): every bonus on the
   Inspection Findings Leads sheet for the tech, including rows marked
   Counted = no that carry a bonus (Daniel: pay them; they're listed in
@@ -118,8 +129,10 @@ profile names exactly as in config.json.)
 
 Send Daniel a short message: the pay period, team production, each tech's
 production, each office rep's commission, each tech's inspection findings
-bonus from Step 1 (people in alphabetical order by last name), any flags
-in plain words, then:
+bonus from Step 1 (people in alphabetical order by last name), the
+Remediation & Specialty Services total (`remediation` in collect.js's
+output: total price, visit count, still-open visits; "none this week"
+when it's 0), any flags in plain words, then:
 
 "Send me screenshots of the time clock for <period> and I'll split the
 technician commission by hours."
@@ -182,7 +195,8 @@ so for this run leave them out and say so).
 
 Post `$S/payroll.md` as it is: the QuickBooks list (everyone, alphabetical
 by last name: commission, inspection findings, Google review pool, total),
-the review shout-outs, the technician table, the office table, the daily
+the review shout-outs, the technician table, the office table, the
+Remediation & Specialty Services total (not in any commission), the daily
 production check, and "Check these". Point out anything in
 "Check these" that changes someone's pay. Ask Daniel to look it over, enter
 it in QuickBooks, and tell you when payroll is submitted.

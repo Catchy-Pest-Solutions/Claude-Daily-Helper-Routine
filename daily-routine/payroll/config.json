@@ -19,6 +19,8 @@
     "Wildlife / Rodent Trapping Service": "Initial"
   },
   "noCommissionCategories": ["Leads Marketing", "Quote - Critter Control", "Quote - Signature Pest", "Quote - TermiteShield"],
+  "_excludedCategories": "Service categories left out of every commission, technician production and office sales alike (Daniel, Dec 7, 2026: Remediation & Specialty Services: encapsulations, major exclusion work, attic insulation removal and replacement; Joey sells and does these jobs for 20%, paid by Daniel outside this payroll). Matched ignoring case, spacing and & vs and. Their completed visits are totaled in payroll.md every week. A category whose name has 'remediation' or 'specialty' but isn't listed here is flagged.",
+  "excludedCategories": ["Remediation & Specialty Services"],
   "ignoreTechIds": {
     "12883": "Daniel W. (owner, doesn't service visits)",
     "18677": "Leads Nurture (placeholder for leads)"
