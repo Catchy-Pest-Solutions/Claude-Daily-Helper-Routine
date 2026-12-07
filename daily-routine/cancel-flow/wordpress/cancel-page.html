@@ -1,7 +1,9 @@
 <!--
   Catchy Pest Solutions cancel form. Paste this whole file into a Custom HTML
   block on the WordPress page at /cancel/ (see cancel-flow/README.md).
-  Set APPS_SCRIPT_URL below to the Apps Script web app URL (ends in /exec).
+  APPS_SCRIPT_URL below is the live Apps Script web app (Dec 7, 2026).
+  The script must never contain an ampersand: WordPress turns it into an
+  HTML entity inside page content and the whole script stops running.
   Everything is scoped under #cps-cancel so the theme's CSS doesn't collide.
 -->
 <div id="cps-cancel"><p class="cps-muted">Loading&hellip;</p></div>
@@ -55,7 +57,7 @@
 </style>
 <script>
 (function () {
-  var APPS_SCRIPT_URL = 'PASTE_THE_APPS_SCRIPT_WEB_APP_URL_HERE';
+  var APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbywjz1Kfwh_fvDeC5jw92IUrCEDUdrVqUjME2JbsXwB63AdqOkN3TFSCPSwy6TLjnPHuQ/exec';
   var PHONE = '(828) 263-4804';
   var PHONE_HREF = 'tel:+18282634804';
 
@@ -66,8 +68,12 @@
   var sending = false;
 
   // ---------- helpers ----------
+  // No ampersand may appear anywhere in this script: WordPress rewrites it to
+  // an HTML entity inside page content and the script stops working.
+  var AMP = String.fromCharCode(38);
   function esc(s) {
-    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; });
+    var m = {}; m[AMP] = AMP + 'amp;'; m['<'] = AMP + 'lt;'; m['>'] = AMP + 'gt;'; m['"'] = AMP + 'quot;'; m["'"] = AMP + '#39;';
+    return String(s == null ? '' : s).replace(new RegExp('[' + AMP + '<>"\']', 'g'), function (c) { return m[c]; });
   }
   var ICON = {
     info: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3E473F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-top:1px"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>',
@@ -88,7 +94,7 @@
 
   // Office days: Mon-Fri, skipping office holidays. Times are Eastern.
   function iso(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
-  function isOpen(d) { return d.getDay() !== 0 && d.getDay() !== 6 && (data.holidays || []).indexOf(iso(d)) < 0; }
+  function isOpen(d) { if (d.getDay() === 0 || d.getDay() === 6) return false; return (data.holidays || []).indexOf(iso(d)) < 0; }
   function etNow() { return new Date(new Date().toLocaleString('en-US', { timeZone: 'America/New_York' })); }
   function bizDays(skip, count) {
     var out = [], d = etNow(), n = 0;
@@ -96,8 +102,8 @@
     return out;
   }
   function parseDay(v) { return v ? new Date(v + 'T12:00:00') : null; }
-  function badDay(v) { return !!v && !isOpen(parseDay(v)); }
-  function tooSoon(v) { return !!v && v < minDate(); }
+  function badDay(v) { return v ? !isOpen(parseDay(v)) : false; }
+  function tooSoon(v) { return v ? v < minDate() : false; }
   function minDate() { var t = etNow(); t.setDate(t.getDate() + 1); return iso(t); }
   function fmtLong(d) { return d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }); }
   function monthName(n) { var d = etNow(); d.setDate(1); d.setMonth(d.getMonth() + n); return d.toLocaleDateString('en-US', { month: 'long' }); }
@@ -137,7 +143,7 @@
   function set(patch) { for (var k in patch) st[k] = patch[k]; render(); window.scrollTo({ top: root.getBoundingClientRect().top + window.pageYOffset - 80, behavior: 'smooth' }); }
 
   // ---------- views ----------
-  function back(act, label) { return '<button class="back" data-act="' + act + '">&larr; ' + (label || 'Back') + '</button>'; }
+  function back(act, label) { return '<button class="back" data-act="' + act + '">\u2190 ' + (label || 'Back') + '</button>'; }
   function pills(list, cls) { return '<div class="' + cls + '">' + list.map(function (o) { return '<button class="pill' + (o.on ? ' on' : '') + '" aria-pressed="' + !!o.on + '" data-act="' + o.act + '" data-v="' + esc(o.v) + '">' + esc(o.top) + '<span class="sub">' + esc(o.bottom) + '</span></button>'; }).join('') + '</div>'; }
   function dayPills(dates, sel, act, extra) {
     var list = dates.map(function (d, i) { return { top: d.toLocaleDateString('en-US', { weekday: 'short' }), bottom: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }), on: sel === i, act: act, v: i }; });
@@ -171,7 +177,7 @@
       var p = svc();
       var R = [['results', 'Not happy with the results'], ['pesticide', 'Worried about pesticides'], ['price', 'Too expensive'], ['notnow', "Don't need it right now"], ['moving', 'Moving'], ['other', 'Something else']]
         .filter(function (r) { return r[0] !== 'pesticide' || p.eco; });
-      return progress('66%') + '<div class="stack" style="gap:10px"><p class="step">Step 2 of 3 &middot; ' + esc(p.name) + '</p><h1>What\'s the main reason?</h1>' +
+      return progress('66%') + '<div class="stack" style="gap:10px"><p class="step">Step 2 of 3 \u00b7 ' + esc(p.name) + '</p><h1>What\'s the main reason?</h1>' +
         R.map(function (r) { return '<button class="opt" data-act="pickReason" data-v="' + r[0] + '">' + reasonIcon(r[0]) + '<span>' + esc(r[1]) + '</span></button>'; }).join('') +
         back('go:service') + '</div>';
     },
@@ -179,12 +185,12 @@
       var p = svc();
       var P = [['price', 'The price'], ['results', 'The results'], ['pesticide', 'Pesticides'], ['other', 'Something else'], ['notnow', 'Really just not needed right now']]
         .filter(function (r) { return r[0] !== 'pesticide' || p.eco; });
-      return progress('66%') + '<div class="stack" style="gap:10px"><p class="step">Step 2 of 3 &middot; ' + esc(p.name) + '</p><h1>Got it. Is it mostly&hellip;</h1>' +
+      return progress('66%') + '<div class="stack" style="gap:10px"><p class="step">Step 2 of 3 \u00b7 ' + esc(p.name) + '</p><h1>Got it. Is it mostly\u2026</h1>' +
         P.map(function (r) { return '<button class="opt" data-act="pickProbe" data-v="' + r[0] + '"><span>' + esc(r[1]) + '</span></button>'; }).join('') +
         back('go:reason') + '</div>';
     },
     feedback: function () {
-      return progress('100%') + '<div class="stack"><p class="kicker">Step 3 of 3 &middot; Straight to the owners</p><h1>Got a minute for some honest feedback?</h1>' +
+      return progress('100%') + '<div class="stack"><p class="kicker">Step 3 of 3 \u00b7 Straight to the owners</p><h1>Got a minute for some honest feedback?</h1>' +
         '<p class="cps-muted">It goes straight to the owners. Good, bad, anything. We really appreciate it.</p>' +
         '<label class="lbl" for="cps-fb">Your feedback (optional)</label><textarea id="cps-fb" maxlength="2000" placeholder="Good, bad, anything" data-field="feedback">' + esc(st.feedback) + '</textarea>' +
         '<button class="primary" data-act="toOffers">Send to the owners</button>' + back(st.probe ? 'go:probe' : 'go:reason') + '</div>';
@@ -210,7 +216,7 @@
       return '<div class="stack" style="gap:14px"><h1>' + (st.offerIdx === 0 ? 'Thank you. Before you go:' : 'One more option:') + '</h1>' +
         '<div class="card offer"><span class="tag">' + esc(o.tag) + '</span><h2 style="font-size:22px">' + esc(o.title) + '</h2><p class="cps-muted">' + esc(o.body) + '</p>' + extra + '</div>' +
         (st.error ? '<p class="err">' + esc(st.error) + '</p>' : '') +
-        '<button class="primary" data-act="accept"' + (sending ? ' disabled' : '') + '>' + (sending ? 'Sending&hellip;' : esc(o.cta)) + '</button>' +
+        '<button class="primary" data-act="accept"' + (sending ? ' disabled' : '') + '>' + (sending ? 'Sending\u2026' : esc(o.cta)) + '</button>' +
         '<button class="ghost" data-act="decline">' + (st.offerIdx === 0 ? 'No thanks' : 'No thanks, cancel') + '</button></div>';
     },
     moveInfo: function () {
@@ -222,7 +228,7 @@
         pills([['Right away', 'after I move'], ['2 weeks', 'after I move'], ['1 month', 'after I move']].map(function (o, i) { return { top: o[0], bottom: o[1], on: st.startOpt === i, act: 'startOpt', v: i }; }), 'grid3') + '</div>' +
         (p.finalVisit === 'required' ? '<p class="good">We\'ll move your stations to the new home, or pick them up before you go.</p>' : '') + '</div>' +
         (st.error ? '<p class="err">' + esc(st.error) + '</p>' : '') +
-        '<button class="primary" data-act="sendSave"' + (sending ? ' disabled' : '') + '>' + (sending ? 'Sending&hellip;' : 'Send') + '</button>' + back('offer:0') + '</div>';
+        '<button class="primary" data-act="sendSave"' + (sending ? ' disabled' : '') + '>' + (sending ? 'Sending\u2026' : 'Send') + '</button>' + back('offer:0') + '</div>';
     },
     transferInfo: function () {
       return '<div class="stack" style="gap:14px"><h1>Who is buying the home?</h1><div class="card">' +
@@ -231,7 +237,7 @@
         '<label class="lbl" for="cps-cdate">Closing date</label><input id="cps-cdate" class="field" type="date" min="' + minDate() + '" value="' + esc(st.closingDate) + '" data-field="closingDate"></div>' +
         '<p class="small">We\'ll reach out to the buyer. Your plan stays in your name until closing.</p>' +
         (st.error ? '<p class="err">' + esc(st.error) + '</p>' : '') +
-        '<button class="primary" data-act="sendSave"' + (sending ? ' disabled' : '') + '>' + (sending ? 'Sending&hellip;' : 'Send') + '</button>' + back('offer:1') + '</div>';
+        '<button class="primary" data-act="sendSave"' + (sending ? ' disabled' : '') + '>' + (sending ? 'Sending\u2026' : 'Send') + '</button>' + back('offer:1') + '</div>';
     },
     cancelInfo: function () {
       var p = svc();
@@ -249,7 +255,7 @@
       }
       return '<div class="stack" style="gap:14px"><h1>Before we cancel</h1><div class="card"><p class="step" style="font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase">Your final bill</p>' + bill + '</div>' + final +
         (st.error ? '<p class="err">' + esc(st.error) + '</p>' : '') +
-        '<button class="primary" data-act="confirmCancel"' + (sending ? ' disabled' : '') + '>' + (sending ? 'Sending&hellip;' : 'Confirm cancellation') + '</button>' + back('offer:1', 'Back to options') + '</div>';
+        '<button class="primary" data-act="confirmCancel"' + (sending ? ' disabled' : '') + '>' + (sending ? 'Sending\u2026' : 'Confirm cancellation') + '</button>' + back('offer:1', 'Back to options') + '</div>';
     },
     done: function () {
       var p = svc();
@@ -298,7 +304,7 @@
   }
 
   function render() {
-    var html = (data && data.testMode ? '<div class="test">TEST LINK: answers go to the test task, not the office</div>' : '') + VIEWS[st.step]();
+    var html = ((data ? data.testMode : false) ? '<div class="test">TEST LINK: answers go to the test task, not the office</div>' : '') + VIEWS[st.step]();
     root.innerHTML = html;
   }
 
@@ -308,10 +314,10 @@
     var offers = offersFor(st.reason, p).slice(0, st.offerIdx + 1);
     var fixDate = accepted === 'fix' ? fixPick() : null;
     var finalDate = accepted ? null : finalPick();
-    if (accepted === 'fix' && (!fixDate || badDay(fixDate) || tooSoon(fixDate))) return set({ error: 'Please pick a weekday for your first visit.' });
-    if (!accepted && p.finalVisit === 'required' && (!finalDate || badDay(finalDate) || tooSoon(finalDate))) return set({ error: 'Please pick a weekday for the final visit.' });
-    if (!accepted && finalDate && (badDay(finalDate) || tooSoon(finalDate))) return set({ error: 'Please pick a weekday, or Skip.' });
-    if (accepted === 'move' && st.newAddress.trim().length < 6) return set({ error: 'Please add your new address.' });
+    if (accepted === 'fix' ? (!fixDate || badDay(fixDate) || tooSoon(fixDate)) : false) return set({ error: 'Please pick a weekday for your first visit.' });
+    if (!accepted ? (p.finalVisit === 'required' ? (!finalDate || badDay(finalDate) || tooSoon(finalDate)) : false) : false) return set({ error: 'Please pick a weekday for the final visit.' });
+    if (!accepted ? (finalDate ? (badDay(finalDate) || tooSoon(finalDate)) : false) : false) return set({ error: 'Please pick a weekday, or Skip.' });
+    if (accepted === 'move' ? st.newAddress.trim().length < 6 : false) return set({ error: 'Please add your new address.' });
     var answers = {
       serviceId: p.serviceId,
       reason: st.probe ? 'notnow' : st.reason,
@@ -332,7 +338,7 @@
         buyerContact: accepted === 'transfer' ? st.buyerContact : null,
         closingDate: accepted === 'transfer' ? st.closingDate : null,
         finalDate: finalDate,
-        finalSkipped: !accepted && st.finalDay === 4,
+        finalSkipped: !accepted ? st.finalDay === 4 : false,
         access: accepted ? null : st.access
       }
     };
@@ -343,8 +349,8 @@
       .then(function (r) { return r.json(); })
       .then(function (res) {
         sending = false;
-        if (res && res.ok) return set({ step: 'done', accepted: accepted, done: st.done.concat([p.serviceId]) });
-        if (res && res.error === 'expired') return set({ step: 'problem', problem: 'expired' });
+        if (res ? res.ok : false) return set({ step: 'done', accepted: accepted, done: st.done.concat([p.serviceId]) });
+        if (res ? res.error === 'expired' : false) return set({ step: 'problem', problem: 'expired' });
         set({ error: "Something went wrong saving your answers. Please try again, or call or text us at " + PHONE + '.' });
       })
       .catch(function () {
@@ -404,7 +410,7 @@
   fetch(APPS_SCRIPT_URL + '?t=' + encodeURIComponent(token))
     .then(function (r) { return r.json(); })
     .then(function (res) {
-      if (!res || !res.ok) { data = { holidays: [] }; st.step = 'problem'; st.problem = (res && res.error) || 'network'; return render(); }
+      if (!res || !res.ok) { data = { holidays: [] }; st.step = 'problem'; st.problem = (res ? res.error : '') || 'network'; return render(); }
       data = res;
       st.done = [];
       render();
