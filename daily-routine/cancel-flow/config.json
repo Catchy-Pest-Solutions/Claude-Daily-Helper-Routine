@@ -1,0 +1,30 @@
+{
+  "_about": "Cancel form settings (Daniel, Dec 7, 2026). testMode true: the link text goes to testPhone and the results task goes to Daniel, titled TEST. The routine never changes testMode.",
+  "testMode": false,
+  "testPhone": "+12708737343",
+  "testEmail": "daniel.mcgee2@gmail.com",
+  "senderEmail": "office@catchypestsolutions.com",
+  "pageUrl": "https://catchypestsolutions.com/cancel/",
+  "linkHours": 24,
+  "textFrom": "+18282634804",
+  "cancelGroupId": "19996",
+  "claudeEmployeeId": "19995",
+  "resultsEmployeeId": "16635",
+  "resultsEmployeeName": "Steve B",
+  "testResultsEmployeeId": "12883",
+  "resultsTaskTypeId": "COMMUNICATION_FOLLOWUP",
+  "danielSlackUserId": "U09LQDUPQTC",
+  "driveFolderName": "AI Cancel Form Links",
+  "contextDays": 60,
+  "feeAmount": 50,
+  "feeStartDate": "2026-06-01",
+  "companionCategories": ["wildlife / rodent trapping"],
+  "notPlanCategories": ["quote -", "leads marketing", "one time"],
+  "twelveMonthInitialPrices": {
+    "_about": "Initial fees that mean the customer took the 12-month discount (KNOWLEDGE_BASE.md price sheet, incl. 50%-off added plans). Paid = initialAmount - initialDiscount.",
+    "signature": [347, 174],
+    "critter": [647, 447, 324, 224],
+    "termite": [697, 797, 897, 399, 349, 449],
+    "club": [997]
+  }
+}

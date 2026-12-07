@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Cancel Form: Office Guide</title>
+<style>
+@page { size: Letter; margin: 0.5in 0.55in; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: Inter, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: #0E120E; font-size: 10pt; line-height: 1.38; }
+h1 { font-size: 24pt; margin: 0 0 2px; font-weight: 800; letter-spacing: -0.01em; }
+.sub { color: #3E473F; font-size: 12pt; margin: 0 0 16px; }
+.bar { height: 5px; background: #15BA0D; border-radius: 3px; margin: 0 0 18px; width: 90px; }
+h2 { font-size: 12.5pt; margin: 12px 0 5px; font-weight: 800; color: #075204; }
+p { margin: 0 0 8px; }
+.box { border: 1.5px solid #D5DCD5; border-radius: 12px; padding: 10px 14px; margin: 0 0 10px; break-inside: avoid; }
+.green { background: #E3F6E2; border-color: #B9E5B6; }
+ol, ul { margin: 4px 0 0; padding-left: 22px; }
+li { margin: 0 0 3px; }
+table { width: 100%; border-collapse: collapse; font-size: 9.5pt; margin: 4px 0 0; break-inside: avoid; }
+th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid #E3E8E3; vertical-align: top; }
+th { font-size: 9pt; text-transform: uppercase; letter-spacing: .05em; color: #5C665D; }
+.k { font-weight: 700; }
+.muted { color: #5C665D; font-size: 10pt; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.page2 { break-before: page; }
+.flow { display: flex; gap: 6px; align-items: stretch; margin: 6px 0 4px; }
+.flow div { flex: 1; background: #F4F7F4; border-radius: 10px; padding: 8px 8px; font-size: 9.5pt; line-height: 1.3; }
+.flow b { display: block; color: #075204; font-size: 10pt; margin-bottom: 2px; }
+</style>
+</head>
+<body>
+
+<h1>The Cancel Form</h1>
+<p class="sub">How cancellations work now &middot; Office guide &middot; December 2026</p>
+<div class="bar"></div>
+
+<p>Every cancellation now goes through one short form on our website. When a customer asks to cancel, you create <b>one task</b>. Claude texts them the form, the form offers the right options to keep them, and the office gets a finished task with exactly what to do next.</p>
+
+<div class="flow">
+  <div><b>1. You</b>create a Cancel Request task</div>
+  <div><b>2. Claude</b>texts and emails the customer their link</div>
+  <div><b>3. Customer</b>fills out the form (link works 24 hours)</div>
+  <div><b>4. Claude</b>texts them a confirmation</div>
+  <div><b>5. Steve B</b>gets a task with the next steps</div>
+</div>
+
+<p style="margin:8px 0 0"><b>Try it yourself:</b> <span style="color:#075204;font-weight:700">catchypestsolutions.com/cancel/?t=demo</span> <span class="muted">(a sample customer; nothing is saved or sent)</span></p>
+
+<h2>When a customer asks to cancel</h2>
+<div class="box green">
+<ol>
+  <li>In Briostack, create a task for the customer (<b>For Customer or Lead</b>).</li>
+  <li>Set <b>Assign Group: Cancel Request</b> <i>or</i> <b>Assign To: Claude AI</b>. Either one is enough. Any task type and title is fine.</li>
+  <li>Save. Within a few minutes the customer gets a text from our office number and an email from office@ with their link, signed with <b>your first name</b>.</li>
+  <li>Tell the customer: <i>"You'll get a text and an email from us in a few minutes with a short form. Your service stays active until you finish it."</i></li>
+</ol>
+</div>
+<p class="muted">You'll see it on the Communications tab as "[AI TASK] Cancel form sent". When the customer finishes, the Cancel Request task closes itself.</p>
+
+<h2>What the customer sees</h2>
+<ol>
+  <li><b>Pick the service</b>: each active plan with its address and what it covers.</li>
+  <li><b>Pick the main reason</b>, then optional honest feedback that goes straight to the owners.</li>
+  <li><b>Up to two offers</b> to stay, based on their reason (below).</li>
+  <li>If they still cancel: the <b>30-day notice</b>, the <b>$50 early-cancel fee</b> only when it clearly applies, and they <b>pick their final visit day</b>.</li>
+</ol>
+
+<table>
+  <tr><th>Their reason</th><th>First offer</th><th>Second offer</th></tr>
+  <tr><td class="k">Not happy with the results</td><td>Free visit(s) to fix it, they pick the day</td><td>Pause 2, 3 or 4 months</td></tr>
+  <tr><td class="k">Worried about pesticides</td><td>Plant-based line (Signature) or no-bait (Critter), same price</td><td>Pause</td></tr>
+  <tr><td class="k">Too expensive</td><td>Annual prepay (10 months + $9)</td><td>A manager finds a better price</td></tr>
+  <tr><td class="k">Don't need it right now</td><td>Pause</td><td>A manager finds a better price</td></tr>
+  <tr><td class="k">Moving</td><td>Move the plan, setup fee waived</td><td>Transfer it to the buyer</td></tr>
+  <tr><td class="k">Something else</td><td>A manager finds a better price</td><td>Pause</td></tr>
+</table>
+
+<div class="page2"></div>
+
+<h2>When the customer finishes (Steve B)</h2>
+<p>Steve gets a task called <b>"Cancel form: &lt;outcome&gt; (&lt;plan&gt;)"</b>, due 5 PM the next business day. It has the reason, the offers, their feedback, the next steps, and a short summary of the account's last 60 days. The customer has <b>already been texted a confirmation</b>, so there's no need to text them.</p>
+
+<div class="two">
+<div class="box">
+  <p class="k">They stayed (an offer)</p>
+  <ul>
+    <li>Do the steps on the task: pause the invoice schedule, book the free visit on their day, switch products, set up prepay, etc.</li>
+    <li><b>Better price:</b> pick a lower rate with a reason and text it to them within 1 business day.</li>
+  </ul>
+</div>
+<div class="box">
+  <p class="k">They cancelled</p>
+  <ol>
+    <li>Book the final visit on the day they picked.</li>
+    <li>Final bill: 30-day notice, plus $50 <b>only if the task says so</b>.</li>
+    <li>Service Contract: Contract Complete after the final visit.</li>
+    <li>Cancel the recurring invoice schedule.</li>
+    <li>Pop-up alert with the summary and reason.</li>
+  </ol>
+  <p class="muted">Refunds need Daniel's approval.</p>
+</div>
+</div>
+
+<h2>If something comes up</h2>
+<table>
+  <tr><th>What happened</th><th>What to do</th></tr>
+  <tr><td class="k">Forgot to pick the customer</td><td>Claude adds a note to the task. Pick the customer and save, and the link goes out.</td></tr>
+  <tr><td class="k">No mobile number and no email, or neither went through</td><td>The link is written on the task. Get it to the customer another way.</td></tr>
+  <tr><td class="k">The link expired (24 hours)</td><td>Create a new Cancel Request task. A new link goes out.</td></tr>
+  <tr><td class="k">No active plan</td><td>Claude notes it on the task. Nothing is sent.</td></tr>
+  <tr><td class="k">More than one plan</td><td>The form shows all of them. After the first, there's a small "Cancel another service" link.</td></tr>
+</table>
+
+<h2>Good to know</h2>
+<ul>
+  <li>Nothing changes on the account until the customer finishes the form.</li>
+  <li>Every price on the form comes from set rules. Nobody makes up a deal on the spot.</li>
+  <li>The $50 fee only shows when the account clearly has a 12-month agreement at the 12-month price, still in term, and no other active plan. If anything is unclear, no fee.</li>
+  <li>Questions? Ask Daniel.</li>
+</ul>
+
+</body>
+</html>

@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cancellation Protocol</title>
+<style>
+@page { size: Letter; margin: 0.5in 0.55in; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: Inter, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: #0E120E; font-size: 10pt; line-height: 1.38; }
+h1 { font-size: 23pt; margin: 0 0 2px; font-weight: 800; letter-spacing: -0.01em; }
+.sub { color: #3E473F; font-size: 11pt; margin: 0 0 12px; }
+.bar { height: 5px; background: #15BA0D; border-radius: 3px; margin: 0 0 14px; width: 90px; }
+h2 { font-size: 12.5pt; margin: 13px 0 5px; font-weight: 800; color: #075204; break-after: avoid; }
+h3 { font-size: 10.5pt; margin: 0 0 4px; font-weight: 800; }
+p { margin: 0 0 6px; }
+.box { border: 1.5px solid #D5DCD5; border-radius: 12px; padding: 9px 13px; margin: 0 0 8px; break-inside: avoid; }
+.green { background: #E3F6E2; border-color: #B9E5B6; }
+.warn { background: #FFF4D6; border-color: #F0DFA8; }
+ol, ul { margin: 3px 0 0; padding-left: 20px; }
+li { margin: 0 0 3px; }
+table { width: 100%; border-collapse: collapse; font-size: 9.5pt; margin: 3px 0 0; break-inside: avoid; }
+th, td { text-align: left; padding: 4px 7px; border-bottom: 1px solid #E3E8E3; vertical-align: top; }
+th { font-size: 8.5pt; text-transform: uppercase; letter-spacing: .05em; color: #5C665D; }
+.k { font-weight: 700; white-space: nowrap; }
+.muted { color: #5C665D; font-size: 9.5pt; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.flow { display: flex; gap: 6px; margin: 4px 0 6px; }
+.flow div { flex: 1; background: #F4F7F4; border-radius: 10px; padding: 7px 8px; font-size: 9pt; line-height: 1.3; }
+.flow b { display: block; color: #075204; font-size: 9.5pt; margin-bottom: 2px; }
+.mono { font-family: "SFMono-Regular", Menlo, Consolas, monospace; font-size: 9pt; background: #F4F7F4; padding: 1px 4px; border-radius: 4px; }
+</style>
+</head>
+<body>
+
+<h1>Cancellation Protocol</h1>
+<p class="sub">Catchy Pest Solutions &middot; Office team &middot; Effective December 7, 2026</p>
+<div class="bar"></div>
+
+<p><b>The rule:</b> every cancellation goes through the cancel form. Nobody cancels a service by phone, text or email alone. The form gives the customer the right options to stay, collects their feedback for the owners, and hands the office a task with exactly what to do. Retention bonuses are discontinued.</p>
+
+<h2>How it works</h2>
+<div class="flow">
+  <div><b>1. Office</b>creates a Cancel Request task</div>
+  <div><b>2. Claude</b>texts and emails the customer a link (good for 24 hours)</div>
+  <div><b>3. Customer</b>picks the service and reason, sees up to two offers</div>
+  <div><b>4. Claude</b>texts them a confirmation, logs it, closes the task</div>
+  <div><b>5. Steve B</b>gets a task with the next steps</div>
+</div>
+<p class="muted">The service stays active until the customer finishes the form. Their answers, feedback and outcome are logged on the Communications tab. Demo: catchypestsolutions.com/cancel/?t=demo</p>
+
+<h2>Step 1 &middot; Anyone: the customer asks to cancel</h2>
+<div class="box green">
+<ol>
+  <li>In Briostack, create a task with <b>For Customer or Lead</b> set to the customer.</li>
+  <li>Set <b>Assign Group: Cancel Request</b> <i>or</i> <b>Assign To: Claude AI</b> (either works). Any task type and title.</li>
+  <li>Save. Within a few minutes they get a text and an email with their link, signed with your first name.</li>
+  <li>Tell them: <i>"You'll get a text and an email from us in a few minutes with a short form. Your service stays active until you finish it."</i></li>
+</ol>
+</div>
+<ul>
+  <li>No need to pitch offers or work out fees on the call. The form does that.</li>
+  <li>Don't change the service, schedule or billing until Steve's results task comes in.</li>
+  <li>Don't text the customer a confirmation. Claude does it automatically.</li>
+</ul>
+
+<h2>What the customer is offered</h2>
+<table>
+  <tr><th>Their reason</th><th>First offer</th><th>Second offer</th></tr>
+  <tr><td class="k">Not happy with the results</td><td>Free visit(s) to fix it, on a day they pick</td><td>Service Freeze</td></tr>
+  <tr><td class="k">Worried about pesticides</td><td>Plant-based line (Signature) or no-bait (Critter), same price</td><td>Service Freeze</td></tr>
+  <tr><td class="k">Too expensive</td><td>Annual prepay: monthly price &times; 10 + $9</td><td>A manager finds a better price</td></tr>
+  <tr><td class="k">Don't need it right now</td><td>Service Freeze</td><td>A manager finds a better price</td></tr>
+  <tr><td class="k">Moving</td><td>Move the plan to the new home, setup fee waived</td><td>Transfer the plan to the buyer</td></tr>
+  <tr><td class="k">Something else</td><td>A manager finds a better price</td><td>Service Freeze</td></tr>
+</table>
+<p class="muted" style="margin-top:4px">Service Freeze: 2, 3 or 4 months, same price, no new initial fee when it restarts. Fix visits: the next 3 business days (tomorrow only if it's before noon). Final visits: business days 3 to 5. Customers can also pick their own weekday. Holidays are skipped.</p>
+
+<h2>Step 2 &middot; Steve B: work the results task</h2>
+<p>Task title: <span class="mono">Cancel form: &lt;outcome&gt; (&lt;plan&gt;)</span>, due 5 PM the next business day. It lists the reason, the offers, the customer's feedback, the next steps and a short account summary. Follow the steps on the task. In short:</p>
+
+<div class="two">
+<div class="box">
+  <h3>They stayed</h3>
+  <table>
+    <tr><td class="k">Freeze</td><td>No charges or visits until the restart month. Push the invoice schedule and next appointment.</td></tr>
+    <tr><td class="k">Free fix</td><td>Book it on their day (Signature: a 2nd visit 1&ndash;2 weeks later; Critter: a week of daily trapping; Termite: inspection and retreatment). Push billing until it's fixed.</td></tr>
+    <tr><td class="k">Eco / no-bait</td><td>Update the service instructions. Same price.</td></tr>
+    <tr><td class="k">Prepay</td><td>Take the payment, update the invoice schedule.</td></tr>
+    <tr><td class="k">Better price</td><td>Pick a lower rate with a stated reason. Text it to them within 1 business day.</td></tr>
+    <tr><td class="k">Move</td><td>Move the plan, waive setup. Outside western NC / upstate SC: text them and close it as a cancel.</td></tr>
+    <tr><td class="k">Transfer</td><td>Contact the buyer. The plan stays in the customer's name until closing.</td></tr>
+  </table>
+</div>
+<div class="box">
+  <h3>They cancelled</h3>
+  <ol>
+    <li><b>Final visit</b> on the day they picked. Tech note: <i>"FINAL VISIT - REMOVE ALL RODENT/TERMITE STATIONS - perform complimentary final service if customer would like."</i> Add any gate or access note.</li>
+    <li><b>Final bill:</b> the 30-day notice charge if the monthly fee hasn't processed since the last visit, plus the <b>$50 early-cancel fee only if the task says so</b>.</li>
+    <li><b>Details &rsaquo; Service Contract:</b> Contract Complete after the final visit; "After agreement is fulfilled" = Complete Service; Save.</li>
+    <li><b>Cancel</b> the recurring invoice schedule.</li>
+    <li><b>Pop-up alert</b> on the account with the cancellation summary and reason.</li>
+  </ol>
+  <p class="muted" style="margin:6px 0 0">Final visit is required for Critter, Termite and Catchy Club (stations come out), optional for Signature, none for Mosquito.</p>
+</div>
+</div>
+
+<h2>Fees and refunds</h2>
+<ul>
+  <li><b>30-day notice:</b> always applies, and the customer sees it on the form.</li>
+  <li><b>$50 early-cancel fee:</b> a flat $50, never more. The form shows it only when all of these are true: a 12-month agreement still in term, signed on or after June 1, 2026, at the 12-month price, and no other active plan. If anything is unclear, no fee. The task says which applies; don't look it up yourself.</li>
+  <li><b>Refunds</b> need Daniel's approval.</li>
+</ul>
+
+<h2>If something comes up</h2>
+<table>
+  <tr><th>What happened</th><th>What to do</th></tr>
+  <tr><td class="k">No customer on the task</td><td>Claude adds a note. Pick the customer and save; the link goes out.</td></tr>
+  <tr><td class="k">No mobile and no email, or neither went out</td><td>The link is written on the task. Get it to the customer another way.</td></tr>
+  <tr><td class="k">The link expired (24 hours)</td><td>Create a new Cancel Request task. A new link goes out.</td></tr>
+  <tr><td class="k">No active plan</td><td>Claude notes it on the task. Nothing is sent.</td></tr>
+  <tr><td class="k">More than one plan</td><td>The form shows them all, with a small "Cancel another service" link at the end.</td></tr>
+  <tr><td class="k">Anything else</td><td>Ask Daniel.</td></tr>
+</table>
+
+</body>
+</html>

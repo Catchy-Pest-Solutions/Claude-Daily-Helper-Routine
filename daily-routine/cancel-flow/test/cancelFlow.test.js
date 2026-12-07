@@ -1,0 +1,282 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const cal = require('../../src/callReview/calendar');
+const rules = require('../lib/rules');
+
+const config = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'config.json'), 'utf8'));
+const content = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'content.json'), 'utf8'));
+const live = { ...config, testMode: false };
+const testing = { ...config, testMode: true };
+const TODAY = '2026-12-07';
+
+function svc(over = {}) {
+  return {
+    serviceId: 501,
+    serviceCategoryName: 'HomeShield - Signature Pest Control',
+    statusId: 'CSC_ACTIVE',
+    createdDate: '2026-10-12T10:00:00',
+    initialAmount: 397,
+    initialDiscount: 50,
+    invoiceScheduledAmount: 59,
+    serviceContract: { contractType: 'CONTRACT_TIME', contractTime: 12, contractTimeUnits: 'MONTHS', contractExpires: '2027-10-13' },
+    serviceAddress: { address: '42 Maple Ridge Dr', city: 'Asheville' },
+    ...over,
+  };
+}
+
+// ---------- $50 early-cancel fee ----------
+
+test('fee: 12-month discount taken, in term, signed after June 1 -> $50', () => {
+  const s = svc();
+  assert.deepStrictEqual(rules.earlyCancelFee(s, [s], config, TODAY).fee, 50);
+});
+
+test('fee: paid a 12-month price with no separate discount -> $50', () => {
+  const s = svc({ serviceCategoryName: 'HomeShield - Critter Control', initialAmount: 647, initialDiscount: 0 });
+  const r = rules.earlyCancelFee(s, [s], config, TODAY);
+  assert.strictEqual(r.fee, 50);
+  assert.match(r.reason, /12-month price/);
+});
+
+test('fee: always the flat $50, never more', () => {
+  const s = svc({ initialDiscount: 150 });
+  assert.strictEqual(rules.earlyCancelFee(s, [s], config, TODAY).fee, 50);
+});
+
+test('fee: no-contract price -> no fee', () => {
+  const s = svc({ initialAmount: 397, initialDiscount: 0 });
+  const r = rules.earlyCancelFee(s, [s], config, TODAY);
+  assert.strictEqual(r.fee, 0);
+  assert.match(r.reason, /not a 12-month price/);
+});
+
+test('fee: another active plan -> no fee; trapping companion does not count', () => {
+  const s = svc();
+  const other = svc({ serviceId: 502, serviceCategoryName: 'Carolina TermiteShield' });
+  assert.strictEqual(rules.earlyCancelFee(s, [s, other], config, TODAY).reason, 'has another active plan');
+  const trapping = svc({ serviceId: 503, serviceCategoryName: 'Wildlife / Rodent Trapping Service' });
+  assert.strictEqual(rules.earlyCancelFee(s, [s, trapping], config, TODAY).fee, 50);
+  const quote = svc({ serviceId: 504, serviceCategoryName: 'Quote - Critter Control' });
+  assert.strictEqual(rules.earlyCancelFee(s, [s, quote], config, TODAY).fee, 50);
+});
+
+test('fee: anything unclear -> no fee', () => {
+  const cases = [
+    svc({ serviceContract: { contractType: 'CONTRACT_TIME', contractTime: 12, contractTimeUnits: 'MONTHS', contractExpires: '2026-11-01' } }),
+    svc({ serviceContract: { contractType: 'CONTRACT_TIME', contractTime: 12, contractTimeUnits: 'MONTHS' } }),
+    svc({ serviceContract: null }),
+    svc({ serviceContract: { contractType: 'NONE' } }),
+    svc({ createdDate: '2026-05-20T09:00:00' }),
+    svc({ createdDate: null }),
+    svc({ initialAmount: null, initialDiscount: 0 }),
+  ];
+  for (const s of cases) assert.strictEqual(rules.earlyCancelFee(s, [s], config, TODAY).fee, 0, JSON.stringify(s.serviceContract) + s.createdDate);
+});
+
+// ---------- which tasks ----------
+
+test('isCancelTask: group OR Claude AI, and only open tasks', () => {
+  const base = { taskId: 9, statusId: rules.OPEN };
+  assert.ok(rules.isCancelTask({ ...base, groupId: 19996 }, config).ok);
+  assert.ok(rules.isCancelTask({ ...base, employeeId: '19995' }, config).ok);
+  assert.ok(!rules.isCancelTask({ ...base, groupId: 1, employeeId: 16635 }, config).ok);
+  assert.ok(!rules.isCancelTask({ ...base, statusId: rules.DONE, groupId: 19996 }, config).ok);
+  assert.ok(!rules.isCancelTask(null, config).ok);
+});
+
+test('the results task never re-triggers the cancel flow', () => {
+  assert.notStrictEqual(config.resultsEmployeeId, config.claudeEmployeeId);
+  assert.notStrictEqual(config.testResultsEmployeeId, config.claudeEmployeeId);
+});
+
+// ---------- the text ----------
+
+test('linkText: first name, link, 24 hours, signed by the office person', () => {
+  const t = rules.linkText({ firstName: 'Sarah', url: 'https://catchypestsolutions.com/cancel/?t=abc', signerFirst: 'Shelley', hours: 24 });
+  assert.match(t, /^Hi Sarah, here's your link/);
+  assert.match(t, /cancel\/\?t=abc/);
+  assert.match(t, /expires in 24 hours/);
+  assert.match(t, /-Shelley, Catchy Pest Solutions$/);
+  assert.match(rules.linkText({ firstName: null, url: 'u', signerFirst: null, hours: 24 }), /^Hi, here's.*-Catchy Pest Solutions$/s);
+});
+
+test('firstNameOf: tidy first names only', () => {
+  assert.strictEqual(rules.firstNameOf({ firstName: 'SARAH jane' }), 'Sarah');
+  assert.strictEqual(rules.firstNameOf({ firstName: 'ABC Properties LLC' }), 'Abc');
+  assert.strictEqual(rules.firstNameOf({ firstName: '' }), null);
+  assert.strictEqual(rules.firstNameOf({ firstName: '123' }), null);
+});
+
+// ---------- the snapshot ----------
+
+function snapshot(services, over = {}) {
+  return rules.buildSnapshot({
+    token: 'tok_abcdefghijkl',
+    task: { taskId: 77 },
+    customer: { customerId: 19629, firstName: 'Sarah', dateAcquired: '2024-03-02' },
+    services,
+    appointments: [{ statusId: 'SVC_TICK_COMPLETED' }, { statusId: 'SVC_TICK_COMPLETED' }, { statusId: 'SVC_TICK_ACTIVE' }],
+    signer: 'Shelley',
+    nowMs: cal.easternToMs(TODAY, '14:00'),
+    config: live,
+    content,
+    ...over,
+  });
+}
+
+test('buildSnapshot: page data has plans, prices and fee; office reasons stay off the page', () => {
+  const s1 = svc();
+  const s2 = svc({ serviceId: 502, serviceCategoryName: 'HomeShield - Critter Control', invoiceScheduledAmount: 49, statusId: 'CSC_ACTIVE' });
+  const quote = svc({ serviceId: 503, serviceCategoryName: 'Quote - Signature Pest' });
+  const snap = snapshot([s1, s2, quote]);
+  assert.strictEqual(snap.expiresAt, new Date(cal.easternToMs(TODAY, '14:00') + 24 * 3600e3).toISOString());
+  assert.deepStrictEqual(snap.page.plans.map((p) => p.key), ['signature', 'critter']);
+  assert.strictEqual(snap.page.since, '2024');
+  assert.strictEqual(snap.page.visits, 2);
+  const sig = snap.page.plans[0];
+  assert.strictEqual(sig.monthly, 59);
+  assert.strictEqual(sig.prepay, 599);
+  assert.strictEqual(sig.fee, 0); // two plans: no fee
+  assert.strictEqual(sig.address, '42 Maple Ridge Dr, Asheville');
+  assert.strictEqual(snap.page.plans[1].finalVisit, 'required');
+  assert.ok(!JSON.stringify(snap.page).includes('another active plan'));
+  assert.strictEqual(snap.office[0].feeReason, 'has another active plan');
+  assert.ok(snap.page.holidays.includes('2026-12-25'));
+});
+
+test('buildSnapshot: single plan with the fee shows "through" month', () => {
+  const snap = snapshot([svc()]);
+  assert.strictEqual(snap.page.plans[0].fee, 50);
+  assert.strictEqual(snap.page.plans[0].feeThrough, 'Oct 2027');
+});
+
+test('page copy follows the wording rules', () => {
+  const all = JSON.stringify(content.plans).toLowerCase();
+  for (const word of ['safe', 'non-toxic', 'harmless', 'chemical-free', 'all-natural', 'every 4 weeks', 'steve']) assert.ok(!all.includes(word), word);
+});
+
+// ---------- the finished form ----------
+
+test('normalizeSubmission: strips markup, caps lengths, rejects unknown keys', () => {
+  const s = rules.normalizeSubmission({
+    token: 'tok', serviceId: '501', reason: 'hack', offers: ['freeze', 'bogus', 'better', 'eco'], accepted: 'free-money',
+    feedback: '<script>x</script>' + 'a'.repeat(3000),
+    details: { freezeMonths: 9, visitDate: 'tomorrow', seeing: ['Ants', '<b>'], access: 'Gate 12' },
+  });
+  assert.strictEqual(s.reason, 'other');
+  assert.deepStrictEqual(s.offers, ['freeze', 'better']);
+  assert.strictEqual(s.accepted, null);
+  assert.ok(!s.feedback.includes('<'));
+  assert.ok(s.feedback.length <= 2000);
+  assert.strictEqual(s.details.freezeMonths, null);
+  assert.strictEqual(s.details.visitDate, null);
+  assert.strictEqual(s.details.access, 'Gate 12');
+});
+
+test('parsePayload: relay JSON, wrapped or bare', () => {
+  const p = rules.parsePayload('Fired: {"event":"cancel_form_submitted","token":"abcdefghijklmnop","answers":{"serviceId":"501","reason":"price"}}');
+  assert.strictEqual(p.token, 'abcdefghijklmnop');
+  assert.strictEqual(p.answers.serviceId, '501');
+  assert.strictEqual(rules.parsePayload('no json here'), null);
+  assert.strictEqual(rules.parsePayload('{"event":"x"}'), null);
+});
+
+const customer = { customerId: 19629, firstName: 'Sarah', lastName: 'Lee' };
+const nowMs = cal.easternToMs(TODAY, '14:00'); // Monday
+
+test('formResults: cancel -> task for Steve with the protocol steps, due next business day', () => {
+  const snap = snapshot([svc()]);
+  const r = rules.formResults({
+    raw: { token: snap.token, serviceId: '501', reason: 'notnow', probe: 'price', feedback: 'Too pricey', offers: ['prepay', 'better'], accepted: null, details: { finalDate: '2026-12-10', access: 'Gate 1234' } },
+    snapshot: snap, customer, nowMs, config: live,
+  });
+  assert.strictEqual(r.outcome, 'CANCEL');
+  assert.strictEqual(r.saved, false);
+  assert.strictEqual(r.task.employeeId, '16635');
+  assert.strictEqual(r.task.taskTypeId, 'COMMUNICATION_FOLLOWUP');
+  assert.strictEqual(r.task.partyId, '19629');
+  assert.match(r.task.dueDate, /^2026-12-08T17:00/);
+  assert.match(r.task.description, /Sarah Lee \(#19629\)/);
+  assert.match(r.task.description, /asked again: Too expensive/);
+  assert.match(r.task.description, /Annual prepay - declined; Better price.* - declined/);
+  assert.match(r.task.description, /"Too pricey"/);
+  assert.match(r.task.description, /FINAL VISIT - REMOVE ALL RODENT\/TERMITE STATIONS/);
+  assert.match(r.task.description, /Thursday, Dec 10, 2026/);
+  assert.match(r.task.description, /Gate 1234/);
+  assert.match(r.task.description, /plus the \$50 early-cancel fee/);
+  assert.match(r.task.description, /cancel the recurring invoice schedule/);
+  assert.strictEqual(r.communication.subject, '[AI TASK] Cancel form completed (task 77, service 501)');
+  assert.match(r.slack, /\*CANCEL\*/);
+  assert.ok(!/text the customer/i.test(r.task.description));
+  assert.strictEqual(r.confirmation, "Thanks Sarah, your HomeShield Signature Pest Control cancellation is in. Final treatment: Thursday, Dec 10. Thanks for the honest feedback. We'd be glad to have you back anytime. -Shelley, Catchy Pest Solutions");
+});
+
+test('formResults: "really just not needed" reads cleanly', () => {
+  const snap = snapshot([svc()]);
+  const r = rules.formResults({ raw: { token: snap.token, serviceId: '501', reason: 'notnow', probe: 'notnow', offers: ['freeze'], accepted: 'freeze', details: { freezeMonths: 4, restartMonth: 'April' } }, snapshot: snap, customer, nowMs, config: live });
+  assert.match(r.task.description, /Reason: Don't need it right now \(asked again: really just not needed right now\)/);
+  assert.strictEqual(r.confirmation, 'Thanks Sarah, your HomeShield Signature Pest Control is paused until April. No charges until then. -Shelley, Catchy Pest Solutions');
+});
+
+test('formResults: saves name the offer and what to do', () => {
+  const snap = snapshot([svc()]);
+  const run = (accepted, details) => rules.formResults({ raw: { token: snap.token, serviceId: '501', reason: 'results', offers: ['fix'], accepted, details }, snapshot: snap, customer, nowMs, config: live });
+  const freeze = run('freeze', { freezeMonths: 3, restartMonth: 'March' });
+  assert.strictEqual(freeze.outcome, 'KEPT: paused until March');
+  assert.ok(freeze.saved);
+  assert.match(freeze.task.description, /Freeze the service for 3 months/);
+  const fix = run('fix', { visitDate: '2026-12-09', seeing: ['Ants'], where: 'Inside' });
+  assert.match(fix.task.description, /Wednesday, Dec 9, 2026/);
+  assert.match(fix.task.description, /second free visit/);
+  assert.match(fix.task.description, /Seeing: Ants\. Where: Inside/);
+  assert.match(run('prepay').task.description, /\$599 for the year/);
+  assert.match(run('move', { newAddress: '9 Oak St, Greenville SC' }).task.description, /9 Oak St, Greenville SC/);
+  for (const k of ['freeze', 'fix', 'eco', 'prepay', 'move', 'transfer']) assert.ok(!/text the customer/i.test(run(k, {}).task.description), k);
+  assert.match(fix.confirmation, /free visit Wednesday, Dec 9\. You'll get your arrival window/);
+  assert.match(run('prepay').confirmation, /\$599 for the year/);
+  assert.match(run('better').confirmation, /manager is looking over your plan/);
+});
+
+test('formResults: test mode goes to Daniel, marked TEST', () => {
+  const snap = snapshot([svc()]);
+  const r = rules.formResults({ raw: { token: snap.token, serviceId: '501', reason: 'price', accepted: 'better', offers: ['prepay', 'better'] }, snapshot: snap, customer, nowMs, config: testing });
+  assert.strictEqual(r.task.employeeId, '12883');
+  assert.match(r.task.title, /^TEST Cancel form/);
+  assert.match(r.slack, /^\[TEST\]/);
+});
+
+test('formResults: a service that is not on the link is refused', () => {
+  const snap = snapshot([svc()]);
+  assert.throws(() => rules.formResults({ raw: { serviceId: '999' }, snapshot: snap, customer, nowMs, config: live }), /not on this link/);
+});
+
+test('next business day skips weekends and holidays', () => {
+  assert.match(rules.nextBusinessDayIso(cal.easternToMs('2026-12-04', '10:00')), /^2026-12-07T17:00/); // Fri -> Mon
+  assert.match(rules.nextBusinessDayIso(cal.easternToMs('2026-12-23', '10:00')), /^2026-12-28T17:00/); // Christmas Eve/Day
+});
+
+test('contactMethodFor: the "Unknown" method first, else the fallback', () => {
+  assert.strictEqual(rules.contactMethodFor([{ contactMethods: [{ contactMethodType: 'UNKNOWN', contactMethodId: 7 }] }], 3), '7');
+  assert.strictEqual(rules.contactMethodFor([], 3), '3');
+  assert.strictEqual(rules.contactMethodFor([], null), null);
+});
+
+test('linkEmail: same words as the text, a button, escaped', () => {
+  const m = rules.linkEmail({ firstName: 'Sarah', url: 'https://catchypestsolutions.com/cancel/?t=abc', signerFirst: 'Shelley', hours: 24 });
+  assert.strictEqual(m.subject, 'Your link to cancel or change your service');
+  assert.match(m.text, /^Hi Sarah,/);
+  assert.match(m.text, /expires in 24 hours/);
+  assert.match(m.html, /href="https:\/\/catchypestsolutions\.com\/cancel\/\?t=abc"/);
+  assert.match(m.html, /Open the form/);
+  assert.match(m.html, /Shelley, Catchy Pest Solutions/);
+  assert.match(rules.linkEmail({ firstName: null, url: 'u', signerFirst: null, hours: 24 }).text, /^Hi,[\s\S]*\nCatchy Pest Solutions\n/);
+});
+
+test('emailOf: only a real-looking address', () => {
+  assert.deepStrictEqual(rules.emailOf({ primaryEmail: { address: ' a@b.co ', contactMethodId: 5 } }), { address: 'a@b.co', contactMethodId: '5' });
+  assert.strictEqual(rules.emailOf({ primaryEmail: { address: 'none' } }), null);
+  assert.strictEqual(rules.emailOf({}), null);
+});

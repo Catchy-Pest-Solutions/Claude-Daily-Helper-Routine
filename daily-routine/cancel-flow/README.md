@@ -1,0 +1,114 @@
+# Cancel form
+
+Every cancellation goes through one short web form that tries, politely, to
+keep the customer, and hands the office a finished task either way
+(Daniel, Dec 7, 2026).
+
+## How it flows
+
+1. **Office** creates a Briostack task for the customer in the **Cancel
+   Request** group (19996) *or* assigned to **Claude AI** (19995). Either
+   one is enough, so a forgotten field doesn't lose it.
+2. **Briostack** sends every task create/change webhook to the Apps Script
+   web app (`relay/Code.gs`). It looks the task up and forwards only open
+   cancel tasks to the routine (dedupes on task + customer, so picking a
+   customer later re-fires it).
+3. **Routine, `start.js`**: builds the page data (plans, address, coverage,
+   monthly price, prepay price, $50 fee yes/no), saves it in office@'s
+   Drive folder **AI Cancel Form Links** as `<token>.json`, texts the
+   customer `catchypestsolutions.com/cancel/?t=<token>` from the office
+   number and emails it from office@ (whichever they have, both usually),
+   signed by whoever created the task, and logs it on the
+   Communications tab (`[AI TASK] Cancel form sent (task N)`). The link
+   works for 24 hours.
+4. **Customer** opens the WordPress page (`wordpress/cancel-page.html`),
+   which loads its data from Apps Script: picks a service, a reason, leaves
+   optional feedback for the owners, sees up to two offers, and either
+   takes one or confirms the cancellation (30-day notice, the $50 fee only
+   when it clearly applies, final visit day).
+5. **Apps Script** logs the answers in the "Cancel Form" Sheet and forwards
+   them to the routine. Nothing happens unless the form is finished.
+6. **Routine, `finish.js`**: creates the results task for **Steve B** (next
+   steps and the protocol checklist), texts the customer a short
+   confirmation from the office number (the office never has to), logs `[AI TASK] Cancel form completed
+   (task N, service S)`, closes the Cancel Request task, and writes the last
+   60 days of the account to `context.txt`. The routine writes a short
+   internal summary, adds it to Steve's task (`note.js`) and DMs Daniel.
+
+Steve's task is never in the Cancel Request group or assigned to Claude AI,
+so it can't start the flow again.
+
+## The rules (all in `lib/rules.js` + `config.json` + `content.json`)
+
+- **Offers by reason** (most saveable reasons first on the page):
+  results: free fix visit → freeze · pesticides (Signature/Critter only):
+  plant-based / no-bait at the same price → freeze · price: annual prepay
+  (monthly × 10 + $9) → manager finds a better price · don't need it now
+  (asks "is it mostly…" first): freeze → better price · moving: move the plan
+  (setup fee waived) → transfer to the buyer · other: better price → freeze.
+- **Freeze**: 2, 3 or 4 months, same price, no new initial fee.
+- **Fix / final visit days**: weekdays, office holidays skipped. Fix: next
+  3 business days (tomorrow only before noon Eastern). Final visit: business
+  days 3–5. Either can be "Other date". Final visit is required for Critter,
+  Termite and Catchy Club (stations come out), optional for Signature,
+  none for Mosquito. We never book the appointment; Steve does.
+- **$50 early-cancel fee**: shown only when *all* of these hold, otherwise
+  never mentioned (Daniel: "if anything is unclear, don't charge it"):
+  no other active plan (the trapping companion service doesn't count) ·
+  a 12-month contract in Briostack that hasn't ended · signed on or after
+  June 1, 2026 · the initial visit was the 12-month price (a discount of
+  $50+, or a net price in `twelveMonthInitialPrices`). Always a flat $50.
+- **30-day notice**: always shown, with the monthly price ("a month",
+  never "every 4 weeks").
+- Wording: never "safe / non-toxic / harmless / chemical-free / all-natural"
+  (knowledge base rule). The test suite checks `content.json`.
+
+## Files
+
+| File | What |
+|---|---|
+| `start.js` | Part A: send the link (`--payload` or `--task`, `--dry-run`) |
+| `finish.js` | Part B: results task, log, close, `context.txt` |
+| `note.js` | Adds the routine's summary as a task note |
+| `lib/rules.js` | Fee rule, page data, offers, results task text (pure, tested) |
+| `lib/drive.js` | Link records in office@'s Drive |
+| `config.json` | IDs, test mode, prices, fee rule |
+| `content.json` | Page copy per plan: coverage lines, fix and eco offers |
+| `relay/Code.gs` | Apps Script: webhook filter, page data, submit |
+| `wordpress/cancel-page.html` | The page (paste into a Custom HTML block) |
+| `ROUTINE_PROMPT.md` | The routine's instructions |
+
+Test: `npm test` (`test/cancelFlow.test.js`).
+
+Demo for the office: `catchypestsolutions.com/cancel/?t=demo` runs the page on a
+built-in sample customer (`DEMO` in `cancel-page.html`); nothing is fetched,
+saved or sent.
+
+## Setup
+
+1. **Sheet + Apps Script** (signed in as office@): create a Google Sheet
+   "Cancel Form", Extensions > Apps Script, paste `relay/Code.gs`.
+   Project Settings > Script Properties: `RELAY_SECRET` (any long random
+   string), `ROUTINE_URL`, `ROUTINE_TOKEN` (step 3), `BRIOSTACK_API_KEY`.
+   Run `authorize` once and allow access. Deploy > New deployment > Web app,
+   execute as **Me**, access **Anyone**. Copy the `/exec` URL.
+2. **WordPress**: new page, slug `cancel`, one Custom HTML block with
+   `wordpress/cancel-page.html`, `APPS_SCRIPT_URL` set to the `/exec` URL.
+   Keep it out of menus and search (noindex if your SEO plugin offers it).
+3. **Routine**: new Claude Code routine on this repo, API trigger, prompt
+   "Follow daily-routine/cancel-flow/ROUTINE_PROMPT.md exactly.", Slack
+   connector on. Its fire URL and token go into the Script Properties.
+4. **Webhook**: Briostack `POST webhooks` with the `/exec?key=RELAY_SECRET`
+   URL and events `WHEVENT_TASK_CREATE`, `WHEVENT_TASK_CHANGE` (admin key).
+5. **Test** with `testMode: true`: create a Cancel Request task on a test
+   customer. The text goes to the test phone, the results task to Daniel.
+   When it's right, set `testMode` to false.
+
+**Live webhook (created Dec 7, 2026): ID `10001`**, "AI cancel form relay",
+events `WHEVENT_TASK_CREATE` + `WHEVENT_TASK_CHANGE`, `retries: 2`,
+`retryInterval: 3600`. `PATCH webhooks/10001` to change it (no DELETE);
+`GET` shows the key, so never print that response.
+
+The first real delivery shows Briostack's task payload in Apps Script >
+Executions; `taskId_` in `Code.gs` already tries `taskId`, `/tasks/N` and
+`id`.

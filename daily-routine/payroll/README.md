@@ -18,6 +18,15 @@ approves) DMs each person their number in Slack.
   in neither list with sales commissionable dollars is flagged. (Week of
   Nov 20, 2026 paid only Initial types and missed TermiteShield and WDIR
   sales; corrected with a separate check.)
+- **Remediation & Specialty Services (Dec 7, 2026):** encapsulations,
+  major exclusion work, attic insulation removal and replacement. Every
+  visit in a category listed in `config.json` `excludedCategories` is left
+  out of technician production and office commission (matched ignoring
+  case, spacing and "&" vs "and"). `payroll.md` totals the category's
+  completed visits every week (price, technician and sales commissionable,
+  tech, sales rep) because Daniel pays Joey 20% on these jobs himself. A
+  category named like "remediation" or "specialty" that isn't listed is
+  flagged and still counted.
 - **Inspection findings bonus (Dec 1, 2026):** every bonus on the
   Inspection Findings Leads sheet (`inspection-findings/`) for the sheet's
   pay week (Thursday–Wednesday by visit date, a day behind payroll),

@@ -3,7 +3,10 @@
     "allow": [
       "Bash(node daily-routine/lead-followup/prepare.js *)",
       "Bash(node daily-routine/lead-followup/render.js *)",
-      "Bash(node daily-routine/lead-followup/send.js *)"
+      "Bash(node daily-routine/lead-followup/send.js *)",
+      "Bash(node daily-routine/cancel-flow/start.js *)",
+      "Bash(node daily-routine/cancel-flow/finish.js *)",
+      "Bash(node daily-routine/cancel-flow/note.js *)"
     ]
   }
 }

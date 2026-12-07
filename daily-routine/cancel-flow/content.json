@@ -1,0 +1,78 @@
+{
+  "_about": "What the cancel page shows for each plan (Daniel, Dec 7, 2026). Product wording: plant-based / essential-oil based, kids and pets can go back in once it's dry. Never safe, non-toxic, harmless, chemical-free or all-natural (lead-followup/KNOWLEDGE_BASE.md).",
+  "plans": {
+    "signature": {
+      "name": "HomeShield Signature Pest Control",
+      "covers": [
+        "Covers and treats 30+ pests: ants, spiders, roaches, wasps, hornets, carpenter bees, stink bugs, crickets, silverfish, fleas, ticks and more",
+        "At least 5 visits a year, about every 10 weeks, inside and out",
+        "Free return visits if pests come back between treatments"
+      ],
+      "seeing": ["Ants", "Spiders", "Roaches", "Wasps", "Stink bugs", "Other"],
+      "fix": { "title": "Two free treatments to fix it", "body": "Two visits, 1–2 weeks apart. No bill until it's fixed." },
+      "eco": { "title": "Switch to our plant-based line", "body": "Essential-oil and plant-based products plus mechanical traps. Same price, same coverage, same warranty. Kids and pets can go back in once it's dry.", "cta": "Switch to plant-based" },
+      "prepay": true,
+      "finalVisit": "optional"
+    },
+    "critter": {
+      "name": "HomeShield Critter Control",
+      "covers": [
+        "Covers mice, rats, moles, voles, squirrels and more",
+        "Every 10 weeks we check stations, traps and bait, and reapply repellent",
+        "Free return visits if they come back"
+      ],
+      "seeing": ["Mice", "Rats", "Moles or voles", "Squirrels", "Other"],
+      "fix": { "title": "A week of trapping, on us", "body": "Daily trap checks for a week to get it out fast. No bill until it's done." },
+      "eco": { "title": "Traps, repellents and exclusion. No bait.", "body": "We'll switch to mechanical traps, essential-oil repellents and sealing entry points instead of rodent bait around your home. Same price.", "cta": "Switch to no-bait" },
+      "prepay": true,
+      "finalVisit": "required"
+    },
+    "termite": {
+      "name": "Carolina TermiteShield",
+      "covers": [
+        "Termite bait station system, monitored",
+        "Retreatment and damage warranty",
+        "Your warranty stays active as long as your plan does"
+      ],
+      "seeing": ["Swarmers", "Mud tubes", "Wood damage", "Other"],
+      "fix": { "title": "Free inspection and retreatment", "body": "We inspect and retreat if needed, at no charge, under your warranty." },
+      "eco": null,
+      "prepay": true,
+      "finalVisit": "required"
+    },
+    "club": {
+      "name": "Catchy Club",
+      "covers": [
+        "Pest, critter and termite protection in one plan",
+        "A visit every month, plus seasonal mosquito treatments",
+        "Free return visits between treatments"
+      ],
+      "seeing": ["Ants", "Spiders", "Roaches", "Mice or rats", "Mosquitoes", "Other"],
+      "fix": { "title": "Free treatments until it's fixed", "body": "We'll keep coming back at no charge until it's handled. No bill until it's done." },
+      "eco": { "title": "Switch to our plant-based line", "body": "Essential-oil and plant-based products, mechanical traps and exclusion instead of rodent bait. Same price, same coverage.", "cta": "Switch to plant-based" },
+      "prepay": true,
+      "finalVisit": "required"
+    },
+    "mosquito": {
+      "name": "Mosquito Plus",
+      "covers": [
+        "Yard treatments about every 3 weeks in mosquito season",
+        "Covers mosquitoes, plus ticks and fleas in the yard"
+      ],
+      "seeing": ["Mosquitoes", "Ticks", "Fleas", "Other"],
+      "fix": { "title": "A free re-treatment", "body": "We'll come back and re-treat the yard at no charge." },
+      "eco": null,
+      "prepay": false,
+      "finalVisit": "none"
+    },
+    "other": {
+      "name": null,
+      "covers": ["Free return visits if pests come back between treatments"],
+      "seeing": ["Other"],
+      "fix": { "title": "A free return visit, on us", "body": "We'll send a tech back to take care of it at no charge." },
+      "eco": null,
+      "prepay": false,
+      "finalVisit": "optional"
+    }
+  }
+}

@@ -118,6 +118,8 @@ function createBriostack({ apiKey = requireEnv(['BRIOSTACK_API_KEY']).BRIOSTACK_
     // customer (partyId) isn't supported, so callers match party.partyId.
     listOpenTasks: () => list(`tasks?limit=100&filter=${encodeURIComponent('statusId="ORDER_REQMNT_CREATED"')}`),
     getTask: (taskId) => call('GET', `tasks/${taskId}`),
+    // POST tasks/{id}/notes { subject, detail }: a note on the task (cancel form AI summary).
+    addTaskNote: (taskId, body) => call('POST', `tasks/${taskId}/notes`, { json: body }),
     // Used by the call review's system-task step (src/callReview/systemTasks.js).
     // filter works on createdBy, taskTypeId (= and <>), statusId, createdDate
     // (with an offset); list records leave out description.

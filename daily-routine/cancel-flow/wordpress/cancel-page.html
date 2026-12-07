@@ -1,0 +1,426 @@
+<!--
+  Catchy Pest Solutions cancel form. Paste this whole file into a Custom HTML
+  block on the WordPress page at /cancel/ (see cancel-flow/README.md).
+  APPS_SCRIPT_URL below is the live Apps Script web app (Dec 7, 2026).
+  The script must never contain an ampersand: WordPress turns it into an
+  HTML entity inside page content and the whole script stops running.
+  Everything is scoped under #cps-cancel so the theme's CSS doesn't collide.
+-->
+<div id="cps-cancel"><p class="cps-muted">Loading&hellip;</p></div>
+<style>
+#cps-cancel{max-width:480px;margin:0 auto;padding:8px 0 32px;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;color:#0E120E;font-size:16px;line-height:1.45}
+#cps-cancel *{box-sizing:border-box}
+#cps-cancel h1{margin:0 0 4px;font-size:24px;line-height:1.25;font-weight:800;color:#0E120E}
+#cps-cancel h2{margin:0;font-size:18px;line-height:1.25;font-weight:800;color:#0E120E}
+#cps-cancel p{margin:0}
+#cps-cancel button{font:inherit;cursor:pointer;-webkit-appearance:none;appearance:none;text-transform:none;letter-spacing:normal}
+#cps-cancel .stack{display:flex;flex-direction:column;gap:12px}
+#cps-cancel .card{background:#fff;border:1.5px solid #D5DCD5;border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:12px}
+#cps-cancel .hero{background:#F4F7F4;border:0}
+#cps-cancel .offer{border:2px solid #15BA0D}
+#cps-cancel .kicker{font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#0B7A06}
+#cps-cancel .step{font-size:13px;color:#5C665D;font-weight:600}
+#cps-cancel .cps-muted{color:#3E473F;font-size:15px}
+#cps-cancel .small{font-size:13px;color:#3E473F;display:flex;gap:8px;align-items:flex-start}
+#cps-cancel .good{color:#075204;font-weight:600;font-size:14px}
+#cps-cancel .err{color:#9A2B12;font-weight:600;font-size:13px}
+#cps-cancel .tag{align-self:flex-start;background:#E3F6E2;color:#075204;font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:5px 10px;border-radius:99px}
+#cps-cancel .opt{width:100%;text-align:left;background:#fff;border:1.5px solid #D5DCD5;border-radius:14px;padding:14px 16px;color:#0E120E;display:flex;align-items:center;gap:14px;min-height:52px;font-weight:600;font-size:15px}
+#cps-cancel .opt:hover{border-color:#0B7A06}
+#cps-cancel .primary{width:100%;min-height:52px;border:0;border-radius:14px;background:#0B7A06;color:#fff;font-weight:700;font-size:16px}
+#cps-cancel .primary:hover{background:#075204}
+#cps-cancel .primary[disabled]{opacity:.6;cursor:default}
+#cps-cancel .ghost{width:100%;min-height:50px;border:1.5px solid #3E473F;border-radius:14px;background:#fff;color:#0E120E;font-weight:600;font-size:15px}
+#cps-cancel .back{background:none;border:0;color:#3E473F;font-size:14px;padding:10px 0;min-height:44px;text-align:left}
+#cps-cancel .grid3,#cps-cancel .grid4{display:grid;gap:8px}
+#cps-cancel .grid3{grid-template-columns:repeat(3,minmax(0,1fr))}
+#cps-cancel .grid4{grid-template-columns:repeat(4,minmax(0,1fr))}
+#cps-cancel .pill{min-height:56px;border:1.5px solid #D5DCD5;border-radius:12px;background:#fff;color:#0E120E;font-weight:600;font-size:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:6px}
+#cps-cancel .pill .sub{font-size:12px;font-weight:500;color:#5C665D}
+#cps-cancel .pill.on{border:2px solid #0B7A06;background:#E3F6E2;color:#075204;font-weight:700}
+#cps-cancel .pill.on .sub{color:#075204}
+#cps-cancel .chips{display:flex;flex-wrap:wrap;gap:8px}
+#cps-cancel .chip{min-height:44px;border:1.5px solid #D5DCD5;border-radius:99px;background:#fff;color:#0E120E;font-weight:600;font-size:14px;padding:0 14px}
+#cps-cancel .chip.on{border:2px solid #0B7A06;background:#E3F6E2;color:#075204;font-weight:700}
+#cps-cancel .lbl{font-size:14px;font-weight:600;display:block}
+#cps-cancel .field,#cps-cancel textarea{width:100%;min-height:48px;border:1.5px solid #D5DCD5;border-radius:12px;padding:10px 12px;font:inherit;font-size:16px;color:#0E120E;background:#fff;margin:0}
+#cps-cancel textarea{min-height:120px;resize:vertical}
+#cps-cancel .bar{height:6px;background:#D5DCD5;border-radius:3px;overflow:hidden;margin-bottom:20px}
+#cps-cancel .bar div{height:6px;background:#15BA0D}
+#cps-cancel .check{display:flex;gap:8px;align-items:flex-start;font-size:14px;line-height:1.4}
+#cps-cancel .done{align-items:center;text-align:center;padding-top:16px}
+#cps-cancel .badge{width:64px;height:64px;border-radius:99px;background:#E3F6E2;display:flex;align-items:center;justify-content:center}
+#cps-cancel .note{font-size:13px;color:#3E473F;background:#F4F7F4;border-radius:99px;padding:8px 14px}
+#cps-cancel .another{margin-top:24px;background:none;border:0;padding:10px;min-height:44px;font-size:13px;color:#5C665D;text-decoration:underline}
+#cps-cancel .test{background:#FFF4D6;color:#6B4E00;font-size:12px;font-weight:700;padding:6px 10px;border-radius:8px;margin-bottom:12px;text-align:center}
+#cps-cancel svg{flex:none}
+</style>
+<script>
+(function () {
+  var APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbywjz1Kfwh_fvDeC5jw92IUrCEDUdrVqUjME2JbsXwB63AdqOkN3TFSCPSwy6TLjnPHuQ/exec';
+  var PHONE = '(828) 263-4804';
+  var PHONE_HREF = 'tel:+18282634804';
+
+  var root = document.getElementById('cps-cancel');
+  var token = new URLSearchParams(location.search).get('t') || '';
+  var data = null;
+  var st = null;
+  var sending = false;
+
+  // ---------- helpers ----------
+  // No ampersand may appear anywhere in this script: WordPress rewrites it to
+  // an HTML entity inside page content and the script stops working.
+  var AMP = String.fromCharCode(38);
+  function esc(s) {
+    var m = {}; m[AMP] = AMP + 'amp;'; m['<'] = AMP + 'lt;'; m['>'] = AMP + 'gt;'; m['"'] = AMP + 'quot;'; m["'"] = AMP + '#39;';
+    return String(s == null ? '' : s).replace(new RegExp('[' + AMP + '<>"\']', 'g'), function (c) { return m[c]; });
+  }
+  var ICON = {
+    info: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3E473F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-top:1px"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>',
+    check: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0B7A06" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="margin-top:1px"><path d="M20 6L9 17l-5-5"/></svg>',
+    pin: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#3E473F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>',
+    bigcheck: '<svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#0B7A06" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>',
+    results: '<path d="M8 2l1.5 1.5M16 2l-1.5 1.5M9 7.13a3 3 0 0 1 6 0"/><path d="M12 20a6 6 0 0 0 6-6v-3a6 6 0 0 0-12 0v3a6 6 0 0 0 6 6z"/><path d="M12 20v-9M6 13H2M22 13h-4M6 17l-3 2M18 17l3 2M6 9L3 7M18 9l3-2"/>',
+    pesticide: '<path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6"/>',
+    price: '<path d="M12 2H2v10l9.29 9.29a1 1 0 0 0 1.41 0l8.59-8.59a1 1 0 0 0 0-1.41Z"/><circle cx="7" cy="7" r="1.5"/>',
+    notnow: '<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>',
+    moving: '<path d="M14 18V6H2v12h2"/><path d="M14 9h4l4 4v5h-2"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/><path d="M9 18h6"/>',
+    other: '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>'
+  };
+  function reasonIcon(k) {
+    return '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0B7A06" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + ICON[k] + '</svg>';
+  }
+  function money(n) { return '$' + (Math.round(n * 100) % 100 ? Number(n).toFixed(2) : Math.round(n)); }
+
+  // Office days: Mon-Fri, skipping office holidays. Times are Eastern.
+  function iso(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function isOpen(d) { if (d.getDay() === 0 || d.getDay() === 6) return false; return (data.holidays || []).indexOf(iso(d)) < 0; }
+  function etNow() { return new Date(new Date().toLocaleString('en-US', { timeZone: 'America/New_York' })); }
+  function bizDays(skip, count) {
+    var out = [], d = etNow(), n = 0;
+    while (out.length < count) { d.setDate(d.getDate() + 1); if (!isOpen(d)) continue; n++; if (n > skip) out.push(new Date(d)); }
+    return out;
+  }
+  function parseDay(v) { return v ? new Date(v + 'T12:00:00') : null; }
+  function badDay(v) { return v ? !isOpen(parseDay(v)) : false; }
+  function tooSoon(v) { return v ? v < minDate() : false; }
+  function minDate() { var t = etNow(); t.setDate(t.getDate() + 1); return iso(t); }
+  function fmtLong(d) { return d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }); }
+  function monthName(n) { var d = etNow(); d.setDate(1); d.setMonth(d.getMonth() + n); return d.toLocaleDateString('en-US', { month: 'long' }); }
+
+  // ---------- state ----------
+  function fresh(done) {
+    return { step: 'welcome', done: done || [], svc: null, reason: null, probe: null, feedback: '', offerIdx: 0, accepted: null, freezeMonths: 3,
+      fixDay: 0, fixOtherVal: '', finalDay: 0, finalOtherVal: '', seeing: [], where: null, startOpt: 0,
+      newAddress: '', moveDate: '', buyerName: '', buyerContact: '', closingDate: '', access: '', error: '' };
+  }
+  function plans() { return data.plans.filter(function (p) { return st.done.indexOf(p.serviceId) < 0; }); }
+  function svc() { return data.plans.filter(function (p) { return p.serviceId === st.svc; })[0]; }
+
+  function offersFor(reason, p) {
+    var PLAN = { results: ['fix', 'freeze'], pesticide: [p.eco ? 'eco' : 'better', 'freeze'], price: [p.prepay ? 'prepay' : 'better', p.prepay ? 'better' : 'freeze'],
+      notnow: ['freeze', 'better'], moving: ['move', 'transfer'], other: ['better', 'freeze'] };
+    return PLAN[reason] || PLAN.other;
+  }
+  function offer(kind, p) {
+    var restart = monthName(st.freezeMonths);
+    var tenure = [];
+    if (data.since) tenure.push("You've been with us since " + data.since);
+    if (data.visits >= 3) tenure.push((tenure.length ? 'and after ' : 'After ') + data.visits + ' visits we know your home well');
+    var betterBody = (tenure.length ? tenure.join(', ') + '. ' : '') + 'A manager will look over your plan and text you a lower price within 1 business day.';
+    var O = {
+      freeze: { tag: 'Service Freeze', title: 'Pause instead', body: 'Pick when we start back up. Same price.', cta: 'Pause until ' + restart },
+      fix: { tag: 'On us', title: p.fix.title, body: p.fix.body, cta: 'Schedule my free visit' + (p.key === 'signature' ? 's' : '') },
+      eco: p.eco ? { tag: 'Eco-friendly option', title: p.eco.title, body: p.eco.body, cta: p.eco.cta } : null,
+      prepay: p.prepay ? { tag: 'Annual prepay', title: money(p.prepay) + ' for the whole year', body: 'Instead of ' + money(p.monthly) + ' a month. You save ' + money(p.monthly * 12 - p.prepay) + ' and lock in your rate.', cta: 'Switch to ' + money(p.prepay) + '/year' } : null,
+      better: { tag: 'Better price', title: 'Let us find you a better price', body: betterBody, cta: 'Yes, find me a better price' },
+      move: { tag: 'Moving', title: 'Bring your plan with you', body: 'Staying in western NC or upstate SC? We will move your plan to your new home and waive the setup fee.', cta: 'Move my plan' },
+      transfer: { tag: 'Selling', title: 'Pass it to the buyer', body: 'An active plan and warranty is a plus when you sell. We will transfer it.', cta: 'Transfer my plan' }
+    };
+    return O[kind];
+  }
+
+  function set(patch) { for (var k in patch) st[k] = patch[k]; render(); window.scrollTo({ top: root.getBoundingClientRect().top + window.pageYOffset - 80, behavior: 'smooth' }); }
+
+  // ---------- views ----------
+  function back(act, label) { return '<button class="back" data-act="' + act + '">\u2190 ' + (label || 'Back') + '</button>'; }
+  function pills(list, cls) { return '<div class="' + cls + '">' + list.map(function (o) { return '<button class="pill' + (o.on ? ' on' : '') + '" aria-pressed="' + !!o.on + '" data-act="' + o.act + '" data-v="' + esc(o.v) + '">' + esc(o.top) + '<span class="sub">' + esc(o.bottom) + '</span></button>'; }).join('') + '</div>'; }
+  function dayPills(dates, sel, act, extra) {
+    var list = dates.map(function (d, i) { return { top: d.toLocaleDateString('en-US', { weekday: 'short' }), bottom: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }), on: sel === i, act: act, v: i }; });
+    list.push({ top: 'Other', bottom: 'date', on: sel === 3, act: act, v: 3 });
+    if (extra) list.push({ top: 'Skip', bottom: 'no visit', on: sel === 4, act: act, v: 4 });
+    return pills(list, extra ? 'grid3' : 'grid4');
+  }
+  function otherDate(id, val, field) {
+    var msg = badDay(val) ? "We're closed that day. Please pick a weekday." : tooSoon(val) ? 'Please pick a day after today.' : '';
+    return '<div class="stack" style="gap:6px"><label class="lbl" for="' + id + '">Pick your own date (weekdays)</label><input id="' + id + '" class="field" type="date" min="' + minDate() + '" value="' + esc(val) + '" data-field="' + field + '" data-rerender="1">' + (msg ? '<p class="err">' + msg + '</p>' : '') + '</div>';
+  }
+  function progress(pct) { return '<div class="bar"><div style="width:' + pct + '"></div></div>'; }
+
+  var VIEWS = {
+    welcome: function () {
+      return '<div class="stack"><div class="card hero" style="gap:8px">' + (data.since ? '<p class="kicker">Customer since ' + esc(data.since) + '</p>' : '') +
+        '<h1 style="font-size:26px">Hi' + (data.firstName ? ' ' + esc(data.firstName) : '') + ", let's start your cancellation.</h1>" +
+        '<p class="cps-muted" style="font-size:16px">This form is how we process every cancellation.</p></div>' +
+        '<button class="primary" data-act="go" data-v="service">Get started</button>' +
+        '<p class="small">' + ICON.info + '<span>Your service stays active until you finish this form.</span></p></div>';
+    },
+    service: function () {
+      return progress('33%') + '<div class="stack"><p class="step">Step 1 of 3</p><h1>' + (st.done.length ? 'Which other service would you like to cancel?' : 'Which service would you like to cancel?') + '</h1>' +
+        plans().map(function (p) {
+          return '<div class="card" style="gap:10px"><div class="stack" style="gap:4px"><h2>' + esc(p.name) + '</h2>' + (p.address ? '<p class="small" style="font-size:14px;align-items:center">' + ICON.pin + esc(p.address) + '</p>' : '') + '</div>' +
+            '<div class="stack" style="gap:6px;border-top:1px solid #EEF1EE;padding-top:10px">' + (p.covers || []).map(function (c) { return '<div class="check">' + ICON.check + '<span>' + esc(c) + '</span></div>'; }).join('') + '</div>' +
+            '<button class="ghost" data-act="pickService" data-v="' + esc(p.serviceId) + '">Cancel this service</button></div>';
+        }).join('') + (st.done.length ? '' : back('go:welcome')) + '</div>';
+    },
+    reason: function () {
+      var p = svc();
+      var R = [['results', 'Not happy with the results'], ['pesticide', 'Worried about pesticides'], ['price', 'Too expensive'], ['notnow', "Don't need it right now"], ['moving', 'Moving'], ['other', 'Something else']]
+        .filter(function (r) { return r[0] !== 'pesticide' || p.eco; });
+      return progress('66%') + '<div class="stack" style="gap:10px"><p class="step">Step 2 of 3 \u00b7 ' + esc(p.name) + '</p><h1>What\'s the main reason?</h1>' +
+        R.map(function (r) { return '<button class="opt" data-act="pickReason" data-v="' + r[0] + '">' + reasonIcon(r[0]) + '<span>' + esc(r[1]) + '</span></button>'; }).join('') +
+        back('go:service') + '</div>';
+    },
+    probe: function () {
+      var p = svc();
+      var P = [['price', 'The price'], ['results', 'The results'], ['pesticide', 'Pesticides'], ['other', 'Something else'], ['notnow', 'Really just not needed right now']]
+        .filter(function (r) { return r[0] !== 'pesticide' || p.eco; });
+      return progress('66%') + '<div class="stack" style="gap:10px"><p class="step">Step 2 of 3 \u00b7 ' + esc(p.name) + '</p><h1>Got it. Is it mostly\u2026</h1>' +
+        P.map(function (r) { return '<button class="opt" data-act="pickProbe" data-v="' + r[0] + '"><span>' + esc(r[1]) + '</span></button>'; }).join('') +
+        back('go:reason') + '</div>';
+    },
+    feedback: function () {
+      return progress('100%') + '<div class="stack"><p class="kicker">Step 3 of 3 \u00b7 Straight to the owners</p><h1>Got a minute for some honest feedback?</h1>' +
+        '<p class="cps-muted">It goes straight to the owners. Good, bad, anything. We really appreciate it.</p>' +
+        '<label class="lbl" for="cps-fb">Your feedback (optional)</label><textarea id="cps-fb" maxlength="2000" placeholder="Good, bad, anything" data-field="feedback">' + esc(st.feedback) + '</textarea>' +
+        '<button class="primary" data-act="toOffers">Send to the owners</button>' + back(st.probe ? 'go:probe' : 'go:reason') + '</div>';
+    },
+    offer: function () {
+      var p = svc();
+      var kind = offersFor(st.reason, p)[st.offerIdx];
+      var o = offer(kind, p);
+      var extra = '';
+      if (kind === 'freeze') {
+        extra = '<div class="stack" style="gap:8px;margin-top:4px"><p class="lbl">How long?</p>' +
+          pills([2, 3, 4].map(function (n) { return { top: n + ' months', bottom: 'until ' + monthName(n), on: st.freezeMonths === n, act: 'freeze', v: n }; }), 'grid3') + '</div>' +
+          '<p class="good">Pausing keeps your plan, so no new initial fee if pests come back.</p>';
+      } else if (kind === 'fix') {
+        var fixDates = bizDays(etNow().getHours() < 12 ? 0 : 1, 3);
+        extra = '<div class="stack" style="gap:8px"><p class="lbl">What are you seeing?</p><div class="chips">' +
+          (p.seeing || []).map(function (v) { return '<button class="chip' + (st.seeing.indexOf(v) >= 0 ? ' on' : '') + '" aria-pressed="' + (st.seeing.indexOf(v) >= 0) + '" data-act="seeing" data-v="' + esc(v) + '">' + esc(v) + '</button>'; }).join('') + '</div></div>' +
+          '<div class="stack" style="gap:8px"><p class="lbl">Where?</p><div class="chips">' +
+          ['Inside', 'Outside', 'Both'].map(function (v) { return '<button class="chip' + (st.where === v ? ' on' : '') + '" aria-pressed="' + (st.where === v) + '" data-act="where" data-v="' + v + '">' + v + '</button>'; }).join('') + '</div></div>' +
+          '<div class="stack" style="gap:8px;margin-top:4px"><p class="lbl">Pick your first visit</p>' + dayPills(fixDates, st.fixDay, 'fixDay') + '</div>' +
+          (st.fixDay === 3 ? otherDate('cps-fixother', st.fixOtherVal, 'fixOtherVal') : '');
+      }
+      return '<div class="stack" style="gap:14px"><h1>' + (st.offerIdx === 0 ? 'Thank you. Before you go:' : 'One more option:') + '</h1>' +
+        '<div class="card offer"><span class="tag">' + esc(o.tag) + '</span><h2 style="font-size:22px">' + esc(o.title) + '</h2><p class="cps-muted">' + esc(o.body) + '</p>' + extra + '</div>' +
+        (st.error ? '<p class="err">' + esc(st.error) + '</p>' : '') +
+        '<button class="primary" data-act="accept"' + (sending ? ' disabled' : '') + '>' + (sending ? 'Sending\u2026' : esc(o.cta)) + '</button>' +
+        '<button class="ghost" data-act="decline">' + (st.offerIdx === 0 ? 'No thanks' : 'No thanks, cancel') + '</button></div>';
+    },
+    moveInfo: function () {
+      var p = svc();
+      return '<div class="stack" style="gap:14px"><h1>Great, where are you headed?</h1><div class="card">' +
+        '<label class="lbl" for="cps-addr">New address</label><input id="cps-addr" class="field" type="text" autocomplete="street-address" placeholder="Street, city, state, ZIP" value="' + esc(st.newAddress) + '" data-field="newAddress">' +
+        '<label class="lbl" for="cps-mdate">Moving date</label><input id="cps-mdate" class="field" type="date" min="' + minDate() + '" value="' + esc(st.moveDate) + '" data-field="moveDate">' +
+        '<div class="stack" style="gap:8px;margin-top:4px"><p class="lbl">Start service at the new home</p>' +
+        pills([['Right away', 'after I move'], ['2 weeks', 'after I move'], ['1 month', 'after I move']].map(function (o, i) { return { top: o[0], bottom: o[1], on: st.startOpt === i, act: 'startOpt', v: i }; }), 'grid3') + '</div>' +
+        (p.finalVisit === 'required' ? '<p class="good">We\'ll move your stations to the new home, or pick them up before you go.</p>' : '') + '</div>' +
+        (st.error ? '<p class="err">' + esc(st.error) + '</p>' : '') +
+        '<button class="primary" data-act="sendSave"' + (sending ? ' disabled' : '') + '>' + (sending ? 'Sending\u2026' : 'Send') + '</button>' + back('offer:0') + '</div>';
+    },
+    transferInfo: function () {
+      return '<div class="stack" style="gap:14px"><h1>Who is buying the home?</h1><div class="card">' +
+        '<label class="lbl" for="cps-bname">Buyer\'s name (if you know it)</label><input id="cps-bname" class="field" type="text" autocomplete="off" value="' + esc(st.buyerName) + '" data-field="buyerName">' +
+        '<label class="lbl" for="cps-bcontact">Buyer\'s phone or email, or their agent\'s</label><input id="cps-bcontact" class="field" type="text" autocomplete="off" value="' + esc(st.buyerContact) + '" data-field="buyerContact">' +
+        '<label class="lbl" for="cps-cdate">Closing date</label><input id="cps-cdate" class="field" type="date" min="' + minDate() + '" value="' + esc(st.closingDate) + '" data-field="closingDate"></div>' +
+        '<p class="small">We\'ll reach out to the buyer. Your plan stays in your name until closing.</p>' +
+        (st.error ? '<p class="err">' + esc(st.error) + '</p>' : '') +
+        '<button class="primary" data-act="sendSave"' + (sending ? ' disabled' : '') + '>' + (sending ? 'Sending\u2026' : 'Send') + '</button>' + back('offer:1') + '</div>';
+    },
+    cancelInfo: function () {
+      var p = svc();
+      var bill = '<div class="check">' + ICON.info + '<span>30-day notice: any charge due in the next 30 days' + (p.monthly ? ' (your plan is ' + money(p.monthly) + ' a month)' : '') + ' is processed with your cancellation.</span></div>' +
+        (p.fee ? '<div class="check">' + ICON.info + '<span>$' + esc(p.fee) + ' early-cancel fee (12-month agreement' + (p.feeThrough ? ', through ' + esc(p.feeThrough) : '') + ').</span></div>' : '');
+      var final = '';
+      if (p.finalVisit !== 'none') {
+        var req = p.finalVisit === 'required';
+        final = '<div class="card"><p class="step" style="font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase">' + (req ? 'Final visit (required)' : 'Free final treatment') + '</p>' +
+          '<p class="cps-muted" style="font-size:14px">' + (req ? 'We will come pick up our stations and equipment.' : 'One last treatment on us, if you would like it.') + '</p>' +
+          '<div class="stack" style="gap:8px;margin-top:4px"><p class="lbl">Pick a day</p>' + dayPills(bizDays(2, 3), st.finalDay, 'finalDay', !req) + '</div>' +
+          (st.finalDay === 3 ? otherDate('cps-finalother', st.finalOtherVal, 'finalOtherVal') : '') +
+          (req ? '<p class="good">Have our stations or traps inside? Leave them by the front door and we\'ll take them.</p>' +
+            '<label class="lbl" for="cps-gate">Gate code or access notes (optional)</label><input id="cps-gate" class="field" type="text" autocomplete="off" maxlength="200" value="' + esc(st.access) + '" data-field="access">' : '') + '</div>';
+      }
+      return '<div class="stack" style="gap:14px"><h1>Before we cancel</h1><div class="card"><p class="step" style="font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase">Your final bill</p>' + bill + '</div>' + final +
+        (st.error ? '<p class="err">' + esc(st.error) + '</p>' : '') +
+        '<button class="primary" data-act="confirmCancel"' + (sending ? ' disabled' : '') + '>' + (sending ? 'Sending\u2026' : 'Confirm cancellation') + '</button>' + back('offer:1', 'Back to options') + '</div>';
+    },
+    done: function () {
+      var p = svc();
+      var restart = monthName(st.freezeMonths);
+      var fixDate = st.fixDay === 3 ? parseDay(st.fixOtherVal) : bizDays(etNow().getHours() < 12 ? 0 : 1, 3)[st.fixDay];
+      var finalDate = finalPick();
+      var DONE = {
+        freeze: ['Paused until ' + restart, 'No charges until then. We will text you a reminder before we start back up.'],
+        fix: ["You're on the schedule", 'First free visit: ' + (fixDate ? fmtLong(fixDate) : 'the date you picked') + '. We will text you the arrival window.'],
+        eco: ["You're all set", 'Your next visit will use the eco-friendly approach. We will text you to confirm.'],
+        prepay: ["You're all set", 'We will switch you to ' + (p.prepay ? money(p.prepay) : 'annual prepay') + '/year and text you to confirm.'],
+        better: ['A manager is on it', 'We will text you a better price within 1 business day.'],
+        move: ['See you at the new place', 'We will text you to confirm your first visit at the new home.'],
+        transfer: ["You're all set", 'We will reach out to the buyer before closing.']
+      };
+      var t = st.accepted ? DONE[st.accepted] : ['Your service is cancelled', (finalDate ? (p.finalVisit === 'required' ? 'Final visit: ' : 'Final treatment: ') + fmtLong(parseDay(finalDate)) + '. ' : '') + 'Thanks for the honest feedback. If you ever need us again, we would be glad to have you back.'];
+      var left = plans().length;
+      return '<div class="stack done" style="gap:14px"><div class="badge">' + ICON.bigcheck + '</div><h1 style="font-size:26px">' + esc(t[0]) + '</h1><p class="cps-muted" style="font-size:16px">' + esc(t[1]) + '</p>' +
+        (left ? '<button class="another" data-act="another">Cancel another service</button>' : '') + '</div>';
+    },
+    problem: function () {
+      var M = {
+        expired: ['This link has expired', 'Links are good for 24 hours. Call or text us and we will send you a new one.'],
+        used: ['This form is already done', 'Thanks, we have your answers. Call or text us if anything changed.'],
+        not_found: ["We couldn't find this link", 'Please use the link from your text message, or call or text us.'],
+        network: ["We couldn't load the form", 'Check your connection and try again, or call or text us.']
+      };
+      var m = M[st.problem] || M.network;
+      return '<div class="stack done" style="gap:14px"><h1>' + m[0] + '</h1><p class="cps-muted">' + m[1] + '</p><a class="primary" href="' + PHONE_HREF + '" style="display:flex;align-items:center;justify-content:center;text-decoration:none">' + PHONE + '</a></div>';
+    }
+  };
+
+  function finalPick() {
+    var p = svc();
+    if (!p || p.finalVisit === 'none') return null;
+    if (st.finalDay === 4) return null;
+    if (st.finalDay === 3) return st.finalOtherVal || null;
+    var d = bizDays(2, 3)[st.finalDay];
+    return d ? iso(d) : null;
+  }
+  function fixPick() {
+    if (st.fixDay === 3) return st.fixOtherVal || null;
+    var d = bizDays(etNow().getHours() < 12 ? 0 : 1, 3)[st.fixDay];
+    return d ? iso(d) : null;
+  }
+
+  function render() {
+    var banner = !data ? '' : data.demo ? 'DEMO: sample customer. Nothing is saved or sent.' : data.testMode ? 'TEST LINK: answers go to the test task, not the office' : '';
+    var html = (banner ? '<div class="test">' + banner + '</div>' : '') + VIEWS[st.step]();
+    root.innerHTML = html;
+  }
+
+  // ---------- demo ----------
+  // ?t=demo shows a sample customer for the office team. Nothing is saved or sent.
+  var DEMO = {"ok": true, "demo": true, "firstName": "Sarah", "since": "2024", "visits": 9, "testMode": false, "holidays": ["2026-12-24", "2026-12-25", "2026-12-31", "2027-01-01", "2027-05-31", "2027-07-05", "2027-09-06", "2027-11-25", "2027-11-26", "2027-12-24", "2027-12-31"], "plans": [{"serviceId": "demo1", "key": "signature", "name": "HomeShield Signature Pest Control", "address": "42 Maple Ridge Dr, Asheville", "covers": ["Covers and treats 30+ pests: ants, spiders, roaches, wasps, hornets, carpenter bees, stink bugs, crickets, silverfish, fleas, ticks and more", "At least 5 visits a year, about every 10 weeks, inside and out", "Free return visits if pests come back between treatments"], "seeing": ["Ants", "Spiders", "Roaches", "Wasps", "Stink bugs", "Other"], "fix": {"title": "Two free treatments to fix it", "body": "Two visits, 1\u20132 weeks apart. No bill until it's fixed."}, "eco": {"title": "Switch to our plant-based line", "body": "Essential-oil and plant-based products plus mechanical traps. Same price, same coverage, same warranty. Kids and pets can go back in once it's dry.", "cta": "Switch to plant-based"}, "monthly": 59, "prepay": 599, "fee": 0, "feeThrough": null, "finalVisit": "optional"}, {"serviceId": "demo2", "key": "critter", "name": "HomeShield Critter Control", "address": "42 Maple Ridge Dr, Asheville", "covers": ["Covers mice, rats, moles, voles, squirrels and more", "Every 10 weeks we check stations, traps and bait, and reapply repellent", "Free return visits if they come back"], "seeing": ["Mice", "Rats", "Moles or voles", "Squirrels", "Other"], "fix": {"title": "A week of trapping, on us", "body": "Daily trap checks for a week to get it out fast. No bill until it's done."}, "eco": {"title": "Traps, repellents and exclusion. No bait.", "body": "We'll switch to mechanical traps, essential-oil repellents and sealing entry points instead of rodent bait around your home. Same price.", "cta": "Switch to no-bait"}, "monthly": 49, "prepay": 499, "fee": 50, "feeThrough": "Jul 2027", "finalVisit": "required"}]};
+
+  // ---------- submit ----------
+  function submit(accepted) {
+    var p = svc();
+    var offers = offersFor(st.reason, p).slice(0, st.offerIdx + 1);
+    var fixDate = accepted === 'fix' ? fixPick() : null;
+    var finalDate = accepted ? null : finalPick();
+    if (accepted === 'fix' ? (!fixDate || badDay(fixDate) || tooSoon(fixDate)) : false) return set({ error: 'Please pick a weekday for your first visit.' });
+    if (!accepted ? (p.finalVisit === 'required' ? (!finalDate || badDay(finalDate) || tooSoon(finalDate)) : false) : false) return set({ error: 'Please pick a weekday for the final visit.' });
+    if (!accepted ? (finalDate ? (badDay(finalDate) || tooSoon(finalDate)) : false) : false) return set({ error: 'Please pick a weekday, or Skip.' });
+    if (accepted === 'move' ? st.newAddress.trim().length < 6 : false) return set({ error: 'Please add your new address.' });
+    var answers = {
+      serviceId: p.serviceId,
+      reason: st.probe ? 'notnow' : st.reason,
+      probe: st.probe,
+      feedback: st.feedback,
+      offers: offers,
+      accepted: accepted,
+      details: {
+        freezeMonths: accepted === 'freeze' ? st.freezeMonths : null,
+        restartMonth: accepted === 'freeze' ? monthName(st.freezeMonths) : null,
+        visitDate: fixDate,
+        seeing: accepted === 'fix' ? st.seeing : [],
+        where: accepted === 'fix' ? st.where : null,
+        newAddress: accepted === 'move' ? st.newAddress : null,
+        moveDate: accepted === 'move' ? st.moveDate : null,
+        startAtNewHome: accepted === 'move' ? ['Right away', '2 weeks after the move', '1 month after the move'][st.startOpt] : null,
+        buyerName: accepted === 'transfer' ? st.buyerName : null,
+        buyerContact: accepted === 'transfer' ? st.buyerContact : null,
+        closingDate: accepted === 'transfer' ? st.closingDate : null,
+        finalDate: finalDate,
+        finalSkipped: !accepted ? st.finalDay === 4 : false,
+        access: accepted ? null : st.access
+      }
+    };
+    if (data.demo) return set({ step: 'done', accepted: accepted, done: st.done.concat([p.serviceId]) });
+    sending = true;
+    set({ error: '' });
+    // text/plain keeps this a "simple" request: no CORS preflight to Apps Script.
+    fetch(APPS_SCRIPT_URL + '?action=submit', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ token: token, answers: answers }) })
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        sending = false;
+        if (res ? res.ok : false) return set({ step: 'done', accepted: accepted, done: st.done.concat([p.serviceId]) });
+        if (res ? res.error === 'expired' : false) return set({ step: 'problem', problem: 'expired' });
+        set({ error: "Something went wrong saving your answers. Please try again, or call or text us at " + PHONE + '.' });
+      })
+      .catch(function () {
+        sending = false;
+        set({ error: "We couldn't reach our server. Please try again, or call or text us at " + PHONE + '.' });
+      });
+  }
+
+  // ---------- events ----------
+  root.addEventListener('input', function (e) {
+    var f = e.target.getAttribute('data-field');
+    if (f) st[f] = e.target.value;
+  });
+  root.addEventListener('change', function (e) {
+    if (e.target.getAttribute('data-rerender')) render();
+  });
+  root.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-act]');
+    if (!b || sending) return;
+    var act = b.getAttribute('data-act');
+    var v = b.getAttribute('data-v');
+    var p = svc();
+    if (act === 'go') return set({ step: v, error: '' });
+    if (act.indexOf('go:') === 0) return set({ step: act.slice(3), error: '' });
+    if (act.indexOf('offer:') === 0) return set({ step: 'offer', offerIdx: Number(act.slice(6)), error: '' });
+    switch (act) {
+      case 'pickService': return set({ step: 'reason', svc: v, reason: null, probe: null, offerIdx: 0, accepted: null, seeing: [], where: null, fixDay: 0, finalDay: 0, error: '' });
+      case 'pickReason': return v === 'notnow' ? set({ step: 'probe' }) : set({ step: 'feedback', reason: v, probe: null });
+      case 'pickProbe': return set({ step: 'feedback', reason: v, probe: v });
+      case 'toOffers': return set({ step: 'offer', offerIdx: 0, error: '' });
+      case 'freeze': return set({ freezeMonths: Number(v) });
+      case 'seeing': return set({ seeing: st.seeing.indexOf(v) >= 0 ? st.seeing.filter(function (x) { return x !== v; }) : st.seeing.concat([v]) });
+      case 'where': return set({ where: v });
+      case 'fixDay': return set({ fixDay: Number(v), error: '' });
+      case 'finalDay': return set({ finalDay: Number(v), error: '' });
+      case 'startOpt': return set({ startOpt: Number(v) });
+      case 'accept': {
+        var kind = offersFor(st.reason, p)[st.offerIdx];
+        if (kind === 'move') return set({ step: 'moveInfo', error: '' });
+        if (kind === 'transfer') return set({ step: 'transferInfo', error: '' });
+        return submit(kind);
+      }
+      case 'decline': return st.offerIdx === 0 ? set({ offerIdx: 1, error: '' }) : set({ step: 'cancelInfo', error: '' });
+      case 'sendSave': return submit(st.step === 'moveInfo' ? 'move' : 'transfer');
+      case 'confirmCancel': return submit(null);
+      case 'another': {
+        var done = st.done;
+        st = fresh(done);
+        return set({ step: 'service' });
+      }
+    }
+  });
+
+  // ---------- load ----------
+  st = fresh([]);
+  if (token === 'demo') { data = DEMO; return render(); }
+  if (!token) { st.step = 'problem'; st.problem = 'not_found'; data = { holidays: [] }; return render(); }
+  fetch(APPS_SCRIPT_URL + '?t=' + encodeURIComponent(token))
+    .then(function (r) { return r.json(); })
+    .then(function (res) {
+      if (!res || !res.ok) { data = { holidays: [] }; st.step = 'problem'; st.problem = (res ? res.error : '') || 'network'; return render(); }
+      data = res;
+      st.done = [];
+      render();
+    })
+    .catch(function () { data = { holidays: [] }; st.step = 'problem'; st.problem = 'network'; render(); });
+})();
+</script>
