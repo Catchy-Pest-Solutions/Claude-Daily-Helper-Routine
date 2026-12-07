@@ -209,6 +209,15 @@ test('formResults: cancel -> task for Steve with the protocol steps, due next bu
   assert.match(r.task.description, /cancel the recurring invoice schedule/);
   assert.strictEqual(r.communication.subject, '[AI TASK] Cancel form completed (task 77, service 501)');
   assert.match(r.slack, /\*CANCEL\*/);
+  assert.ok(!/text the customer/i.test(r.task.description));
+  assert.strictEqual(r.confirmation, "Thanks Sarah, your HomeShield Signature Pest Control cancellation is in. Final treatment: Thursday, Dec 10. Thanks for the honest feedback. We'd be glad to have you back anytime. -Shelley, Catchy Pest Solutions");
+});
+
+test('formResults: "really just not needed" reads cleanly', () => {
+  const snap = snapshot([svc()]);
+  const r = rules.formResults({ raw: { token: snap.token, serviceId: '501', reason: 'notnow', probe: 'notnow', offers: ['freeze'], accepted: 'freeze', details: { freezeMonths: 4, restartMonth: 'April' } }, snapshot: snap, customer, nowMs, config: live });
+  assert.match(r.task.description, /Reason: Don't need it right now \(asked again: really just not needed right now\)/);
+  assert.strictEqual(r.confirmation, 'Thanks Sarah, your HomeShield Signature Pest Control is paused until April. No charges until then. -Shelley, Catchy Pest Solutions');
 });
 
 test('formResults: saves name the offer and what to do', () => {
@@ -224,6 +233,10 @@ test('formResults: saves name the offer and what to do', () => {
   assert.match(fix.task.description, /Seeing: Ants\. Where: Inside/);
   assert.match(run('prepay').task.description, /\$599 for the year/);
   assert.match(run('move', { newAddress: '9 Oak St, Greenville SC' }).task.description, /9 Oak St, Greenville SC/);
+  for (const k of ['freeze', 'fix', 'eco', 'prepay', 'move', 'transfer']) assert.ok(!/text the customer/i.test(run(k, {}).task.description), k);
+  assert.match(fix.confirmation, /free visit Wednesday, Dec 9\. You'll get your arrival window/);
+  assert.match(run('prepay').confirmation, /\$599 for the year/);
+  assert.match(run('better').confirmation, /manager is looking over your plan/);
 });
 
 test('formResults: test mode goes to Daniel, marked TEST', () => {

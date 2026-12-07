@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Cancel form, part 2: the customer finished the form (the Apps Script
 // relay forwards { event: "cancel_form_submitted", token, answers }).
-// Creates the results task for Steve B, logs the outcome on Communications,
-// closes the Cancel Request task, and writes the account history the
+// Creates the results task for Steve B, texts the customer a confirmation,
+// logs the outcome on Communications, closes the Cancel Request task, and writes the account history the
 // routine summarizes into a task note (note.js).
 //
 //   node daily-routine/cancel-flow/finish.js --payload $S/payload.json --out $S [--dry-run]
@@ -19,6 +19,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { requireEnv, parseArgs } = require('../lead-followup/lib/env');
 const { createBriostack } = require('../lead-followup/lib/briostack');
+const { createTextableClient, textableCredentials } = require('../src/callReview/textable');
+const { textablePhone } = require('../src/callReview/systemTasks');
 const cal = require('../src/callReview/calendar');
 const rules = require('./lib/rules');
 const drive = require('./lib/drive');
@@ -77,14 +79,23 @@ async function main() {
   const [services, appointments] = [await brio.getServices(customerId), await brio.getAppointments(customerId)];
   fs.writeFileSync(path.join(args.out, 'context.txt'), await accountContext(brio, customerId, comms, appointments, services, nowMs));
   fs.writeFileSync(path.join(args.out, 'task.txt'), `${results.task.title}\n\n${results.task.description}\n`);
-  if (dry) return out({ status: 'done', ...base, resultsTaskId: null, task: results.task });
+  if (dry) return out({ status: 'done', ...base, resultsTaskId: null, task: results.task, confirmation: { text: results.confirmation, result: 'not sent (dry run)' } });
 
   const created = await brio.createTask(results.task);
   const resultsTaskId = created?.taskId ? String(created.taskId) : null;
+  // Confirmation text to the customer (test mode: to the test phone).
+  const phone = textablePhone(customer);
+  const confirmation = { text: results.confirmation, to: null, result: 'no textable number' };
+  if (phone) {
+    confirmation.to = config.testMode ? config.testPhone : `+1${phone.phone10}`;
+    const body = config.testMode ? `TEST for (${phone.phone10.slice(0, 3)}) ${phone.phone10.slice(3, 6)}-${phone.phone10.slice(6)}:\n${results.confirmation}` : results.confirmation;
+    const creds = textableCredentials();
+    confirmation.result = creds ? await createTextableClient(creds).send({ to: confirmation.to, from: config.textFrom, message: body }).catch((e) => `failed: ${e.message}`) : 'failed: missing Textable credentials';
+  }
   const cm = rules.contactMethodFor(comms, customer.primaryPhone?.contactMethodId || customer.primaryEmail?.contactMethodId);
   await brio.createCommunication(customerId, {
     subject: results.communication.subject,
-    content: `${config.testMode ? 'TEST MODE\n' : ''}${results.communication.content}${resultsTaskId ? `\n\nResults task: ${resultsTaskId}` : ''}`,
+    content: `${config.testMode ? 'TEST MODE\n' : ''}${results.communication.content}${resultsTaskId ? `\n\nResults task: ${resultsTaskId}` : ''}\n\nConfirmation text (${confirmation.result}${confirmation.to ? `, to ${confirmation.to}` : ''}):\n${results.confirmation}`,
     communicationTypeId: 'SMS',
     date: cal.easternIso(nowMs),
     ...(cm ? { contactMethods: [{ contactMethodId: cm }] } : {}),
@@ -97,7 +108,7 @@ async function main() {
     await brio.updateTask(snapshot.taskId, { statusId: rules.DONE, description: `${task.description || task.title || ''}\n\n${note}`.trim() });
     original = 'closed';
   } else if (!task) original = 'not found';
-  return out({ status: 'done', ...base, resultsTaskId, original });
+  return out({ status: 'done', ...base, resultsTaskId, original, confirmation });
 }
 
 main().catch((err) => {

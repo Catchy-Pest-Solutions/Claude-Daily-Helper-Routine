@@ -28,7 +28,8 @@ keep the customer, and hands the office a finished task either way
 5. **Apps Script** logs the answers in the "Cancel Form" Sheet and forwards
    them to the routine. Nothing happens unless the form is finished.
 6. **Routine, `finish.js`**: creates the results task for **Steve B** (next
-   steps and the protocol checklist), logs `[AI TASK] Cancel form completed
+   steps and the protocol checklist), texts the customer a short
+   confirmation from the office number (the office never has to), logs `[AI TASK] Cancel form completed
    (task N, service S)`, closes the Cancel Request task, and writes the last
    60 days of the account to `context.txt`. The routine writes a short
    internal summary, adds it to Steve's task (`note.js`) and DMs Daniel.

@@ -1,6 +1,6 @@
 {
   "_about": "Cancel form settings (Daniel, Dec 7, 2026). testMode true: the link text goes to testPhone and the results task goes to Daniel, titled TEST. The routine never changes testMode.",
-  "testMode": true,
+  "testMode": false,
   "testPhone": "+12708737343",
   "pageUrl": "https://catchypestsolutions.com/cancel/",
   "linkHours": 24,

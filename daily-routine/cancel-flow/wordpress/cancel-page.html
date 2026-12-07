@@ -274,7 +274,6 @@
       var t = st.accepted ? DONE[st.accepted] : ['Your service is cancelled', (finalDate ? (p.finalVisit === 'required' ? 'Final visit: ' : 'Final treatment: ') + fmtLong(parseDay(finalDate)) + '. ' : '') + 'Thanks for the honest feedback. If you ever need us again, we would be glad to have you back.'];
       var left = plans().length;
       return '<div class="stack done" style="gap:14px"><div class="badge">' + ICON.bigcheck + '</div><h1 style="font-size:26px">' + esc(t[0]) + '</h1><p class="cps-muted" style="font-size:16px">' + esc(t[1]) + '</p>' +
-        (st.accepted ? '<p class="note">Your ' + esc(p.name) + ' is not cancelled.</p>' : '') +
         (left ? '<button class="another" data-act="another">Cancel another service</button>' : '') + '</div>';
     },
     problem: function () {

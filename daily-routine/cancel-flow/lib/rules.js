@@ -230,18 +230,17 @@ function nextSteps(sub, plan, prepay) {
   const d = sub.details;
   switch (sub.accepted) {
     case 'freeze':
-      return [`Freeze the service for ${d.freezeMonths} months: no charges and no visits until ${d.restartMonth}. Push the invoice schedule and next appointment to ${d.restartMonth}.`, 'Text the customer to confirm.'];
+      return [`Freeze the service for ${d.freezeMonths} months: no charges and no visits until ${d.restartMonth}. Push the invoice schedule and next appointment to ${d.restartMonth}.`];
     case 'fix':
       return [
         `Schedule the free visit on ${longDate(d.visitDate) || 'a date the customer asked for (none given)'}${plan.key === 'signature' ? ', then a second free visit 1-2 weeks later' : plan.key === 'critter' ? ': a week of daily trapping' : ''}.`,
         `Seeing: ${d.seeing.join(', ') || 'not said'}. Where: ${d.where || 'not said'}.`,
         'Push the invoice schedule out so they aren\'t billed until the round is done (protocol: Aggressive Resolution).',
-        'Text the customer the arrival window.',
       ];
     case 'eco':
-      return [`Switch the service to the eco-friendly approach${plan.key === 'critter' ? ' (mechanical traps, essential-oil repellents, exclusion; no rodent bait)' : ' (plant-based / essential-oil products, mechanical traps)'}: update the service instructions. Same price.`, 'Text the customer to confirm.'];
+      return [`Switch the service to the eco-friendly approach${plan.key === 'critter' ? ' (mechanical traps, essential-oil repellents, exclusion; no rodent bait)' : ' (plant-based / essential-oil products, mechanical traps)'}: update the service instructions. Same price.`];
     case 'prepay':
-      return [`Convert to annual prepay: ${money(prepay)} for the year (monthly ${money(plan.monthly)} x 10 + $9). Take payment and update the invoice schedule.`, 'Text the customer to confirm.'];
+      return [`Convert to annual prepay: ${money(prepay)} for the year (monthly ${money(plan.monthly)} x 10 + $9). Take payment and update the invoice schedule.`];
     case 'better':
       return ['The customer asked for a better price. Pick a lower rate with a stated reason (protocol: tenure, home size, ...) and text it within 1 business day.'];
     case 'move':
@@ -249,7 +248,6 @@ function nextSteps(sub, plan, prepay) {
         `Move the plan to: ${d.newAddress || '(no address given)'}. Moving ${longDate(d.moveDate) || '(date not given)'}; start at the new home: ${d.startAtNewHome || 'not said'}.`,
         'Waive the setup fee at the new home. If the new address is outside western NC / upstate SC, text them and close it like a cancel.',
         plan.finalVisit === 'required' ? 'Stations at the old home: move them or pick them up before the move.' : null,
-        'Text the customer to confirm.',
       ].filter(Boolean);
     case 'transfer':
       return [`Transfer the plan to the buyer: ${d.buyerName || '(name not given)'}, ${d.buyerContact || '(no contact given)'}. Closing ${longDate(d.closingDate) || '(date not given)'}.`, 'The plan stays in the customer\'s name until closing.'];
@@ -278,6 +276,29 @@ function outcomeLine(sub, d = sub.details) {
   }
 }
 
+// The confirmation text the routine sends the customer when the form is done
+// (Daniel, Dec 7: the office doesn't text; the routine confirms). Only says
+// what the page already told them.
+function confirmationText(sub, plan, firstName, signer) {
+  const d = sub.details;
+  const hi = firstName ? `Thanks ${firstName}` : 'Thanks';
+  const sign = signer ? ` -${signer}, Catchy Pest Solutions` : ' -Catchy Pest Solutions';
+  const day = (ymd) => (longDate(ymd) || '').replace(/, \d{4}$/, '');
+  let body;
+  switch (sub.accepted) {
+    case 'freeze': body = `your ${plan.name} is paused until ${d.restartMonth}. No charges until then.`; break;
+    case 'fix': body = `you're on the schedule for a free visit ${d.visitDate ? day(d.visitDate) : 'on the day you picked'}. You'll get your arrival window before the visit.`; break;
+    case 'eco': body = `we're switching your ${plan.name} to ${plan.key === 'critter' ? 'traps, repellents and exclusion, no bait,' : 'our plant-based line'} starting with your next visit. Same price.`; break;
+    case 'prepay': body = `we're switching your ${plan.name} to ${money(plan.prepay)} for the year. We'll be in touch to take the payment.`; break;
+    case 'better': body = 'a manager is looking over your plan and will text you a better price within 1 business day.'; break;
+    case 'move': body = `we'll move your ${plan.name} to your new home${d.newAddress ? ` at ${d.newAddress}` : ''} and be in touch to set up your first visit there.`; break;
+    case 'transfer': body = `we'll reach out to the buyer about taking over your ${plan.name} before closing.`; break;
+    default:
+      body = `your ${plan.name} cancellation is in.${d.finalDate ? ` ${plan.finalVisit === 'required' ? 'Final visit' : 'Final treatment'}: ${day(d.finalDate)}.` : ''} Thanks for the honest feedback. We'd be glad to have you back anytime.`;
+  }
+  return `${hi}, ${body}${sign}`;
+}
+
 // Everything the finished form writes.
 function formResults({ raw, snapshot, customer, nowMs, config }) {
   const sub = normalizeSubmission(raw);
@@ -287,7 +308,7 @@ function formResults({ raw, snapshot, customer, nowMs, config }) {
   const name = [clean(customer.firstName), clean(customer.lastName)].filter(Boolean).join(' ') || `Customer ${snapshot.customerId}`;
   const outcome = outcomeLine(sub);
   const test = config.testMode ? 'TEST ' : '';
-  const reason = REASONS[sub.reason] + (sub.probe ? ` (asked again: ${REASONS[sub.probe]})` : '');
+  const reason = REASONS[sub.reason] + (sub.probe === 'notnow' ? ' (asked again: really just not needed right now)' : sub.probe ? ` (asked again: ${REASONS[sub.probe]})` : '');
   const shown = sub.offers.map((k) => `${OFFERS[k]}${k === sub.accepted ? ' - ACCEPTED' : ' - declined'}`);
   const steps = nextSteps(sub, { ...plan, feeReason: office.feeReason }, plan.prepay);
   const lines = [
@@ -326,6 +347,7 @@ function formResults({ raw, snapshot, customer, nowMs, config }) {
       dueDate: due,
     },
     communication: { subject: doneMarker(snapshot.taskId, sub.serviceId), content: description },
+    confirmation: confirmationText(sub, plan, snapshot.page.firstName, snapshot.signer),
     slack,
   };
 }
@@ -366,5 +388,5 @@ function nextBusinessDayIso(nowMs) {
 module.exports = {
   OPEN, DONE, PREFIX, REASONS, OFFERS,
   planKey, cancellablePlans, earlyCancelFee, buildSnapshot, isCancelTask, sentMarker, doneMarker,
-  linkUrl, linkText, firstNameOf, contactMethodFor, normalizeSubmission, formResults, parsePayload, nextBusinessDayIso, holidayList, monthYear,
+  linkUrl, linkText, firstNameOf, contactMethodFor, normalizeSubmission, formResults, parsePayload, confirmationText, nextBusinessDayIso, holidayList, monthYear,
 };

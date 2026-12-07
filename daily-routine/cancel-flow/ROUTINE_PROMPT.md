@@ -73,8 +73,10 @@ node daily-routine/cancel-flow/finish.js --payload $S/payload.json --out $S
 
 On `done` the script has already: created the results task (`resultsTaskId`,
 assigned to Steve B, due 5 PM the next business day, with the outcome,
-reason, offers, the customer's feedback and the next steps), logged it on
-the customer's Communications tab, and closed the Cancel Request task.
+reason, offers, the customer's feedback and the next steps), texted the
+customer a short confirmation from the office number (`confirmation`),
+logged both on the customer's Communications tab, and closed the Cancel
+Request task. Never text the customer yourself.
 
 ### 1. The back-office summary (internal only)
 
@@ -107,5 +109,7 @@ If `resultsTaskId` is null, skip the note and say so in the Slack message.
 ### 2. Slack Daniel
 
 One DM to Daniel: the `slack` text from `finish.json` exactly, then a blank
-line and your summary. Add `Results task <resultsTaskId>` at the end.
+line and your summary. Add `Results task <resultsTaskId>` at the end. If
+`confirmation.result` isn't `sent`, add one line: "Confirmation text not
+sent: <result>" (the office can text it by hand from ATS texting).
 That's the run.
