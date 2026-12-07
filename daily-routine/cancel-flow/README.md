@@ -98,6 +98,11 @@ Test: `npm test` (`test/cancelFlow.test.js`).
    customer. The text goes to the test phone, the results task to Daniel.
    When it's right, set `testMode` to false.
 
+**Live webhook (created Dec 7, 2026): ID `10001`**, "AI cancel form relay",
+events `WHEVENT_TASK_CREATE` + `WHEVENT_TASK_CHANGE`, `retries: 2`,
+`retryInterval: 3600`. `PATCH webhooks/10001` to change it (no DELETE);
+`GET` shows the key, so never print that response.
+
 The first real delivery shows Briostack's task payload in Apps Script >
 Executions; `taskId_` in `Code.gs` already tries `taskId`, `/tasks/N` and
 `id`.
