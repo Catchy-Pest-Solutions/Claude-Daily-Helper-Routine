@@ -27,6 +27,9 @@ Reference docs, read the relevant one before touching an integration:
 - `daily-routine/textable-sync/README.md`: names ATS Texting contacts
   "First Last #<Briostack ID>" from Briostack customers (backfill, daily
   sync in the daily summary, `syncCustomerContact` for other scripts).
+- `daily-routine/cancel-flow/README.md`: the cancel form (Cancel Request
+  task -> texted link -> WordPress form with rules-based retention offers ->
+  results task for Steve B). Routine instructions: `cancel-flow/ROUTINE_PROMPT.md`.
 - `daily-routine/daily-summary/ROUTINE_PROMPT.md`: the daily technician
   briefing, office check-list, trap counts and same-address add-on tasks
   (Briostack API + Slack). Change the routine by editing this file.

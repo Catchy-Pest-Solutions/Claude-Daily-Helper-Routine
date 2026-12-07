@@ -1,0 +1,370 @@
+// Pure decision logic for the cancel form: which plans a customer can
+// cancel, the $50 early-cancel fee, the page data (snapshot), the link text,
+// and what the finished form turns into (Steve's task, the Communications
+// note, the Slack alert). No network calls here; tested in test/.
+//
+// Briostack facts this relies on (live API, Dec 7, 2026):
+// - Services: initialAmount is the list price and initialDiscount the
+//   discount (Signature $397 - $50 = $347, the 12-month price).
+//   serviceContract { contractTime, contractTimeUnits, contractExpires }.
+//   invoiceScheduledAmount is the recurring charge (regularAmount is often 0).
+// - Briostack's own cancelFee field is wrong for some no-contract customers
+//   (19706, 19750, 19771, 19796, 19803 all had $50 but paid the no-contract
+//   price), so it isn't used. The signed agreements say the fee is "$50 or
+//   the amount of any initial service discount", only in the first 12
+//   months, and closure only applies when all services at the property end.
+const cal = require('../../src/callReview/calendar');
+
+const OPEN = 'ORDER_REQMNT_CREATED';
+const DONE = 'ORDER_REQMNT_COMPLETED';
+const PREFIX = '[AI TASK]';
+
+const clean = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+const lower = (s) => clean(s).toLowerCase();
+const money = (n) => `$${Number(n).toFixed(2).replace(/\.00$/, '')}`;
+
+function planKey(categoryName) {
+  const n = lower(categoryName);
+  if (n.includes('signature')) return 'signature';
+  if (n.includes('critter')) return 'critter';
+  if (n.includes('termite')) return 'termite';
+  if (n.includes('catchy club')) return 'club';
+  if (n.includes('mosquito')) return 'mosquito';
+  return 'other';
+}
+
+const isCompanion = (s, config) => config.companionCategories.some((p) => lower(s.serviceCategoryName).startsWith(p));
+const isNotPlan = (s, config) => config.notPlanCategories.some((p) => lower(s.serviceCategoryName).startsWith(p));
+
+// Active plans the customer can cancel on the page: active, not a quote or
+// one-time service, not the trapping service that comes with Critter Control.
+function cancellablePlans(services, config) {
+  return (services || []).filter((s) => s.statusId === 'CSC_ACTIVE' && !isCompanion(s, config) && !isNotPlan(s, config));
+}
+
+const monthlyOf = (s) => Number(s.invoiceScheduledAmount) || Number(s.regularAmount) || null;
+
+// The $50 early-cancel fee, shown only when everything clearly says so
+// (Daniel, Dec 7: "if anything is unclear, don't charge it"; always $50,
+// never the bigger discount). Returns { fee, reason }.
+function earlyCancelFee(service, allServices, config, todayYmd) {
+  const others = cancellablePlans(allServices, config).filter((s) => String(s.serviceId) !== String(service.serviceId));
+  if (others.length) return { fee: 0, reason: 'has another active plan' };
+  const c = service.serviceContract || {};
+  const twelve = c.contractType === 'CONTRACT_TIME' && Number(c.contractTime) === 12 && String(c.contractTimeUnits).toUpperCase() === 'MONTHS';
+  if (!twelve) return { fee: 0, reason: 'no 12-month contract' };
+  const expires = String(c.contractExpires || '').slice(0, 10);
+  if (!expires) return { fee: 0, reason: 'contract end date missing' };
+  if (expires <= todayYmd) return { fee: 0, reason: `contract ended ${expires}` };
+  const created = String(service.createdDate || '').slice(0, 10);
+  if (!created || created < config.feeStartDate) return { fee: 0, reason: `signed ${created || '(unknown)'}, before the $50 fee started` };
+  const list = Number(service.initialAmount);
+  const discount = Number(service.initialDiscount) || 0;
+  if (!Number.isFinite(list)) return { fee: 0, reason: 'initial price missing' };
+  const paid = Math.round((list - discount) * 100) / 100;
+  const prices = config.twelveMonthInitialPrices[planKey(service.serviceCategoryName)] || [];
+  if (discount >= config.feeAmount) return { fee: config.feeAmount, reason: `took the 12-month discount (${money(discount)} off), contract runs to ${expires}` };
+  if (prices.includes(paid)) return { fee: config.feeAmount, reason: `paid the 12-month price (${money(paid)}), contract runs to ${expires}` };
+  return { fee: 0, reason: `paid ${money(paid)}, not a 12-month price` };
+}
+
+// "Jul 2027" for the page.
+function monthYear(ymd) {
+  const [y, m] = String(ymd).split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, 15)).toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+}
+
+const firstNameOf = (c) => {
+  const f = clean(c?.firstName).split(' ')[0] || '';
+  return /^[A-Za-z][A-Za-z'-]+$/.test(f) ? f[0].toUpperCase() + f.slice(1).toLowerCase() : null;
+};
+
+function addressOf(service, customer) {
+  const a = service.serviceAddress || customer?.primaryAddress || {};
+  return [clean(a.address), clean(a.city)].filter(Boolean).join(', ') || null;
+}
+
+// Office holidays from today through a year out, for the page's date picker.
+function holidayList(todayYmd) {
+  const y = Number(todayYmd.slice(0, 4));
+  return [...Object.keys(cal.holidaysForYear(y)), ...Object.keys(cal.holidaysForYear(y + 1))].filter((d) => d >= todayYmd).sort();
+}
+
+// Everything the page needs, saved to Drive under the token. Only what the
+// customer may see goes in "page"; the rest is for the routine.
+function buildSnapshot({ token, task, customer, services, appointments, signer, nowMs, config, content }) {
+  const today = cal.toEastern(nowMs).date;
+  const plans = cancellablePlans(services, config);
+  const visits = (appointments || []).filter((a) => a.statusId === 'SVC_TICK_COMPLETED').length;
+  const since = String(customer.dateAcquired || '').slice(0, 4) || null;
+  const pagePlans = plans.map((s) => {
+    const key = planKey(s.serviceCategoryName);
+    const c = content.plans[key];
+    const monthly = monthlyOf(s);
+    const fee = earlyCancelFee(s, services, config, today);
+    return {
+      serviceId: String(s.serviceId),
+      key,
+      name: c.name || clean(s.serviceCategoryName),
+      address: addressOf(s, customer),
+      covers: c.covers,
+      seeing: c.seeing,
+      fix: c.fix,
+      eco: c.eco,
+      monthly,
+      prepay: c.prepay && monthly ? monthly * 10 + 9 : null,
+      fee: fee.fee,
+      feeThrough: fee.fee ? monthYear(s.serviceContract.contractExpires) : null,
+      finalVisit: c.finalVisit,
+      _feeReason: fee.reason,
+      _categoryName: clean(s.serviceCategoryName),
+    };
+  });
+  return {
+    v: 1,
+    token,
+    createdAt: new Date(nowMs).toISOString(),
+    expiresAt: new Date(nowMs + config.linkHours * 3600 * 1000).toISOString(),
+    taskId: String(task.taskId),
+    customerId: String(customer.customerId),
+    signer,
+    testMode: !!config.testMode,
+    page: {
+      firstName: firstNameOf(customer),
+      since,
+      visits,
+      plans: pagePlans.map(({ _feeReason, _categoryName, ...p }) => p),
+      holidays: holidayList(today),
+    },
+    office: pagePlans.map((p) => ({ serviceId: p.serviceId, category: p._categoryName, feeReason: p._feeReason })),
+  };
+}
+
+// Is this task one the cancel form handles? Cancel Request group or
+// assigned to Claude AI (either one, so a forgotten field doesn't lose it),
+// and still open.
+function isCancelTask(task, config) {
+  if (!task) return { ok: false, why: 'task not found' };
+  if (task.statusId && task.statusId !== OPEN) return { ok: false, why: `task is ${task.statusId}, not open` };
+  const group = String(task.groupId || '') === config.cancelGroupId;
+  const claude = String(task.employeeId || '') === config.claudeEmployeeId;
+  if (!group && !claude) return { ok: false, why: 'not in the Cancel Request group and not assigned to Claude AI' };
+  return { ok: true, why: [group && 'Cancel Request group', claude && 'assigned to Claude AI'].filter(Boolean).join(' + ') };
+}
+
+const sentMarker = (taskId) => `${PREFIX} Cancel form sent (task ${taskId})`;
+const doneMarker = (taskId, serviceId) => `${PREFIX} Cancel form completed (task ${taskId}, service ${serviceId})`;
+
+function linkUrl(config, token) {
+  return `${config.pageUrl}?t=${token}`;
+}
+
+function linkText({ firstName, url, signerFirst, hours }) {
+  const hi = firstName ? `Hi ${firstName}, here's` : "Hi, here's";
+  const sign = signerFirst ? ` -${signerFirst}, Catchy Pest Solutions` : ' -Catchy Pest Solutions';
+  return `${hi} your link to cancel or change your service with us: ${url}\nYour service stays active until you finish the form. The link expires in ${hours} hours.${sign}`;
+}
+
+// ---------- the finished form ----------
+
+const REASONS = {
+  results: 'Not happy with the results',
+  pesticide: 'Worried about pesticides',
+  price: 'Too expensive',
+  notnow: "Don't need it right now",
+  moving: 'Moving',
+  other: 'Something else',
+};
+const OFFERS = {
+  freeze: 'Service Freeze',
+  fix: 'Aggressive Resolution (free visits)',
+  eco: 'Eco-friendly products',
+  prepay: 'Annual prepay',
+  better: 'Better price (manager to quote)',
+  move: 'Move plan to new home',
+  transfer: 'Transfer plan to buyer',
+};
+
+const longDate = (ymd) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(ymd || ''))) return null;
+  const [y, m, d] = ymd.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d, 12)).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+};
+
+// Strip anything that isn't plain text and cap the length: the answers come
+// from a public web page.
+const text = (v, max = 600) => clean(v).replace(/[<>]/g, '').slice(0, max);
+
+function normalizeSubmission(raw) {
+  const d = raw.details || {};
+  return {
+    token: text(raw.token, 64),
+    serviceId: text(raw.serviceId, 20),
+    reason: REASONS[raw.reason] ? raw.reason : 'other',
+    probe: REASONS[raw.probe] ? raw.probe : null,
+    feedback: text(raw.feedback, 2000),
+    offers: (Array.isArray(raw.offers) ? raw.offers : []).filter((k) => OFFERS[k]).slice(0, 2),
+    accepted: OFFERS[raw.accepted] ? raw.accepted : null,
+    details: {
+      freezeMonths: [2, 3, 4].includes(Number(d.freezeMonths)) ? Number(d.freezeMonths) : null,
+      restartMonth: text(d.restartMonth, 20) || null,
+      visitDate: longDate(d.visitDate) ? d.visitDate : null,
+      seeing: (Array.isArray(d.seeing) ? d.seeing : []).map((x) => text(x, 30)).slice(0, 8),
+      where: text(d.where, 20) || null,
+      newAddress: text(d.newAddress, 200) || null,
+      moveDate: longDate(d.moveDate) ? d.moveDate : null,
+      startAtNewHome: text(d.startAtNewHome, 40) || null,
+      buyerName: text(d.buyerName, 100) || null,
+      buyerContact: text(d.buyerContact, 120) || null,
+      closingDate: longDate(d.closingDate) ? d.closingDate : null,
+      finalDate: longDate(d.finalDate) ? d.finalDate : null,
+      finalSkipped: !!d.finalSkipped,
+      access: text(d.access, 200) || null,
+    },
+  };
+}
+
+// What to do next, by outcome. Cancel steps follow the Cancellation Policy
+// Protocol (Aug 2026), section 5.
+function nextSteps(sub, plan, prepay) {
+  const d = sub.details;
+  switch (sub.accepted) {
+    case 'freeze':
+      return [`Freeze the service for ${d.freezeMonths} months: no charges and no visits until ${d.restartMonth}. Push the invoice schedule and next appointment to ${d.restartMonth}.`, 'Text the customer to confirm.'];
+    case 'fix':
+      return [
+        `Schedule the free visit on ${longDate(d.visitDate) || 'a date the customer asked for (none given)'}${plan.key === 'signature' ? ', then a second free visit 1-2 weeks later' : plan.key === 'critter' ? ': a week of daily trapping' : ''}.`,
+        `Seeing: ${d.seeing.join(', ') || 'not said'}. Where: ${d.where || 'not said'}.`,
+        'Push the invoice schedule out so they aren\'t billed until the round is done (protocol: Aggressive Resolution).',
+        'Text the customer the arrival window.',
+      ];
+    case 'eco':
+      return [`Switch the service to the eco-friendly approach${plan.key === 'critter' ? ' (mechanical traps, essential-oil repellents, exclusion; no rodent bait)' : ' (plant-based / essential-oil products, mechanical traps)'}: update the service instructions. Same price.`, 'Text the customer to confirm.'];
+    case 'prepay':
+      return [`Convert to annual prepay: ${money(prepay)} for the year (monthly ${money(plan.monthly)} x 10 + $9). Take payment and update the invoice schedule.`, 'Text the customer to confirm.'];
+    case 'better':
+      return ['The customer asked for a better price. Pick a lower rate with a stated reason (protocol: tenure, home size, ...) and text it within 1 business day.'];
+    case 'move':
+      return [
+        `Move the plan to: ${d.newAddress || '(no address given)'}. Moving ${longDate(d.moveDate) || '(date not given)'}; start at the new home: ${d.startAtNewHome || 'not said'}.`,
+        'Waive the setup fee at the new home. If the new address is outside western NC / upstate SC, text them and close it like a cancel.',
+        plan.finalVisit === 'required' ? 'Stations at the old home: move them or pick them up before the move.' : null,
+        'Text the customer to confirm.',
+      ].filter(Boolean);
+    case 'transfer':
+      return [`Transfer the plan to the buyer: ${d.buyerName || '(name not given)'}, ${d.buyerContact || '(no contact given)'}. Closing ${longDate(d.closingDate) || '(date not given)'}.`, 'The plan stays in the customer\'s name until closing.'];
+    default:
+      return [
+        `1. Final reservice appointment: ${d.finalDate ? longDate(d.finalDate) + ' (customer\'s pick)' : d.finalSkipped ? 'customer skipped the optional final treatment; still create the closing appointment' : 'no date picked'}. Tech note: "FINAL VISIT - REMOVE ALL RODENT/TERMITE STATIONS - perform complimentary final service if customer would like."${d.access ? ` Access: ${d.access}.` : ''}`,
+        `2. Price it (protocol table): 30-day notice charge if the monthly fee hasn't processed since the last visit; ${plan.fee ? 'plus the $50 early-cancel fee (shown to the customer).' : 'no $50 fee (not shown to the customer: ' + plan.feeReason + ').'}`,
+        '3. Details tab > Service Contract: Contract Complete after the final visit; "After agreement is fulfilled" = Complete Service; Save.',
+        '4. Manually cancel the recurring invoice schedule.',
+        '5. Pop-up alert on the account: cancellation summary and reason.',
+        'Refunds need Daniel\'s approval.',
+      ];
+  }
+}
+
+function outcomeLine(sub, d = sub.details) {
+  switch (sub.accepted) {
+    case 'freeze': return `KEPT: paused until ${d.restartMonth}`;
+    case 'fix': return `KEPT: free visit ${longDate(d.visitDate) || '(date?)'}`;
+    case 'eco': return 'KEPT: switching to eco-friendly';
+    case 'prepay': return 'KEPT: annual prepay';
+    case 'better': return 'KEPT for now: wants a better price';
+    case 'move': return 'KEPT: moving the plan';
+    case 'transfer': return 'KEPT: transfer to buyer';
+    default: return 'CANCEL';
+  }
+}
+
+// Everything the finished form writes.
+function formResults({ raw, snapshot, customer, nowMs, config }) {
+  const sub = normalizeSubmission(raw);
+  const plan = snapshot.page.plans.find((p) => p.serviceId === sub.serviceId);
+  if (!plan) throw new Error(`service ${sub.serviceId} is not on this link`);
+  const office = snapshot.office.find((o) => o.serviceId === sub.serviceId) || {};
+  const name = [clean(customer.firstName), clean(customer.lastName)].filter(Boolean).join(' ') || `Customer ${snapshot.customerId}`;
+  const outcome = outcomeLine(sub);
+  const test = config.testMode ? 'TEST ' : '';
+  const reason = REASONS[sub.reason] + (sub.probe ? ` (asked again: ${REASONS[sub.probe]})` : '');
+  const shown = sub.offers.map((k) => `${OFFERS[k]}${k === sub.accepted ? ' - ACCEPTED' : ' - declined'}`);
+  const steps = nextSteps(sub, { ...plan, feeReason: office.feeReason }, plan.prepay);
+  const lines = [
+    `${name} (#${snapshot.customerId}) finished the cancel form for ${plan.name} at ${plan.address || 'their address'}.`,
+    `Outcome: ${outcome}`,
+    `Reason: ${reason}`,
+    `Offers: ${shown.join('; ') || 'none'}`,
+    `Feedback to the owners: ${sub.feedback ? `"${sub.feedback}"` : '(none)'}`,
+    '',
+    'Next steps:',
+    ...steps.map((s) => (/^\d\./.test(s) ? s : `- ${s}`)),
+    '',
+    `From the Cancel Request task ${snapshot.taskId}${snapshot.signer ? ` created by ${snapshot.signer}` : ''}.`,
+  ];
+  const description = lines.join('\n');
+  const due = nextBusinessDayIso(nowMs);
+  const slack = [
+    `${config.testMode ? '[TEST] ' : ''}Cancel form: *${name}* (#${snapshot.customerId}), ${plan.name}`,
+    `*${outcome}*`,
+    `Reason: ${reason}`,
+    `Feedback: ${sub.feedback ? `"${sub.feedback}"` : '(none)'}`,
+  ].join('\n');
+  return {
+    submission: sub,
+    plan,
+    outcome,
+    saved: !!sub.accepted,
+    task: {
+      title: `${test}Cancel form: ${outcome} (${plan.name})`.slice(0, 120),
+      taskTypeId: config.resultsTaskTypeId,
+      statusId: OPEN,
+      description,
+      employeeId: config.testMode ? config.testResultsEmployeeId : config.resultsEmployeeId,
+      partyId: snapshot.customerId,
+      startDate: cal.easternIso(nowMs),
+      dueDate: due,
+    },
+    communication: { subject: doneMarker(snapshot.taskId, sub.serviceId), content: description },
+    slack,
+  };
+}
+
+// Briostack wants an existing contact method on every Communications entry:
+// the customer's "Unknown" one when they have it (where the AI routines log),
+// else the phone or email the message went to (src/callReview/systemTasks.js).
+function contactMethodFor(comms, fallbackId) {
+  for (const m of comms || []) {
+    const cm = (m.contactMethods || []).find((x) => x.contactMethodType === 'UNKNOWN' && x.contactMethodId);
+    if (cm) return String(cm.contactMethodId);
+  }
+  return fallbackId ? String(fallbackId) : null;
+}
+
+// The fire text is the relay's JSON, sometimes wrapped in other text.
+function parsePayload(raw) {
+  const start = raw.indexOf('{');
+  const end = raw.lastIndexOf('}');
+  if (start < 0 || end < start) return null;
+  try {
+    const p = JSON.parse(raw.slice(start, end + 1));
+    const answers = p.answers || p;
+    const token = String(p.token || answers.token || '');
+    return token ? { token, answers: { ...answers, token } } : null;
+  } catch {
+    return null;
+  }
+}
+
+// 5 PM Eastern on the next business day.
+function nextBusinessDayIso(nowMs) {
+  let d = cal.addDays(cal.toEastern(nowMs).date, 1);
+  while (!cal.isBusinessDay(d)) d = cal.addDays(d, 1);
+  return cal.easternIso(cal.easternToMs(d, '17:00'));
+}
+
+module.exports = {
+  OPEN, DONE, PREFIX, REASONS, OFFERS,
+  planKey, cancellablePlans, earlyCancelFee, buildSnapshot, isCancelTask, sentMarker, doneMarker,
+  linkUrl, linkText, firstNameOf, contactMethodFor, normalizeSubmission, formResults, parsePayload, nextBusinessDayIso, holidayList, monthYear,
+};
