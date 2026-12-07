@@ -98,14 +98,22 @@ function parseOfferLog(entry) {
 // properties on one account; Nov 30). A sheet row is the same offer as the
 // Briostack entry with its Lead key, so it's only used when Briostack has
 // no entry for it (then the house is unknown and it still counts).
-function openOffers({ offers, sheetRows, customerId, postTs, today, test, visitAddress }) {
+// In-person upsells (config.upsells, encapsulation) have no offer or credit:
+// a "task for office" row for the same plan within its repeatDays (180)
+// counts as open, so the same home isn't sent to the office twice.
+function openOffers({ offers, sheetRows, customerId, postTs, today, test, visitAddress, upsells = {} }) {
   const fromBrio = offers.filter((o) => o.plan && o.until && o.until >= today && (test || !o.test));
   const brioLeads = new Set(offers.map((o) => o.lead).filter(Boolean));
   const fromSheet = sheetRows
     .filter((r) => r['Customer ID'] === String(customerId) && r.Status === 'quoted' && sheet.toYmd(r['Credit good through']) >= today && postOf(r['Post ID']) !== postTs)
     .filter((r) => !brioLeads.has(r['Post ID']))
     .map((r) => ({ source: 'sheet', plan: [String(r['Post ID']).split(':')[1]].filter((k) => k && k !== 'none')[0] || null, until: sheet.toYmd(r['Credit good through']), quoted: sheet.toYmd(r['Visit date']), address: null }));
-  const all = [...fromBrio.map((o) => ({ source: 'briostack', ...o })), ...fromSheet];
+  const fromUpsells = sheetRows
+    .filter((r) => r['Customer ID'] === String(customerId) && r.Status === 'task for office' && postOf(r['Post ID']) !== postTs)
+    .map((r) => ({ plan: String(r['Post ID']).split(':')[1] || null, quoted: sheet.toYmd(r['Visit date']) }))
+    .filter((o) => o.plan && o.plan !== '_doc' && upsells[o.plan] && o.quoted && o.quoted >= cal.addDays(today, -upsells[o.plan].repeatDays))
+    .map((o) => ({ source: 'sheet', plan: o.plan, until: cal.addDays(o.quoted, upsells[o.plan].repeatDays), quoted: o.quoted, address: null }));
+  const all = [...fromBrio.map((o) => ({ source: 'briostack', ...o })), ...fromSheet, ...fromUpsells];
   return {
     here: all.filter((o) => pricing.sameProperty(o.address, visitAddress)),
     elsewhere: all.filter((o) => !pricing.sameProperty(o.address, visitAddress)),
@@ -256,7 +264,7 @@ async function main() {
     const ours = comms.filter((c) => String(c.subject || '').startsWith('[INSPECTION FINDINGS'));
     const offers = [];
     for (const c of ours) offers.push(parseOfferLog({ ...c, ...(await brio.getCommunication(parsed.customerId, c.communicationId)) }));
-    const { here: priorOffers, elsewhere: offersElsewhere } = openOffers({ offers, sheetRows, customerId: parsed.customerId, postTs: m.ts, today, test, visitAddress: visit?.serviceAddress || null });
+    const { here: priorOffers, elsewhere: offersElsewhere } = openOffers({ offers, sheetRows, customerId: parsed.customerId, postTs: m.ts, today, test, visitAddress: visit?.serviceAddress || null, upsells: config.upsells || {} });
 
     const addr = visit?.serviceAddress || customer.primaryAddress || {};
     post.customer = {

@@ -1,0 +1,360 @@
+#!/usr/bin/env node
+// The technician route DMs for the daily summary (ROUTINE_PROMPT.md Step 7;
+// Daniel, Dec 7, 2026: replaces the #catchy-company briefing).
+//
+//   node daily-summary/tech-route.js --out $S [--date YYYY-MM-DD] [--no-sheet]
+//
+// Reads today's Briostack schedule, every trapping job's visit history, the
+// services of every customer on a tech's route (and every trapping
+// customer), and the Inspection Findings Leads sheet. Writes
+// $S/tech-route.json and prints one JSON line. Sends nothing: the routine
+// sends each tech's `texts` as direct messages from Daniel.
+//
+// Each tech's DM lists their stops in route order (Briostack's
+// scheduledTime), one stop per customer and address, with the services,
+// initial visits, arrival windows, trap day counts (LAST DAY wording) and
+// the inspection findings they can still post there, with the bonus
+// (version 2.0, inspection-findings/config.json, techList findings). A
+// finding is left out when:
+//   - the customer has an active or pending plan that covers it (Signature,
+//     Critter Control incl. trapping, TermiteShield; Catchy Club covers all
+//     three), or today's visit is for that plan;
+//   - an inspection findings quote for that plan is still open (the sheet's
+//     "quoted" row, 90-day "Credit good through" not passed);
+//   - encapsulation: the home was sent to the office for an in-person visit
+//     within config.upsells.encapsulation.repeatDays (180).
+// Encapsulation isn't covered by any plan. Inspection and One Time visits
+// show the 1.5x bonus.
+//
+// tech-route.json also carries what the rest of the routine needs, so it
+// doesn't call Briostack again: trapJobs (Step 4 day counts, last-day and
+// setup-day flags, unclosed past visits) and services (Reference D, per
+// customer).
+require('../lead-followup/lib/proxy');
+const fs = require('node:fs');
+const path = require('node:path');
+const { parseArgs, requireEnv } = require('../lead-followup/lib/env');
+const cal = require('../src/callReview/calendar');
+const sheet = require('../inspection-findings/lib/sheet');
+const pricing = require('../inspection-findings/lib/pricing');
+const { loadConfig } = require('../inspection-findings/lib/common');
+
+// Field technicians in briefing order (ROUTINE_PROMPT.md Part 1).
+const TECHS = [
+  { id: '15783', name: 'Aaron W.', first: 'Aaron', slack: 'U09NRTFNAG2' },
+  { id: '17047', name: 'Steve H.', first: 'Steve', slack: 'U0A6N1FUYG3' },
+  { id: '17829', name: 'Dustin M.', first: 'Dustin', slack: 'U0B4DP8PJ59' },
+  { id: '17907', name: 'Max R.', first: 'Max', slack: 'U0B73RK14N4' },
+  { id: '15724', name: 'Sidney M.', first: 'Sidney', slack: 'U0BCZ2CK6PN' },
+  { id: '19570', name: 'Joey J.', first: 'Joey', slack: 'U0C6QBF7491' },
+];
+const TRAPPING = '11004';
+const OPEN = 'SVC_TICK_ACTIVE';
+const DONE = new Set(['SVC_TICK_COMPLETED', 'SVC_TICK_RESOLVED', 'SVC_TICK_SUBMITTED']);
+const NOT_HAPPENING = new Set(['SVC_TICK_CANCELLED', 'SVC_TICK_SKIPPED', 'SVC_TICK_DEACTIVATED']);
+const PLAN_STATUSES = new Set(['CSC_ACTIVE', 'CSC_PENDING']); // Daniel, Dec 7: a pending plan blocks findings too
+const SHORT_CATEGORY = {
+  GPCONETIME: 'HomeShield Signature',
+  RODENT: 'HomeShield Critter',
+  TERMSRV: 'Termite',
+  BEDBUGSRV: 'Bed Bug',
+  11004: 'Wildlife/Rodent',
+  12501: 'Inspection',
+  12504: 'One Time',
+  12505: 'Mosquito Plus',
+};
+const MAX_CHARS = 3500; // Slack's message limit is 5000 per text; leave room
+
+const s = (v) => (v === null || v === undefined || String(v).trim().toLowerCase() === 'null' ? '' : String(v).trim());
+const cat = (a) => s(a.serviceCategoryId);
+const customerName = (a) => [s(a.customerFirstName), s(a.customerLastName)].filter(Boolean).join(' ').replace(/\s+/g, ' ') || `Customer ${a.customerId}`;
+const shortCategory = (a) => SHORT_CATEGORY[cat(a)] || s(a.serviceCategoryName) || cat(a);
+const normAddr = (sa) => [sa?.address, sa?.city, sa?.stateOrProvince, sa?.postalCode].map((x) => s(x).toLowerCase().replace(/[.,;]+$/g, '').replace(/\s+/g, ' ')).join('|');
+const streetCity = (sa) => [s(sa?.address), s(sa?.city)].filter(Boolean).join(', ');
+const mapsUrl = (sa) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([s(sa?.address), s(sa?.city), [s(sa?.stateOrProvince), s(sa?.postalCode)].filter(Boolean).join(' ')].filter(Boolean).join(', '))}`;
+const isInitial = (a) => /^initial( \/ one time visit)?$/i.test(s(a.appointmentTypeName));
+const isPlaceHolder = (a) => /^place ?holder$/i.test(s(a.appointmentTypeName));
+const techOf = (a) => s(a.primaryTechnicianId);
+
+// "14:00:00" -> "2:00 PM"
+function clock(hms) {
+  const [h, m] = s(hms).split(':').map(Number);
+  if (Number.isNaN(h)) return '';
+  return `${h % 12 || 12}:${String(m || 0).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+}
+const money = (n) => (Number.isInteger(n) ? `$${n}` : `$${n.toFixed(2)}`);
+const longDay = (ymd) => new Date(`${ymd}T12:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'long', month: 'short', day: 'numeric' });
+const shortDay = (ymd) => new Date(`${ymd}T12:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' });
+
+// Step 4 of the routine for one trapping job: its whole visit history.
+function trapCounts(history, today, todayAppointmentIds) {
+  const live = history.filter((a) => !NOT_HAPPENING.has(a.statusId));
+  const completed = live.filter((a) => DONE.has(a.statusId) && a.appointmentDate < today).length;
+  const future = live.filter((a) => a.statusId === OPEN && a.appointmentDate > today).sort((a, b) => a.appointmentDate.localeCompare(b.appointmentDate));
+  const unclosed = live.filter((a) => a.statusId === OPEN && a.appointmentDate < today).map((a) => ({ appointmentId: String(a.appointmentId), date: a.appointmentDate, technicianId: techOf(a) || null }));
+  const inHistory = todayAppointmentIds.some((id) => history.some((a) => String(a.appointmentId) === String(id)));
+  return {
+    verified: inHistory,
+    completed,
+    remaining: future.length,
+    day: completed + 1,
+    of: completed + 1 + future.length,
+    nextVisit: future[0]?.appointmentDate || null,
+    nextVisitTechnicianId: future[0] ? techOf(future[0]) || null : null,
+    lastDay: future.length === 0,
+    setupDay: completed === 0,
+    unclosed,
+  };
+}
+
+// Plans that block findings at this stop: active/pending plans (Catchy Club
+// = all three) and the plans of today's visits there.
+function blockedPlans(services, stopAppointments, config) {
+  const blocked = new Set();
+  for (const sv of services || []) {
+    if (!PLAN_STATUSES.has(sv.statusId)) continue;
+    const c = s(sv.serviceCategoryId);
+    if (config.catchyClubCategories.includes(c)) Object.keys(config.plans).forEach((k) => blocked.add(k));
+    const p = pricing.planOfCategory(c, config);
+    if (p) blocked.add(p);
+  }
+  for (const a of stopAppointments) {
+    const p = pricing.planOfCategory(cat(a), config);
+    if (p) blocked.add(p);
+  }
+  return blocked;
+}
+
+// Plans with an open inspection findings quote for this customer (90 days),
+// and upsells sent to the office within their repeat window (180 days).
+function openFromSheet(rows, customerId, today, config) {
+  const out = new Map(); // plan -> { quoted, until }
+  for (const r of rows) {
+    if (String(r['Customer ID']) !== String(customerId)) continue;
+    const plan = String(r['Post ID'] || '').split(':')[1] || '';
+    if (!plan || plan === 'none') continue;
+    const visit = sheet.toYmd(r['Visit date']);
+    if (r.Status === 'quoted') {
+      const until = sheet.toYmd(r['Credit good through']);
+      if (until && until >= today) out.set(plan, { quoted: visit, until });
+    } else if (r.Status === 'task for office' && config.upsells?.[plan]?.repeatDays && visit) {
+      const until = cal.addDays(visit, config.upsells[plan].repeatDays);
+      if (until > today) out.set(plan, { quoted: visit, until });
+    }
+  }
+  return out;
+}
+
+// The findings a tech can still post at a stop, with the bonus.
+function findingsFor({ services, stopAppointments, sheetRows, customerId, today, config }) {
+  const blocked = blockedPlans(services, stopAppointments, config);
+  const open = openFromSheet(sheetRows, customerId, today, config);
+  const mult = stopAppointments.some((a) => config.inspectionCategories.includes(cat(a))) ? config.bonusMultiplierInspection : 1;
+  const list = config.findings
+    .filter((f) => f.techList)
+    .filter((f) => !(config.plans[f.plan] && blocked.has(f.plan)) && !open.has(f.plan))
+    .map((f) => ({ key: f.key, short: f.short || f.sheetLabel, plan: f.plan, bonus: Math.round(f.bonus * mult * 100) / 100 }));
+  return { list, multiplier: mult, blocked: [...blocked], open: Object.fromEntries(open) };
+}
+
+// Group a tech's appointments into stops (customer + address), in route
+// order: earliest scheduledTime, then arrival window, then appointment ID.
+function stopsOf(appointments) {
+  const byKey = new Map();
+  for (const a of appointments) {
+    const key = `${a.customerId}|${normAddr(a.serviceAddress)}`;
+    if (!byKey.has(key)) byKey.set(key, []);
+    byKey.get(key).push(a);
+  }
+  const sortKey = (a) => s(a.scheduledTime) || s(a.arrivalFrom) || '99:99:99';
+  const stops = [...byKey.values()].map((appts) => {
+    appts.sort((x, y) => sortKey(x).localeCompare(sortKey(y)) || Number(x.appointmentId) - Number(y.appointmentId));
+    return { appts, first: appts[0] };
+  });
+  stops.sort((x, y) => sortKey(x.first).localeCompare(sortKey(y.first)) || Number(x.first.appointmentId) - Number(y.first.appointmentId));
+  return stops;
+}
+
+const LAST_DAY = '⚠️ LAST DAY: remove ALL traps + note removal status & whether more trapping is recommended';
+
+function stopLines(stop, n, ctx) {
+  const { first, appts } = stop;
+  const lines = [`**${n}. ${customerName(first)}**`];
+  if (s(first.serviceAddress?.address)) lines.push(`📍 [${streetCity(first.serviceAddress)}](${mapsUrl(first.serviceAddress)})`);
+  const services = [...new Set(appts.map(shortCategory))];
+  const extras = [];
+  if (appts.some(isInitial)) extras.push('🆕 Initial');
+  const win = appts.find((a) => s(a.arrivalFrom) && s(a.arrivalThru));
+  if (win) extras.push(`⏰ ${clock(win.arrivalFrom)} – ${clock(win.arrivalThru)}`);
+  lines.push([services.join(' + '), ...extras].join(' · '));
+  for (const sid of [...new Set(appts.filter((a) => cat(a) === TRAPPING).map((a) => String(a.serviceId)))]) {
+    const job = ctx.trapJobs.find((j) => j.serviceId === sid && j.customerId === String(first.customerId));
+    if (!job || job.error || !job.verified) lines.push('🪤 Trap check (couldn\'t get the day count, check Briostack)');
+    else lines.push(job.lastDay ? `🪤 Day ${job.day} of ${job.of} — ${LAST_DAY}` : `🪤 Day ${job.day} of ${job.of}${job.setupDay ? ' (setup day)' : ''}`);
+  }
+  const f = ctx.findingsByStop.get(stop);
+  if (f?.error) lines.push('🔍 Inspection findings: couldn\'t check this customer\'s plans today');
+  else if (f && f.list.length) lines.push(`🔍 ${f.list.map((x) => `${x.short} ${money(x.bonus)}`).join(' · ')}${f.multiplier !== 1 ? ` (${f.multiplier}x: inspection visit)` : ''}`);
+  else lines.push('🔍 No inspection findings at this stop');
+  return lines.join('\n');
+}
+
+// One tech's DM, split into messages under MAX_CHARS at stop boundaries.
+function techTexts(tech, stops, ctx) {
+  const date = longDay(ctx.today);
+  if (!stops.length) return [`👷 Good morning, ${tech.first}! No appointments on your schedule today (${date}).`];
+  const appts = stops.flatMap((x) => x.appts);
+  const counts = new Map();
+  for (const a of appts) counts.set(shortCategory(a), (counts.get(shortCategory(a)) || 0) + 1);
+  const byCat = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([k, v]) => `${k} ${v}`).join(' · ');
+  const head = [
+    `🌅 Good morning, ${tech.first}! Your route for ${date}: ${stops.length} stop${stops.length === 1 ? '' : 's'}, ${appts.length} appointment${appts.length === 1 ? '' : 's'}`,
+    byCat,
+    '🔍 = inspection findings you can post at that stop, with your bonus',
+  ].join('\n');
+  const foot = '🔄 Please refresh Briostack before you leave the office each morning as we make final tweaks for your day.';
+  const blocks = stops.map((st, i) => stopLines(st, i + 1, ctx));
+  const texts = [];
+  let cur = head;
+  for (const b of blocks) {
+    if (`${cur}\n\n${b}`.length > MAX_CHARS) {
+      texts.push(cur);
+      cur = `(${tech.first}'s route, continued)\n\n${b}`;
+    } else cur = `${cur}\n\n${b}`;
+  }
+  if (`${cur}\n\n${foot}`.length > MAX_CHARS) {
+    texts.push(cur);
+    cur = foot;
+  } else cur = `${cur}\n\n${foot}`;
+  texts.push(cur);
+  return texts;
+}
+
+async function listAll(fetchPage) {
+  const out = [];
+  for (let start = 0; start < 2000; start += 100) {
+    const page = await fetchPage(start);
+    if (!Array.isArray(page)) throw new Error(`Briostack returned ${JSON.stringify(page).slice(0, 160)}`);
+    out.push(...page);
+    if (page.length < 100) break;
+  }
+  return out;
+}
+
+async function main() {
+  const args = parseArgs(process.argv.slice(2), { values: ['out', 'date'], flags: ['no-sheet'] });
+  if (!args.out) throw new Error('usage: tech-route.js --out DIR [--date YYYY-MM-DD] [--no-sheet]');
+  const config = loadConfig();
+  const today = args.date || cal.toEastern(Date.now()).date;
+  const errors = [];
+  const q = (filter, start) => `limit=100&start=${start}&sort-by=appointmentId&filter=${encodeURIComponent(filter)}`;
+  // Plain GETs with sort-by paging (the shared client's helpers don't sort,
+  // and paging without a sort isn't stable). Same retry on rate limits.
+  const B = (process.env.BRIOSTACK_BASE_URL || 'https://catchypestsolutions.briostack.io/rest/v1/').replace(/\/?$/, '/');
+  async function raw(p) {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const res = await fetch(`${B}${p}`, { headers: { 'X-Api-Key': requireEnv(['BRIOSTACK_API_KEY']).BRIOSTACK_API_KEY } });
+      const text = await res.text();
+      await new Promise((r) => setTimeout(r, 400));
+      if (text.includes('Too Many Requests')) {
+        await new Promise((r) => setTimeout(r, 2000 * (attempt + 1)));
+        continue;
+      }
+      if (!res.ok) throw new Error(`Briostack GET ${p.split('?')[0]} -> ${res.status} ${text.slice(0, 120)}`);
+      return JSON.parse(text);
+    }
+    throw new Error(`Briostack GET ${p.split('?')[0]} kept returning Too Many Requests`);
+  }
+
+  const appointments = await listAll((start) => raw(`appointments?${q(`appointmentDate="${today}"`, start)}`));
+  if (!appointments.length) throw new Error(`no appointments returned for ${today}`);
+  const live = appointments.filter((a) => !NOT_HAPPENING.has(a.statusId));
+  const techIds = new Set(TECHS.map((t) => t.id));
+  const routeAppts = live.filter((a) => techIds.has(techOf(a)) && a.statusId === OPEN && !isPlaceHolder(a));
+
+  // Trapping jobs today (any tech, Daniel or unassigned): Step 4.
+  const trapToday = live.filter((a) => cat(a) === TRAPPING);
+  const trapJobs = [];
+  for (const [key, appts] of groupBy(trapToday, (a) => `${a.customerId}|${a.serviceId}`)) {
+    const [customerId, serviceId] = key.split('|');
+    const a = appts[0];
+    const job = {
+      customerId, serviceId, customer: customerName(a), address: streetCity(a.serviceAddress),
+      appointmentIds: appts.map((x) => String(x.appointmentId)), technicianId: techOf(a) || null,
+      technician: TECHS.find((t) => t.id === techOf(a))?.name || [s(a.primaryTechnicianFirstName), s(a.primaryTechnicianLastName)].filter(Boolean).join(' ') || null,
+    };
+    if (appts.length > 1) job.duplicateToday = true;
+    try {
+      const history = await listAll((start) => raw(`customers/${customerId}/appointments?${q(`serviceId="${serviceId}"`, start)}`));
+      Object.assign(job, trapCounts(history, today, job.appointmentIds));
+    } catch (err) {
+      job.error = err.message;
+      errors.push(`trap history ${job.customer}: ${err.message}`);
+    }
+    trapJobs.push(job);
+  }
+
+  // Services for every customer on a route and every trapping customer.
+  const services = {};
+  for (const cid of [...new Set([...routeAppts, ...trapToday].map((a) => String(a.customerId)))]) {
+    try {
+      const list = await raw(`customers/${cid}/services`);
+      if (!Array.isArray(list)) throw new Error(JSON.stringify(list).slice(0, 120));
+      services[cid] = list.map((x) => ({ serviceId: String(x.serviceId), statusId: x.statusId, serviceCategoryId: s(x.serviceCategoryId), serviceCategoryName: s(x.serviceCategoryName), nextAppointmentDate: x.nextAppointmentDate || null, primarySalesRepId: x.primarySalesRepId ? String(x.primarySalesRepId) : null, primarySalesRepName: x.primarySalesRepName || null }));
+    } catch (err) {
+      services[cid] = null;
+      errors.push(`services for customer ${cid}: ${err.message}`);
+    }
+  }
+
+  let sheetRows = [];
+  if (!args['no-sheet']) {
+    try {
+      sheetRows = (await sheet.readSheet(config.testMode !== false ? config.sheet.testId : config.sheet.liveId)).items;
+    } catch (err) {
+      errors.push(`Inspection Findings Leads sheet: ${err.message} (open quotes not checked)`);
+    }
+  }
+
+  const ctx = { today, trapJobs, findingsByStop: new Map() };
+  const messages = [];
+  for (const tech of TECHS) {
+    const stops = stopsOf(routeAppts.filter((a) => techOf(a) === tech.id));
+    for (const st of stops) {
+      const cid = String(st.first.customerId);
+      ctx.findingsByStop.set(st, services[cid] === null ? { error: true } : findingsFor({ services: services[cid], stopAppointments: st.appts, sheetRows, customerId: cid, today, config }));
+    }
+    messages.push({
+      tech: tech.name,
+      slackUser: tech.slack,
+      channel: tech.slack,
+      appointments: stops.reduce((n, st) => n + st.appts.length, 0),
+      stops: stops.map((st) => ({ customerId: String(st.first.customerId), customer: customerName(st.first), address: streetCity(st.first.serviceAddress), appointmentIds: st.appts.map((a) => String(a.appointmentId)), findings: ctx.findingsByStop.get(st) })),
+      texts: techTexts(tech, stops, ctx),
+    });
+  }
+
+  fs.mkdirSync(args.out, { recursive: true });
+  const file = path.join(path.resolve(args.out), 'tech-route.json');
+  fs.writeFileSync(file, JSON.stringify({ date: today, findingsVersion: config.findingsVersion?.version || null, appointments: appointments.length, messages, trapJobs, services, errors }, null, 2));
+  process.stdout.write(`${JSON.stringify({ date: today, appointments: appointments.length, techs: messages.length, stops: messages.reduce((n, m) => n + m.stops.length, 0), trapJobs: trapJobs.length, path: file, errors })}\n`);
+}
+
+function groupBy(items, keyFn) {
+  const m = new Map();
+  for (const it of items) {
+    const k = keyFn(it);
+    if (!m.has(k)) m.set(k, []);
+    m.get(k).push(it);
+  }
+  return m;
+}
+
+if (require.main === module) {
+  main().catch((err) => {
+    process.stdout.write(`${JSON.stringify({ error: err.message })}\n`);
+    process.exit(1);
+  });
+}
+
+module.exports = { TECHS, trapCounts, blockedPlans, openFromSheet, findingsFor, stopsOf, techTexts, clock, shortDay };

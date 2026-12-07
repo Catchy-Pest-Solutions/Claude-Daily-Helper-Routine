@@ -31,8 +31,10 @@ Reference docs, read the relevant one before touching an integration:
   task -> texted link -> WordPress form with rules-based retention offers ->
   results task for Steve B). Routine instructions: `cancel-flow/ROUTINE_PROMPT.md`.
 - `daily-routine/daily-summary/ROUTINE_PROMPT.md`: the daily technician
-  briefing, office check-list, trap counts and same-address add-on tasks
-  (Briostack API + Slack). Change the routine by editing this file.
+  route DMs (`daily-summary/tech-route.js`: stops in order, trap counts and
+  the inspection findings each tech can post at each stop), office
+  check-list and same-address add-on tasks (Briostack API + Slack). Change
+  the routine by editing this file.
 
 Credentials come from the environment (see `.env.example`). Never write
 them into files, messages or commits.

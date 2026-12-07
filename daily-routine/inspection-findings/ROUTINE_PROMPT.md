@@ -18,26 +18,14 @@ Runs Mon-Sat at 9:00 AM Eastern; quotes go out as soon as they're ready. Skip of
 
 `S` is a fresh scratch folder. Run every command from `daily-routine/`.
 
-## Step 0: already quoted on today's route
+## Step 0: (retired Dec 7) already quoted on today's route
 
-Every run, first thing (Daniel, Dec 2: so techs don't post the same thing
-twice):
-
-```
-node inspection-findings/route-quotes.js --out $S
-```
-
-It reads today's Briostack schedule and the Leads sheet and writes
-`$S/route-quotes.json`: one message per tech who has a customer today
-with an open quote (sent, and its 90-day "good through" date hasn't
-passed; a quote for the plan they're getting today is left out, since
-they said yes). Send each `text` word for word as a direct message from
-Daniel to the tech (`channel` is the tech's Slack user ID; Slack
-connector), never in an office channel (Daniel, Dec 2). First read that
-DM's messages from today and skip a tech who already has an "Already
-quoted on today's route" message (a re-run). No message for a tech means nobody on his
-route has an open quote: say nothing. If the script fails, tell Daniel
-in the report and carry on.
+Don't run `route-quotes.js` or DM the techs from this routine any more.
+Since Dec 7 the daily summary (`daily-summary/ROUTINE_PROMPT.md`) DMs each
+tech their stops for the day, and under each stop lists only the findings
+they can still post there (plan, open quote and 180-day upsell rules
+already applied), so the "Already quoted on today's route" message would
+be a duplicate.
 
 ## Step 1: collect
 
@@ -84,7 +72,7 @@ action per post per plan:
 - **skip** (didn't count): no customer ID or a name that doesn't match; no
   visit by this tech that day or the day before (`visit` null); apartment
   or mobile home (from the wide photo or the description); not one of the
-  seven findings; already covered at this home (`checks.covered[plan]`, or Catchy Club:
+  findings in `config.json` (version 2.0, Dec 7); already covered at this home (`checks.covered[plan]`, or Catchy Club:
   skip without a quote); already quoted and still open (`priorOffers`; a finding posted after that quote went out earns no extra bonus, Daniel Nov 10); the
   photos don't show what the tech described. (No photos isn't a skip: see
   Quote request.)
@@ -124,6 +112,22 @@ action per post per plan:
   in the report.
 - **commercial**: a business. Task for the office to price it; nothing to
   the customer; the tech still earns the bonus.
+- **upsell** (version 2.0, Daniel Dec 7): the encapsulation findings,
+  `moisture_over_20` (a moisture reading over 20%, $4), `fungi_mold`
+  (signs of fungi or mold, $3) and `standing_water` ($3). There's no price
+  and nothing goes to the customer: `"action": "upsell"`,
+  `"plan": "encapsulation"`, the `findings` and `found`. send.js makes the
+  office task to call the customer and book an in-person visit to sell the
+  upgrade, and the sheet row ("task for office") pays the bonus (1.5x on
+  Inspection / One Time visits, like the others). No plan covers these, so
+  Catchy Club and plan customers still count; businesses too (still
+  `upsell`, not `commercial`). Not again for the same home within 180
+  days (`priorOffers` has plan `encapsulation`): skip with "already sent
+  to the office on <date>". Merge several encapsulation posts for one
+  home with `alsoPosts`, like a quote. A post with both an encapsulation
+  finding and, say, termites gets two decisions (one `upsell`, one
+  `quote`). Missing photo steps zero the bonus here, as on any office
+  task.
 - **Quote request** (the post says "Quote request", **or has no photos**:
   Daniel, Nov 11, a post with no photos is the tech relaying what the
   customer told them or asked for, even when the tech found nothing, e.g.
@@ -161,9 +165,14 @@ action per post per plan:
   for a merged post. Each merged post's tech gets a `techMessage` only if
   something's missing; reply in that post's thread.
 
-Findings keys (config.json `findings`): `termites`, `rodent_droppings`,
-`carpenter_bees`, `exclusion_needed`, `wood_to_ground`, `stinging_nest`,
-`yard_burrows`, `bats`, `quote_request`.
+Findings keys (config.json `findings`; version 2.0 bonuses since Dec 7):
+`stinging_nest` (hornet nest, also wasp or yellow jacket, $2),
+`carpenter_bees` ($4), `rodent_droppings` (rodent, wildlife or bat
+droppings, $4), `yard_burrows` (mole, vole or groundhog, $4), `termites`
+($10), `wood_to_ground` ($2), `moisture_over_20` ($4), `fungi_mold` ($3),
+`standing_water` ($3), `exclusion_needed` ($2), `bats` ($4: bat droppings fall under
+the v2.0 droppings finding, Daniel Dec 7),
+`quote_request` ($2 flat). Never type a bonus: the scripts compute it.
 
 **Large homes** (TermiteShield; Daniel, Nov 23): when the tech says the
 home is large ("large home category"), or it's clearly over 3,000 sq ft,
@@ -186,7 +195,8 @@ exclusion work (a missing wall, a roof repair) doesn't count: skip or ask.
 **Bats** (rare, 5-10 jobs a year; Daniel, Nov 11): any evidence counts
 (seen, heard, or droppings piled in one line under a roof edge or porch
 ceiling): `"findings": ["bats"]`, `"plan": "bat"`, `"action": "quote"`,
-the $3 bonus. It's a Bat Remediation quote, a one-time charge with a
+the $4 droppings bonus (v2.0: bat droppings fall under droppings; Daniel,
+Dec 7). It's still a Bat Remediation quote, a one-time charge with a
 1-year bat-free guarantee, whether or not they have Critter Control
 (bats aren't covered). A business: `commercial` as usual. **Daniel
 approves every bat quote before it goes out**, so the first run makes a

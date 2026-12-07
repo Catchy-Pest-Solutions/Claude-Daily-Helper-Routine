@@ -57,7 +57,9 @@ function notesFor({ decisions, posts, rows }) {
     const quoted = mine.find((r) => r.Quote);
     const what = d.action === 'quote'
       ? `Quote sent to ${mine[0].Customer}${quoted ? ` (${SHORT_PLAN[d.plan] || quoted.Plan}, ${quoted.Quote})` : merged ? ' (same quote as your other post)' : ''}.`
-      : `Sent to the office to price for ${mine[0].Customer}.`;
+      : d.action === 'upsell'
+        ? `Sent to the office to book an in-person visit with ${mine[0].Customer}.`
+        : `Sent to the office to price for ${mine[0].Customer}.`;
     // A sent quote pays the bonus even when photo steps were missing
     // (Daniel, Dec 4); the tip still goes after the thank you.
     const tip = merged ? merged.techMessage : d.techMessage;

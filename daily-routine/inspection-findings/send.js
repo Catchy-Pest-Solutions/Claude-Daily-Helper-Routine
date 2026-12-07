@@ -20,6 +20,10 @@
 //   custom_quote   same, for a custom job on a customer we'd otherwise
 //                  skip (bats on a Critter Control customer: bats aren't
 //                  covered); the tech earns the bonus.
+//   upsell         encapsulation findings (config.upsells): task for the
+//                  office to book an in-person visit, nothing to the
+//                  customer, sheet row "task for office" (the tech earns
+//                  the bonus; the row blocks the same upsell for 180 days).
 //   quote_request  task for the office to quote it, sheet row ($2 bonus).
 //   skip / ask     sheet row only ("didn't count" / "waiting"); the routine
 //                  sends the tech's note in Slack itself.
@@ -54,6 +58,7 @@ const W = require('../wdir/lib/report');
 const LOGO = path.join(__dirname, '..', 'lead-followup', 'assets', 'logo-email.png');
 const TEXTABLE = 'https://atscall-txb.textable.app/api/send';
 const fill = (name, data) => renderString(fs.readFileSync(path.join(__dirname, 'templates', name), 'utf8'), [data]);
+const upsellOf = (d) => loadConfig().upsells?.[d.plan] || null;
 const para = (s) => escapeHtml(String(s).trim()).replace(/https?:\/\/[^\s<]+[^\s<.,;:!?)]/g, (u) => `<a href="${u}" style="color:#11960B;">${u}</a>`).replace(/\n/g, '<br>');
 
 function envAny(...names) {
@@ -205,6 +210,12 @@ function taskBlocks({ decision, post, model, results, action, sentAtMs }) {
     );
   } else if (action === 'custom_quote') {
     blocks.push(['Custom quote: no automatic price.', 'Nothing was sent to the customer.'], ['Next:', '1. Price it (see the Slack post and photos).', '2. Call the customer.', '3. Note what happened here and close the task.']);
+  } else if (action === 'upsell') {
+    const u = upsellOf(decision);
+    blocks.push(
+      [`${u?.name || 'In-person upsell'}: no automatic price.`, 'Nothing was sent to the customer.'],
+      ['Next:', '1. Call the customer and book an in-person visit to look at it and quote the upgrade.', '2. Note what happened here and close the task.'],
+    );
   } else if (action === 'commercial') {
     blocks.push(['Business: no automatic price.', 'Nothing was sent to the customer.'], ['Next:', '1. Price it.', '2. Call the customer.', '3. Note what happened here and close the task.']);
   } else {
@@ -222,6 +233,7 @@ function taskDescription(item) {
 // What a task is about, for its title: "TermiteShield quote".
 function taskLabel({ decision, model }) {
   if (decision.action === 'quote') return `${model.planName} quote`;
+  if (decision.action === 'upsell') return `${upsellOf(decision)?.short || 'in-person'} visit to book`;
   return { commercial: 'business to price', custom_quote: 'custom quote' }[decision.action] || 'quote request';
 }
 
@@ -250,7 +262,7 @@ function groupTask(items, { test }) {
     const { decision: d } = items[0];
     const title = fitTaskTitle(d.action === 'quote'
       ? `${t}Inspection finding: ${items[0].model.planName} quote`
-      : `${t}${{ commercial: 'Price inspection finding (business)', custom_quote: 'Custom quote needed (inspection finding)' }[d.action] || 'Quote request from tech'}`, name);
+      : `${t}${{ commercial: 'Price inspection finding (business)', custom_quote: 'Custom quote needed (inspection finding)', upsell: `Book ${upsellOf(d)?.short || 'in-person'} visit (inspection finding)` }[d.action] || 'Quote request from tech'}`, name);
     return { title, description: taskDescription(items[0]) };
   }
   const all = items.map((it) => taskBlocks(it));
@@ -305,7 +317,7 @@ function sheetRow({ decision, post, model, status, counted, reason, bonus, confi
     Customer: model?.customerName || [post.customer?.firstName, post.customer?.lastName].filter(Boolean).join(' '),
     'Customer ID': post.customer?.id || post.customerIdPosted || '',
     Finding: labels.join('; '),
-    Plan: planKey ? `${config.plans[planKey]?.name || (planKey === 'bat' ? config.batRemediation.name : planKey)}${model?.exclusion === false ? ' (no exclusion)' : ''}` : '',
+    Plan: planKey ? `${config.plans[planKey]?.name || (planKey === 'bat' ? config.batRemediation.name : config.upsells?.[planKey]?.name || planKey)}${model?.exclusion === false ? ' (no exclusion)' : ''}` : '',
     Quote: model ? model.price.initial : '',
     Credit: model ? model.price.credit : '',
     Bonus: bonus ?? 0,
@@ -653,7 +665,7 @@ async function main() {
     const paid = d.action === 'quote' || !missing.length;
     rows.push(sheetRow({
       decision: d, post, model,
-      status: d.action === 'quote' ? 'quoted' : ['commercial', 'custom_quote'].includes(d.action) ? 'task for office' : 'quote request',
+      status: d.action === 'quote' ? 'quoted' : ['commercial', 'custom_quote', 'upsell'].includes(d.action) ? 'task for office' : 'quote request',
       counted: paid,
       reason: missingNote(missing, paid) || d.reason || (model?.request || d.action === 'quote_request' ? 'quote request' : ''),
       bonus: paid ? bonus : 0,
@@ -737,4 +749,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { answeredRows, batDraftMessage, groupTask, fitTaskTitle, textSendAt, taskDue, textNumbers, logBody, taskDescription, mergedRows, sheetPostId };
+module.exports = { sheetRow, answeredRows, batDraftMessage, groupTask, fitTaskTitle, textSendAt, taskDue, textNumbers, logBody, taskDescription, mergedRows, sheetPostId };

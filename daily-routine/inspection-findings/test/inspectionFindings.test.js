@@ -63,10 +63,12 @@ test('exclusion: assumed for rodent signs unless the tech says no; never for yar
 });
 
 test('bonus: every finding is paid, even on one quote; 1.5x on inspection / one-time visits', () => {
-  assert.deepEqual(pricing.bonusFor(['carpenter_bees', 'stinging_nest'], {}, config).perPlan, { signature: 3 });
-  assert.deepEqual(pricing.bonusFor(['exclusion_needed', 'yard_burrows'], {}, config).perPlan, { critter: 3 });
-  assert.equal(pricing.bonusFor(['rodent_droppings'], { visitCategory: '12504' }, config).total, 4.5);
-  assert.equal(pricing.bonusFor(['termites', 'rodent_droppings'], { visitCategory: 'GPCONETIME' }, config).total, 7);
+  // Version 2.0 bonuses (Daniel, Dec 7).
+  assert.deepEqual(pricing.bonusFor(['carpenter_bees', 'stinging_nest'], {}, config).perPlan, { signature: 6 });
+  assert.deepEqual(pricing.bonusFor(['exclusion_needed', 'yard_burrows'], {}, config).perPlan, { critter: 6 });
+  assert.equal(pricing.bonusFor(['rodent_droppings'], { visitCategory: '12504' }, config).total, 6);
+  assert.equal(pricing.bonusFor(['termites', 'rodent_droppings'], { visitCategory: 'GPCONETIME' }, config).total, 14);
+  assert.deepEqual(pricing.bonusFor(['moisture_over_20', 'fungi_mold', 'standing_water'], {}, config).perPlan, { encapsulation: 10 });
 });
 
 test('parsePost reads both post formats', () => {
@@ -312,14 +314,14 @@ test('a merged post gets its own sheet row: its findings, its bonus, no second q
   const [row] = mergedRows({ decision: merged, model: m, posts: [post, other], config });
   assert.equal(row['Post ID'], '2.2:critter');
   assert.equal(row.Tech, 'Aaron W');
-  assert.equal(row.Bonus, 1);
+  assert.equal(row.Bonus, 4);
   assert.equal(row.Quote, '');
   assert.equal(row.Status, 'quoted');
   assert.match(row.Finding, /burrows/);
   assert.match(row.Notes, /same quote as post 1\.1/);
   // Dec 4: a sent quote pays even with missing steps; the sheet notes the tip.
   const [tip] = mergedRows({ decision: { ...merged, alsoPosts: [{ ts: '2.2', findings: ['yard_burrows'], missingSteps: ['wide photo'] }] }, model: m, posts: [post, other], config });
-  assert.deepEqual([tip.Bonus, tip.Counted], [1, 'yes']);
+  assert.deepEqual([tip.Bonus, tip.Counted], [4, 'yes']);
   assert.match(tip.Notes, /bonus paid; tip for next time: wide photo/);
   const [noBonus] = mergedRows({ decision: { ...merged, action: 'commercial', alsoPosts: [{ ts: '2.2', findings: ['yard_burrows'], missingSteps: ['wide photo'] }] }, model: m, posts: [post, other], config });
   assert.deepEqual([noBonus.Bonus, noBonus.Counted], [0, 'no']);
@@ -429,7 +431,7 @@ test('bat quotes are drafts until Daniel replies "approve" in the thread', () =>
   assert.deepEqual(Q.checkDecision(approved, yes, config), []);
   assert.match(Q.checkDecision({ ...approved, bat: { ...approved.bat, approvedPrice: 1595 } }, yes, config).join(), /\$1495 Daniel approved/);
   const m = Q.quoteModel(approved, yes, config, { today: '2026-11-11' });
-  assert.deepEqual([m.initial, m.credit, m.recurring, m.bonus], ['$1,495', '$250', false, 4.5]); // $3, 1.5x on a One Time Service visit
+  assert.deepEqual([m.initial, m.credit, m.recurring, m.bonus], ['$1,495', '$250', false, 6]); // $4 (v2.0 droppings), 1.5x on a One Time Service visit
   assert.match(Q.checkDecision({ ...d, bat: { stories: 2 } }, batPost, config).join(), /bat\.sqft/);
 });
 
@@ -584,4 +586,34 @@ test("route check: each tech's customers today with an open quote, minus the pla
   assert.equal(msgs[0].channel, aaron); // a DM from Daniel to the tech
   assert.deepEqual(msgs[0].customers.map((c) => c.customerId), ['1']); // 2: getting TermiteShield today; 3: expired; 4: not sent
   assert.match(msgs[0].text, /Pat Sample1, 1 Test Ln: TermiteShield \$399 \(quoted Nov 20, open until Feb 18\)/);
+});
+
+// Version 2.0 (Daniel, Dec 7): encapsulation findings book an in-person
+// visit (action "upsell"), no plan covers them, 180 days between.
+test('encapsulation findings: action upsell, any plan or Catchy Club, not twice in 180 days', () => {
+  const up = { ts: '1.1', action: 'upsell', findings: ['moisture_over_20', 'standing_water'], plan: 'encapsulation', found: ['x'] };
+  assert.deepEqual(Q.checkDecision(up, post, config), []);
+  const club = { ...post, checks: { covered: { signature: 'Catchy Club', critter: 'Catchy Club', termite: 'Catchy Club' }, catchyClub: true, priorOfferPlans: [] } };
+  assert.deepEqual(Q.checkDecision(up, club, config), []);
+  assert.match(Q.checkDecision({ ...up, action: 'quote' }, post, config).join(' '), /use action "upsell"/);
+  assert.match(Q.checkDecision({ ...up, plan: undefined }, post, config).join(' '), /upsell needs "plan"/);
+  assert.match(Q.checkDecision({ ...up, findings: ['termites'], plan: 'termite' }, post, config).join(' '), /only for encapsulation/);
+  const repeat = { ...post, checks: { covered: {}, priorOfferPlans: ['encapsulation'] } };
+  assert.match(Q.checkDecision(up, repeat, config).join(' '), /already sent to the office.*180 days/);
+  const rows = [
+    { 'Customer ID': '42', Status: 'task for office', 'Visit date': '2026-08-01', 'Post ID': '9.9:encapsulation' },
+    { 'Customer ID': '42', Status: 'task for office', 'Visit date': '2026-05-01', 'Post ID': '8.8:encapsulation' },
+  ];
+  const { here } = openOffers({ offers: [], sheetRows: rows, customerId: '42', postTs: '5.5', today: '2026-12-07', test: false, visitAddress: null, upsells: config.upsells });
+  assert.deepEqual(here.map((o) => [o.plan, o.quoted, o.until]), [['encapsulation', '2026-08-01', '2027-01-28']]);
+});
+
+test('upsell task and sheet row', () => {
+  const { groupTask, sheetRow } = require('../send');
+  const up = { ts: '1.1', action: 'upsell', findings: ['fungi_mold'], plan: 'encapsulation', found: ['Mold on the crawl space joists.'] };
+  const { title, description } = groupTask([{ decision: up, post, model: null, results: {}, action: 'upsell', sentAtMs: 0 }], { test: false });
+  assert.equal(title, 'Book Encapsulation visit (inspection finding) — Pat Sample');
+  assert.match(description, /book an in-person visit/);
+  const row = sheetRow({ decision: up, post, status: 'task for office', counted: true, bonus: 3, config });
+  assert.deepEqual([row.Plan, row.Finding, row['Post ID']], ['Crawl space encapsulation (in-person visit)', 'Fungi/mold', '1.1:encapsulation']);
 });

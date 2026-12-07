@@ -81,7 +81,7 @@ together for a few days, aiming to go live the week of Nov 9, 2026.
 - The poster (Slack user mapped to a Briostack employee) had an appointment
   at that customer that day. Open question: how many days late to accept.
 - Single-family home or business. Apartments and mobile homes don't count.
-- The finding is one of the seven qualifying findings below.
+- The finding is one of the qualifying findings below (version 2.0 since Dec 7).
 - **Coverage check**: the customer doesn't already have an active plan that
   covers it (techs sometimes don't know, e.g. a Critter plan they weren't
   servicing that day). Catchy Club customers are skipped entirely. If it's
@@ -94,29 +94,43 @@ together for a few days, aiming to go live the week of Nov 9, 2026.
   until <date>."
 - The photos actually show what the tech described.
 - Businesses: no automatic price (commercial is custom). Make a task for
-  Steve B to price it; no message to the customer; the tech still earns the
-  bonus.
+  Steve B to price it; no message to the customer; the tech still ## The qualifying findings (version 2.0, Daniel Dec 7, 2026)
 
-## The seven qualifying findings
-
-| Finding | Plan | Bonus |
+| Finding | Leads to | Bonus |
 |---|---|---|
-| Signs of termites (damage or activity) | Carolina TermiteShield | $4 |
-| Rodent or wildlife droppings in attic, crawl space or home | HomeShield Critter Control | $3 |
-| Carpenter bee burrows | HomeShield Signature | $2 |
-| Exclusion needed (a specific gap a mouse could fit through, about pencil width or more) | HomeShield Critter Control | $2 |
-| Wood or siding touching the ground | Carolina TermiteShield | $2 |
-| Wasp, hornet or yellow jacket nest | HomeShield Signature | $1 |
-| Mole, vole or groundhog burrows in the yard | HomeShield Critter Control (no exclusion) | $1 |
+| Hornet nest (wasp and yellow jacket nests still count) | HomeShield Signature quote | $2 |
+| Carpenter bees | HomeShield Signature quote | $4 |
+| Droppings: rodent, wildlife or bats | HomeShield Critter Control quote (Daniel's plan: an in-person visit later to sell upgraded exclusion, not built yet) | $4 |
+| Mole, vole or groundhog burrows | HomeShield Critter Control quote (no exclusion) | $4 |
+| Signs of termites | Carolina TermiteShield quote | $10 |
+| Wood to ground | Carolina TermiteShield quote | $2 |
+| Moisture over 20% | Encapsulation: in-person upsell visit (office task) | $4 |
+| Signs of fungi or mold | Encapsulation: in-person upsell visit (office task) | $3 |
+| Standing water | Encapsulation: in-person upsell visit (office task) | $3 |
+| Exclusion needed (kept from v1, not on the v2.0 list) | HomeShield Critter Control quote | $2 |
+| Bats: bat droppings fall under droppings (Daniel, Dec 7); bats seen or heard count too | Bat Remediation quote (Daniel approves) | $4 |
 | Quote request: the customer asked or mentioned it, no photos needed (Nov 11) | (whatever they asked for) | $2 flat |
+
+Encapsulation is new in v2.0: no plan covers it (Catchy Club and plan
+customers still count), there's no price, and the same home can't be sent
+to the office again for 180 days (`config.upsells`). The other findings
+keep the 90-day rule (an open inspection findings quote for the same plan).
+
+The daily summary DMs each tech their stops every morning with the
+findings they can still post at each one (`daily-summary/tech-route.js`).
+
+The v1 amounts (Nov 6 to Dec 6) were termites $4, droppings $3, carpenter
+bees $2, exclusion $2, wood to ground $2, stinging nest $1, burrows $1.
+
+d for) | $2 flat |
 
 - Leads from an **Inspection / Consultation (12501)** or **One Time Service
   (12504)** visit pay **1.5x** (extra-thorough inspections on those visits).
 - **One quote per customer per plan, every finding paid** (Nov 10):
-  carpenter bees plus a wasp nest is one Signature quote, even when they
-  came in separate posts, and the tech is paid for both ($2 + $1). Same for
-  TermiteShield and Critter Control (an entry point plus yard burrows is
-  one Critter quote with exclusion, $2 + $1). A merged post gets its own
+  carpenter bees plus a hornet nest is one Signature quote, even when they
+  came in separate posts, and the tech is paid for both ($4 + $2 in
+  v2.0). Same for TermiteShield and Critter Control (an entry point plus
+  yard burrows is one Critter quote with exclusion, $2 + $4). A merged post gets its own
   sheet row (its findings and bonus, "same quote as post ..."); the price
   stays on the first post's row only.
   A finding posted after the quote already went out (offer still open)
@@ -341,7 +355,7 @@ leads; set a real minimum after 2-3 weeks of data.
   through that our normal exclusion work can fix: in scope, not
   unreasonably small or big, and fixing it actually helps the customer.
 - **Bats** (rare, 5-10 jobs a year): any evidence (seen, heard,
-  droppings) earns the $3 bonus, even with thin photos (Nov 10). Since
+  droppings) earns the droppings bonus ($3 until Dec 6, $4 in v2.0), even with thin photos (Nov 10). Since
   Nov 11 they get a **Bat Remediation quote** (finding `bats`, plan
   `bat`), Critter Control or not:
   - One charge, no monthly fee, covers the 1-year bat-free guarantee.
