@@ -1,17 +1,18 @@
 #!/usr/bin/env node
 // Cancel form, part 1: the office created a Cancel Request task. Texts the
-// customer their one-time link to the cancel page and logs it.
+// customer their one-time link to the cancel page from the office number,
+// emails it from office@ too, and logs it.
 //
 //   node daily-routine/cancel-flow/start.js --payload $S/payload.json --out $S [--dry-run]
 //
-// Writes $S/start.json: { status, ... } and prints it. status:
-//   sent           link texted (or, in test mode, texted to the test phone)
+// Writes $S/start.json: { status, text, email, ... } and prints it. status:
+//   sent           the text and/or the email went out (test mode: to the test phone/email)
 //   skipped        not a cancel task (wrong group/assignee, or not open)
 //   already_sent   this task's link went out before (Communications entry)
 //   no_customer    no customer on the task: noted on the task, nothing sent
 //   no_plans       customer has no active plan to cancel: noted on the task
-//   no_phone       no textable number: link written on the task for the office
-//   text_failed    Textable refused: link written on the task for the office
+//   no_contact     no textable number and no email: link written on the task
+//   send_failed    text and email both failed: link written on the task
 // --dry-run reads everything and builds the text and page data, but saves,
 // sends and writes nothing.
 require('../lead-followup/lib/proxy');
@@ -25,6 +26,9 @@ const { textablePhone } = require('../src/callReview/systemTasks');
 const cal = require('../src/callReview/calendar');
 const rules = require('./lib/rules');
 const drive = require('./lib/drive');
+const google = require('../lead-followup/lib/google');
+
+const LOGO = path.join(__dirname, '..', 'lead-followup', 'assets', 'logo-email.png');
 
 const config = JSON.parse(fs.readFileSync(path.join(__dirname, 'config.json'), 'utf8'));
 const content = JSON.parse(fs.readFileSync(path.join(__dirname, 'content.json'), 'utf8'));
@@ -88,32 +92,62 @@ async function main() {
 
   if (!dry) await drive.saveRecord(config.driveFolderName, token, snapshot);
 
-  if (!phone) {
-    const note = await noteOnTask(`${rules.PREFIX} No textable number.`, `Send the customer this cancel link by email (expires ${expires}): ${url}`);
-    return out({ status: 'no_phone', ...base, note });
+  const email = rules.emailOf(customer);
+  if (!phone && !email) {
+    const note = await noteOnTask(`${rules.PREFIX} No textable number or email.`, `Get the customer this cancel link (expires ${expires}): ${url}`);
+    return out({ status: 'no_contact', ...base, note });
   }
-  const to = config.testMode ? config.testPhone : `+1${phone.phone10}`;
-  const body = config.testMode ? `TEST for (${phone.phone10.slice(0, 3)}) ${phone.phone10.slice(3, 6)}-${phone.phone10.slice(6)}:\n${message}` : message;
-  let textResult = 'not sent (dry run)';
-  if (!dry) {
-    const creds = textableCredentials();
-    if (!creds) throw new Error('missing TEXTABLE_ACCOUNT_UID / TEXTABLE_API_TOKEN');
-    textResult = await createTextableClient(creds).send({ to, from: config.textFrom, message: body });
+
+  // Text (office number) and email (office@), each when we have it.
+  const text = { to: null, result: phone ? 'not sent (dry run)' : 'no textable number' };
+  if (phone) {
+    text.to = config.testMode ? config.testPhone : `+1${phone.phone10}`;
+    const body = config.testMode ? `TEST for (${phone.phone10.slice(0, 3)}) ${phone.phone10.slice(3, 6)}-${phone.phone10.slice(6)}:\n${message}` : message;
+    if (!dry) {
+      const creds = textableCredentials();
+      text.result = creds ? await createTextableClient(creds).send({ to: text.to, from: config.textFrom, message: body }).catch((e) => `failed: ${e.message}`) : 'failed: missing Textable credentials';
+    }
   }
-  if (!dry && textResult !== 'sent') {
-    const note = await noteOnTask(`${rules.PREFIX} The cancel link text didn't go out (${textResult}).`, `Text or email the customer this link (expires ${expires}): ${url}`);
-    return out({ status: 'text_failed', ...base, to, textResult, note });
+  const mail = { to: null, result: email ? 'not sent (dry run)' : 'no email' };
+  if (email) {
+    mail.to = config.testMode ? config.testEmail : email.address;
+    const m = rules.linkEmail({ firstName: snapshot.page.firstName, url, signerFirst: signer, hours: config.linkHours });
+    if (!dry) {
+      mail.result = await google
+        .sendMail({
+          fromName: signer ? `${signer} at Catchy Pest Solutions` : 'Catchy Pest Solutions',
+          fromEmail: config.senderEmail,
+          to: mail.to,
+          subject: config.testMode ? `TEST for ${email.address}: ${m.subject}` : m.subject,
+          text: m.text,
+          html: m.html,
+          inline: [{ cid: 'catchy-logo', filename: 'catchy-pest-solutions.png', mimeType: 'image/png', data: fs.readFileSync(LOGO) }],
+        })
+        .then(() => 'sent', (e) => `failed: ${e.message}`);
+    }
   }
-  if (!dry) {
-    await brio.createCommunication(customerId, {
-      subject: rules.sentMarker(taskId),
-      content: `${config.testMode ? `TEST MODE: sent to the test phone ${to}, not the customer.\n` : ''}Texted to ${to}${signer ? `, signed ${signer}` : ''}. Link expires ${expires}.\n\n${message}`,
-      communicationTypeId: 'SMS',
-      date: cal.easternIso(nowMs),
-      ...(rules.contactMethodFor(comms, phone.contactMethodId) ? { contactMethods: [{ contactMethodId: rules.contactMethodFor(comms, phone.contactMethodId) }] } : {}),
-    });
+  const sent = { text, email: mail };
+  if (dry) return out({ status: 'sent', ...base, ...sent });
+  if (text.result !== 'sent' && mail.result !== 'sent') {
+    const note = await noteOnTask(`${rules.PREFIX} The cancel link didn't go out (text: ${text.result}; email: ${mail.result}).`, `Get the customer this link (expires ${expires}): ${url}`);
+    return out({ status: 'send_failed', ...base, ...sent, note });
   }
-  return out({ status: 'sent', ...base, to, textResult });
+  const lines = [
+    config.testMode ? 'TEST MODE: sent to the test phone/email, not the customer.' : null,
+    `Text: ${text.result}${text.to ? ` (${text.to})` : ''}. Email: ${mail.result}${mail.to ? ` (${mail.to})` : ''}.`,
+    `${signer ? `Signed ${signer}. ` : ''}Link expires ${expires}.`,
+    '',
+    message,
+  ].filter((x) => x !== null);
+  const cmId = rules.contactMethodFor(comms, text.result === 'sent' ? phone.contactMethodId : email?.contactMethodId);
+  await brio.createCommunication(customerId, {
+    subject: rules.sentMarker(taskId),
+    content: lines.join('\n'),
+    communicationTypeId: text.result === 'sent' ? 'SMS' : 'EMAIL_COMMUNICATION',
+    date: cal.easternIso(nowMs),
+    ...(cmId ? { contactMethods: [{ contactMethodId: cmId }] } : {}),
+  });
+  return out({ status: 'sent', ...base, ...sent });
 }
 
 main().catch((err) => {

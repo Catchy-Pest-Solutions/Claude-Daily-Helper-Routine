@@ -9,6 +9,7 @@ const rules = require('../lib/rules');
 const config = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'config.json'), 'utf8'));
 const content = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'content.json'), 'utf8'));
 const live = { ...config, testMode: false };
+const testing = { ...config, testMode: true };
 const TODAY = '2026-12-07';
 
 function svc(over = {}) {
@@ -241,7 +242,7 @@ test('formResults: saves name the offer and what to do', () => {
 
 test('formResults: test mode goes to Daniel, marked TEST', () => {
   const snap = snapshot([svc()]);
-  const r = rules.formResults({ raw: { token: snap.token, serviceId: '501', reason: 'price', accepted: 'better', offers: ['prepay', 'better'] }, snapshot: snap, customer, nowMs, config });
+  const r = rules.formResults({ raw: { token: snap.token, serviceId: '501', reason: 'price', accepted: 'better', offers: ['prepay', 'better'] }, snapshot: snap, customer, nowMs, config: testing });
   assert.strictEqual(r.task.employeeId, '12883');
   assert.match(r.task.title, /^TEST Cancel form/);
   assert.match(r.slack, /^\[TEST\]/);
@@ -261,4 +262,21 @@ test('contactMethodFor: the "Unknown" method first, else the fallback', () => {
   assert.strictEqual(rules.contactMethodFor([{ contactMethods: [{ contactMethodType: 'UNKNOWN', contactMethodId: 7 }] }], 3), '7');
   assert.strictEqual(rules.contactMethodFor([], 3), '3');
   assert.strictEqual(rules.contactMethodFor([], null), null);
+});
+
+test('linkEmail: same words as the text, a button, escaped', () => {
+  const m = rules.linkEmail({ firstName: 'Sarah', url: 'https://catchypestsolutions.com/cancel/?t=abc', signerFirst: 'Shelley', hours: 24 });
+  assert.strictEqual(m.subject, 'Your link to cancel or change your service');
+  assert.match(m.text, /^Hi Sarah,/);
+  assert.match(m.text, /expires in 24 hours/);
+  assert.match(m.html, /href="https:\/\/catchypestsolutions\.com\/cancel\/\?t=abc"/);
+  assert.match(m.html, /Open the form/);
+  assert.match(m.html, /Shelley, Catchy Pest Solutions/);
+  assert.match(rules.linkEmail({ firstName: null, url: 'u', signerFirst: null, hours: 24 }).text, /^Hi,[\s\S]*\nCatchy Pest Solutions\n/);
+});
+
+test('emailOf: only a real-looking address', () => {
+  assert.deepStrictEqual(rules.emailOf({ primaryEmail: { address: ' a@b.co ', contactMethodId: 5 } }), { address: 'a@b.co', contactMethodId: '5' });
+  assert.strictEqual(rules.emailOf({ primaryEmail: { address: 'none' } }), null);
+  assert.strictEqual(rules.emailOf({}), null);
 });

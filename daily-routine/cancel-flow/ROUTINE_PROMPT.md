@@ -6,7 +6,7 @@ holds one JSON payload with an `event`:
 
 - `"cancel_task"`: the office created (or changed) a Briostack task in the
   **Cancel Request** group or assigned to **Claude AI**. Text the customer
-  their cancel link (Part A).
+  their cancel link and email it to them (Part A).
 - `"cancel_form_submitted"`: the customer finished the form. Hand the
   results to the office (Part B).
 
@@ -31,8 +31,8 @@ write to the customer and never invent an offer, price or promise.
 - Never print secrets or raw API responses. Never write customer data into
   the repo. Never commit, push or edit repo files. Never change
   `config.json` (`testMode` included).
-- **Test mode** (`config.json` `"testMode": true`): `start.js` texts the
-  link to the test phone, labelled TEST, and `finish.js` assigns the results
+- **Test mode** (`config.json` `"testMode": true`): `start.js` sends the
+  link to the test phone and test email, labelled TEST, and `finish.js` assigns the results
   task to Daniel instead of Steve B. Do everything else exactly as live.
 - Slack DMs go to Daniel only (`danielSlackUserId` in `config.json`).
 
@@ -51,11 +51,11 @@ It prints one status (also in `$S/start.json`):
 |---|---|
 | `skipped` | Not a cancel task (other group, closed, or not found). Stop. No Slack. |
 | `already_sent` | The link for this task already went out. Stop. No Slack. |
-| `sent` | Done. No Slack. |
+| `sent` | Done (the text, the email, or both went out; `text.result` / `email.result` say which). No Slack. |
 | `no_customer` | The task has no customer. The script asked the office on the task to pick one; the link goes out when they do. Stop. No Slack. |
 | `no_plans` | The customer has no active plan to cancel (noted on the task). Slack Daniel one line: name, customer ID, task ID. |
-| `no_phone` | No textable number. The link is written on the task for the office to email. Slack Daniel one line. |
-| `text_failed` | Textable refused (`textResult` says why; `opted_out` means they texted STOP). The link is on the task. Slack Daniel one line with the reason. |
+| `no_contact` | No textable number and no email. The link is written on the task for the office. Slack Daniel one line. |
+| `send_failed` | The text and the email both failed (`text.result`, `email.result` say why; `opted_out` means they texted STOP). The link is on the task. Slack Daniel one line with the reasons. |
 | error (non-zero exit) | Slack Daniel the first line of the error, stop. Don't retry by hand. |
 
 ## Part B: `cancel_form_submitted` — results to the office

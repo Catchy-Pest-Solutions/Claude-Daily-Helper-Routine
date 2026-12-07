@@ -17,7 +17,8 @@ keep the customer, and hands the office a finished task either way
    monthly price, prepay price, $50 fee yes/no), saves it in office@'s
    Drive folder **AI Cancel Form Links** as `<token>.json`, texts the
    customer `catchypestsolutions.com/cancel/?t=<token>` from the office
-   number, signed by whoever created the task, and logs it on the
+   number and emails it from office@ (whichever they have, both usually),
+   signed by whoever created the task, and logs it on the
    Communications tab (`[AI TASK] Cancel form sent (task N)`). The link
    works for 24 hours.
 4. **Customer** opens the WordPress page (`wordpress/cancel-page.html`),

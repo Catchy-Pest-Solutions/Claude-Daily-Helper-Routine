@@ -165,6 +165,37 @@ function linkText({ firstName, url, signerFirst, hours }) {
   return `${hi} your link to cancel or change your service with us: ${url}\nYour service stays active until you finish the form. The link expires in ${hours} hours.${sign}`;
 }
 
+// A usable primary email, or null.
+function emailOf(customer) {
+  const e = customer?.primaryEmail;
+  const address = String(e?.address || '').trim();
+  return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(address) ? { address, contactMethodId: e.contactMethodId ? String(e.contactMethodId) : null } : null;
+}
+
+const htmlEsc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// The email that goes out with the text: same words, a button, the logo
+// (inline image cid "catchy-logo").
+function linkEmail({ firstName, url, signerFirst, hours }) {
+  const hi = firstName ? `Hi ${firstName},` : 'Hi,';
+  const sign = signerFirst ? `${signerFirst}, Catchy Pest Solutions` : 'Catchy Pest Solutions';
+  const subject = 'Your link to cancel or change your service';
+  const text = [hi, '', `Here's your link to cancel or change your service with us:`, url, '', `Your service stays active until you finish the form. The link expires in ${hours} hours.`, '', sign, '(828) 263-4804'].join('\n');
+  const html = `<!doctype html><html><body style="margin:0;padding:0;background:#EEF1EE">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#EEF1EE"><tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:16px;font-family:Arial,Helvetica,sans-serif;color:#0E120E">
+<tr><td style="padding:24px 28px 8px"><img src="cid:catchy-logo" alt="Catchy Pest Solutions" height="44" style="display:block;height:44px;width:auto"></td></tr>
+<tr><td style="padding:8px 28px 0;font-size:16px;line-height:1.5">
+<p style="margin:0 0 12px">${htmlEsc(hi)}</p>
+<p style="margin:0 0 20px">Here's your link to cancel or change your service with us.</p>
+<p style="margin:0 0 20px"><a href="${htmlEsc(url)}" style="display:inline-block;background:#0B7A06;color:#ffffff;text-decoration:none;font-weight:bold;padding:14px 26px;border-radius:12px">Open the form</a></p>
+<p style="margin:0 0 20px;font-size:14px;color:#3E473F">Your service stays active until you finish the form. The link expires in ${hours} hours.</p>
+<p style="margin:0 0 4px">${htmlEsc(sign)}</p>
+<p style="margin:0 0 24px"><a href="tel:+18282634804" style="color:#0B7A06;text-decoration:none">(828) 263-4804</a></p>
+</td></tr></table></td></tr></table></body></html>`;
+  return { subject, text, html };
+}
+
 // ---------- the finished form ----------
 
 const REASONS = {
@@ -388,5 +419,5 @@ function nextBusinessDayIso(nowMs) {
 module.exports = {
   OPEN, DONE, PREFIX, REASONS, OFFERS,
   planKey, cancellablePlans, earlyCancelFee, buildSnapshot, isCancelTask, sentMarker, doneMarker,
-  linkUrl, linkText, firstNameOf, contactMethodFor, normalizeSubmission, formResults, parsePayload, confirmationText, nextBusinessDayIso, holidayList, monthYear,
+  linkUrl, linkText, linkEmail, emailOf, firstNameOf, contactMethodFor, normalizeSubmission, formResults, parsePayload, confirmationText, nextBusinessDayIso, holidayList, monthYear,
 };

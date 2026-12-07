@@ -38,7 +38,7 @@ th { font-size: 9pt; text-transform: uppercase; letter-spacing: .05em; color: #5
 
 <div class="flow">
   <div><b>1. You</b>create a Cancel Request task</div>
-  <div><b>2. Claude</b>texts the customer their link</div>
+  <div><b>2. Claude</b>texts and emails the customer their link</div>
   <div><b>3. Customer</b>fills out the form (link works 24 hours)</div>
   <div><b>4. Claude</b>texts them a confirmation</div>
   <div><b>5. Steve B</b>gets a task with the next steps</div>
@@ -51,8 +51,8 @@ th { font-size: 9pt; text-transform: uppercase; letter-spacing: .05em; color: #5
 <ol>
   <li>In Briostack, create a task for the customer (<b>For Customer or Lead</b>).</li>
   <li>Set <b>Assign Group: Cancel Request</b> <i>or</i> <b>Assign To: Claude AI</b>. Either one is enough. Any task type and title is fine.</li>
-  <li>Save. Within a few minutes the customer gets a text from our office number with their link, signed with <b>your first name</b>.</li>
-  <li>Tell the customer: <i>"You'll get a text from us in a few minutes with a short form. Your service stays active until you finish it."</i></li>
+  <li>Save. Within a few minutes the customer gets a text from our office number and an email from office@ with their link, signed with <b>your first name</b>.</li>
+  <li>Tell the customer: <i>"You'll get a text and an email from us in a few minutes with a short form. Your service stays active until you finish it."</i></li>
 </ol>
 </div>
 <p class="muted">You'll see it on the Communications tab as "[AI TASK] Cancel form sent". When the customer finishes, the Cancel Request task closes itself.</p>
@@ -105,7 +105,7 @@ th { font-size: 9pt; text-transform: uppercase; letter-spacing: .05em; color: #5
 <table>
   <tr><th>What happened</th><th>What to do</th></tr>
   <tr><td class="k">Forgot to pick the customer</td><td>Claude adds a note to the task. Pick the customer and save, and the link goes out.</td></tr>
-  <tr><td class="k">No mobile number, or the text didn't go through</td><td>The link is written on the task. Email it to the customer.</td></tr>
+  <tr><td class="k">No mobile number and no email, or neither went through</td><td>The link is written on the task. Get it to the customer another way.</td></tr>
   <tr><td class="k">The link expired (24 hours)</td><td>Create a new Cancel Request task. A new link goes out.</td></tr>
   <tr><td class="k">No active plan</td><td>Claude notes it on the task. Nothing is sent.</td></tr>
   <tr><td class="k">More than one plan</td><td>The form shows all of them. After the first, there's a small "Cancel another service" link.</td></tr>
