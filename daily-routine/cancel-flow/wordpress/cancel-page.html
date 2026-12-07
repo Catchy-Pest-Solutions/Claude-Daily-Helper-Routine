@@ -166,11 +166,11 @@
         '<p class="small">' + ICON.info + '<span>Your service stays active until you finish this form.</span></p></div>';
     },
     service: function () {
-      return progress('33%') + '<div class="stack"><p class="step">Step 1 of 3</p><h1>' + (st.done.length ? 'Which other service?' : 'Which service?') + '</h1>' +
+      return progress('33%') + '<div class="stack"><p class="step">Step 1 of 3</p><h1>' + (st.done.length ? 'Which other service would you like to cancel?' : 'Which service would you like to cancel?') + '</h1>' +
         plans().map(function (p) {
           return '<div class="card" style="gap:10px"><div class="stack" style="gap:4px"><h2>' + esc(p.name) + '</h2>' + (p.address ? '<p class="small" style="font-size:14px;align-items:center">' + ICON.pin + esc(p.address) + '</p>' : '') + '</div>' +
             '<div class="stack" style="gap:6px;border-top:1px solid #EEF1EE;padding-top:10px">' + (p.covers || []).map(function (c) { return '<div class="check">' + ICON.check + '<span>' + esc(c) + '</span></div>'; }).join('') + '</div>' +
-            '<button class="ghost" data-act="pickService" data-v="' + esc(p.serviceId) + '">Choose this service</button></div>';
+            '<button class="ghost" data-act="pickService" data-v="' + esc(p.serviceId) + '">Cancel this service</button></div>';
         }).join('') + (st.done.length ? '' : back('go:welcome')) + '</div>';
     },
     reason: function () {
