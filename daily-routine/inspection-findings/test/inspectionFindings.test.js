@@ -431,7 +431,7 @@ test('bat quotes are drafts until Daniel replies "approve" in the thread', () =>
   assert.deepEqual(Q.checkDecision(approved, yes, config), []);
   assert.match(Q.checkDecision({ ...approved, bat: { ...approved.bat, approvedPrice: 1595 } }, yes, config).join(), /\$1495 Daniel approved/);
   const m = Q.quoteModel(approved, yes, config, { today: '2026-11-11' });
-  assert.deepEqual([m.initial, m.credit, m.recurring, m.bonus], ['$1,495', '$250', false, 4.5]); // $3, 1.5x on a One Time Service visit
+  assert.deepEqual([m.initial, m.credit, m.recurring, m.bonus], ['$1,495', '$250', false, 6]); // $4 (v2.0 droppings), 1.5x on a One Time Service visit
   assert.match(Q.checkDecision({ ...d, bat: { stories: 2 } }, batPost, config).join(), /bat\.sqft/);
 });
 
