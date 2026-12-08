@@ -792,3 +792,14 @@ test('booked: "collect signature on next appointment" on live booked services on
   assert.strictEqual(calls, before);
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('skipped category: Remediation & Specialty Services gets no follow-up, by ID or name (Daniel, Dec 8)', () => {
+  const skip = require('../config.json').skipCategories;
+  const payload = (r) => JSON.stringify({ resource: { customerId: '20002', serviceId: '22100', ...r }, event: 'WHEVENT_SERVICE_CREATE' });
+  assert.strictEqual(lead.skippedCategory(payload({ serviceCategoryId: '12509', serviceCategoryName: 'Remediation & Specialty Services ' }), skip), 'Remediation & Specialty Services');
+  assert.ok(lead.skippedCategory(payload({ serviceCategoryId: 12509 }), skip));
+  assert.ok(lead.skippedCategory({ serviceCategoryName: 'Remediation and Specialty  Services' }, skip));
+  assert.strictEqual(lead.skippedCategory(payload({ serviceCategoryId: '12508', serviceCategoryName: 'Quote - TermiteShield ' }), skip), null);
+  assert.strictEqual(lead.skippedCategory(JSON.stringify({ resource: { customerId: '19999' }, event: 'WHEVENT_CUSTOMER_CREATE' }), skip), null);
+  assert.strictEqual(lead.skippedCategory(payload({ serviceCategoryId: '12509' }), []), null);
+});
