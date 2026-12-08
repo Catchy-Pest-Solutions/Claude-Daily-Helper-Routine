@@ -179,6 +179,15 @@ For someone nobody has really talked with yet, a quote that can't be priced from
 - Signature: "[Rep]\nCatchy Pest Solutions\n(828) 263-4804"
 - No prices, discounts, card or PDF.
 
+### Existing customer adding a service (Dec 8)
+
+They already know us. No welcome, no pleasantries, no company intro: thank them for adding it and get to the point.
+
+> Hi Tom, it's Shelley from Catchy Pest. Thanks for adding termite protection! Your first treatment is set for Thursday. Keep an eye out for an email to e-sign the service agreement. Text me here with any questions.
+
+- Email (booked): subject "Your TermiteShield is set, Tom." One short paragraph: thanks for adding it, the date, the attached summary, and to watch for the e-sign email. Then "Just reply to this email or text me at (828) 263-4804." and the signature.
+- Unbooked (a quote on their account): the same shape as an unbooked text, minus the personal opener: the option(s) and price, what it covers in a few words, the either/or close and the quick reply.
+
 ---
 
 ## 9. Never

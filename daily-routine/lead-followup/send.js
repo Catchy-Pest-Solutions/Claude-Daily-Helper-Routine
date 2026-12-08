@@ -60,11 +60,14 @@ const SCRATCHED = new Set(['CSC_SCRATCH', 'CSC_CANCELLED', 'CSC_CANCELED']);
 // Booked customers (Daniel, Dec 1): turn on "collect signature on next
 // appointment" for each live booked service (not scratched, not a quote or
 // Leads Marketing), so the technician gets the service agreement signed at
-// the first visit if the e-sign email hasn't been signed. Never throws.
-async function requestSignature(brio, customerId, notBookedCategories = []) {
+// the first visit if the e-sign email hasn't been signed. With serviceIds
+// (plan.serviceIds, from lead.json), only those services: an existing
+// customer's older plans are left alone. Never throws.
+async function requestSignature(brio, customerId, notBookedCategories = [], serviceIds = null) {
   try {
     const quote = new Set(notBookedCategories.map((c) => String(c).trim().toLowerCase()));
-    const services = (await brio.getServices(customerId)).filter((s) => !SCRATCHED.has(s.statusId) && !s.cancelDate && !quote.has(String(s.serviceCategoryName || '').trim().toLowerCase()));
+    const only = Array.isArray(serviceIds) && serviceIds.length ? new Set(serviceIds.map(String)) : null;
+    const services = (await brio.getServices(customerId)).filter((s) => !SCRATCHED.has(s.statusId) && !s.cancelDate && !quote.has(String(s.serviceCategoryName || '').trim().toLowerCase()) && (!only || only.has(String(s.serviceId))));
     if (!services.length) return 'skipped (no booked service)';
     let set = 0;
     for (const s of services) {
@@ -404,7 +407,7 @@ async function run(argv, deps = {}) {
         result.document = `failed: ${err.message}`;
       }
     }
-    if (plan.booked === true) result.signature = test ? 'skipped (test mode)' : await requestSignature(brio, plan.customerId, config.notBookedCategories);
+    if (plan.booked === true) result.signature = test ? 'skipped (test mode)' : await requestSignature(brio, plan.customerId, config.notBookedCategories, plan.serviceIds);
   }
   if (contactDone) result.contact = await contactDone;
   return result;

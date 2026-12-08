@@ -41,6 +41,91 @@ function customerIdFromPayload(payload) {
   return walk(obj, 0);
 }
 
+// The service a WHEVENT_SERVICE_CREATE payload is about (Daniel, Dec 8,
+// 2026: the routine fires on a new service, for new and existing customers).
+// From resource.serviceId, else the resource-uri ".../services/123". Null
+// for a customer-create payload.
+function serviceIdFromPayload(payload) {
+  const obj = typeof payload === 'string' ? safeParse(payload) : payload;
+  const text = typeof payload === 'string' ? payload : JSON.stringify(payload || {});
+  const event = String(obj?.event || '');
+  if (obj && !/SERVICE/i.test(event) && !/"serviceId"/.test(text)) return null;
+  const direct = obj?.resource?.serviceId ?? obj?.serviceId;
+  if (/^\d+$/.test(String(direct ?? ''))) return String(direct);
+  const m = /resource-uri\\?"?\s*:\s*\\?"[^"]*\/services\/(\d+)/.exec(text);
+  if (m) return m[1];
+  if (/SERVICE/i.test(event) && /^\d+$/.test(String(obj?.resource?.id ?? ''))) return String(obj.resource.id);
+  return null;
+}
+
+// The webhook event name, e.g. "WHEVENT_SERVICE_CREATE", or null.
+function eventFromPayload(payload) {
+  const obj = typeof payload === 'string' ? safeParse(payload) : payload;
+  return obj?.event ? String(obj.event) : null;
+}
+
+// Services created together are one booking (a plan plus a quote, two
+// plans): everything created from BATCH_MS before the triggering service on.
+const BATCH_MS = 30 * 60000;
+
+// Which services this run is about. For a service-create payload: the live
+// services created from 30 minutes before the triggering service on (the
+// triggering one always included). For a customer-create payload: every
+// live service (the old behaviour). `others` is the rest of the account
+// (any status but scratched), which tells whether this is an existing
+// customer adding a service.
+function splitServices(services, triggerId) {
+  const live = services.filter((s) => !SCRATCHED.has(s.statusId) && !s.cancelDate);
+  if (!triggerId) return { batch: live, others: [] };
+  const trigger = services.find((s) => String(s.serviceId) === String(triggerId));
+  const t = Date.parse(trigger?.createdDate);
+  const inBatch = (s) => String(s.serviceId) === String(triggerId) || (Number.isFinite(t) && Date.parse(s.createdDate) >= t - BATCH_MS);
+  return {
+    batch: live.filter(inBatch),
+    others: services.filter((s) => !inBatch(s) && s.statusId !== 'CSC_SCRATCH'),
+  };
+}
+
+// An existing customer: the account has another real (not quote, not Leads
+// Marketing) service outside this batch, past or present. Returns the
+// account summary for lead.json.
+function accountInfo(others, notBookedCategories) {
+  const notBooked = new Set(notBookedCategories.map((c) => c.trim().toLowerCase()));
+  const list = others.map((s) => ({
+    category: clean(s.serviceCategoryName),
+    status: s.statusId,
+    active: !SCRATCHED.has(s.statusId) && !s.cancelDate,
+    quote: notBooked.has(clean(s.serviceCategoryName).toLowerCase()),
+    createdAt: s.createdDate || null,
+  }));
+  const real = list.filter((s) => !s.quote);
+  const since = real.map((s) => Date.parse(s.createdAt)).filter(Number.isFinite);
+  return {
+    existingCustomer: real.length > 0,
+    customerSince: since.length ? cal.easternIso(Math.min(...since)).slice(0, 10) : null,
+    otherServices: list,
+  };
+}
+
+// The One Time Service credit (Daniel, Dec 8, 2026: commission is 4% of what
+// is left after it). When a plan is booked on an account with a One Time
+// Service from the last UPGRADE_CREDIT_DAYS, the $247 goes toward the plan.
+// If the new service's own discount is already at least that much, the
+// credit is taken to be in the price already. Returns the credit in dollars
+// or 0.
+const UPGRADE_CREDIT_DAYS = 120;
+function upgradeCredit(service, others, nowMs) {
+  if (/one time service/i.test(service.category || '') || !(Number(service.initialAmount) > 0)) return 0;
+  const prior = (others || [])
+    .filter((o) => /one time service/i.test(clean(o.serviceCategoryName)) && !SCRATCHED.has(o.statusId) && Number(o.initialAmount) > 0)
+    .filter((o) => nowMs - Date.parse(o.createdDate) <= UPGRADE_CREDIT_DAYS * 86400000)
+    .sort((a, b) => Date.parse(b.createdDate) - Date.parse(a.createdDate))[0];
+  if (!prior) return 0;
+  const credit = Math.round(Number(prior.initialAmount) - (Number(prior.initialDiscount) || 0));
+  if ((Number(service.discountAmount) || 0) >= credit) return 0;
+  return Math.min(credit, Number(service.initialAmount));
+}
+
 // Who created the record, from the payload's "initiator-uri"
 // (".../rest/v1/employees/16195"). Returns the employee ID or null.
 function initiatorFromPayload(payload) {
@@ -104,7 +189,12 @@ function creationMs(dateAcquired, services, appointments) {
   return times.length ? Math.min(...times) : null;
 }
 
-const alreadySent = (comms) => comms.some((m) => clean(m.subject).startsWith(LOG_PREFIX) || clean(m.content).startsWith(LOG_PREFIX));
+// A follow-up already logged on the Communications tab. With sinceMs (a
+// service-create run: the triggering service's creation), only entries from
+// then on count, so an existing customer's earlier follow-up doesn't block a
+// new service's.
+const alreadySent = (comms, sinceMs = null) =>
+  comms.some((m) => (clean(m.subject).startsWith(LOG_PREFIX) || clean(m.content).startsWith(LOG_PREFIX)) && (sinceMs == null || !(Date.parse(m.date) < sinceMs - 60000)));
 
 // "11:00:00" -> "11 AM", "13:30:00" -> "1:30 PM"
 function clock(t) {
@@ -165,8 +255,10 @@ function servicesInfo(services, appointments, notBookedCategories, details = {})
       appointmentDay: next?.appointmentDate ? dayLabel(next.appointmentDate) : null,
       timeWindow: next ? timeWindow(next) : null,
       createdAt: s.createdDate || null,
+      serviceId: String(s.serviceId),
       // Booked initial fee in dollars (net of the service's discount), for the commission kudos.
       initialAmount: isQuote ? null : net,
+      discountAmount: Number(s.initialDiscount) || 0,
       salesRep: salesRep(detail) || salesRep(s),
       initialInstructions: instructions.initial,
       regularInstructions: instructions.regular,
@@ -209,7 +301,8 @@ function salesRep(s) {
 // payroll/config.json so the estimate matches Thursday's payroll. Payroll
 // pays it once the first visit is completed. Returns null when nothing
 // counts. services: lead.json services (with salesRep and initialAmount).
-function commissionEstimate({ services, createdBy }, payroll) {
+// others/nowMs: the rest of the account, for the One Time Service credit.
+function commissionEstimate({ services, createdBy, others = [], nowMs = Date.now() }, payroll) {
   const norm = (s) => String(s || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
   const never = new Set([...(payroll.noCommissionCategories || []), ...(payroll.excludedCategories || [])].map(norm));
   const reps = payroll.officeReps || [];
@@ -220,9 +313,13 @@ function commissionEstimate({ services, createdBy }, payroll) {
     const rep = findRep(s.salesRep) || (createdBy?.person ? findRep({ employeeId: createdBy.employeeId, name: createdBy.name }) : null);
     const key = rep ? rep.id : `unknown:${s.salesRep?.name || ''}`;
     if (!byRep.has(key)) byRep.set(key, { rep, repName: rep?.first || s.salesRep?.name || null, services: [] });
-    const amount = Math.round(Number(s.initialAmount) * payroll.officeRate * 100) / 100;
-    byRep.get(key).services.push({ category: s.category, initialFee: Number(s.initialAmount), commission: amount });
+    const credit = upgradeCredit(s, others, nowMs);
+    const base = Number(s.initialAmount) - credit;
+    if (!(base > 0)) continue;
+    const amount = Math.round(base * payroll.officeRate * 100) / 100;
+    byRep.get(key).services.push({ category: s.category, initialFee: Number(s.initialAmount), ...(credit ? { oneTimeCredit: credit } : {}), commission: amount });
   }
+  for (const [k, v] of byRep) if (!v.services.length) byRep.delete(k);
   if (!byRep.size) return null;
   return {
     rate: payroll.officeRate,
@@ -276,7 +373,9 @@ function staffName(ext, config) {
 // message in, else whoever at the office created the record. Only office
 // staff sign. Returns { name, reason } or null. A short outbound main call
 // can be a voicemail greeting, so it reads "called them", not "talked".
-function pickSigner({ main, mainStaff, calls = [], voicemails = [], createdBy }, config) {
+// For a service added to an existing account with no call, the service's
+// primary sales rep (salesRepName, an office first name) signs last.
+function pickSigner({ main, mainStaff, calls = [], voicemails = [], createdBy, salesRepName = null }, config) {
   if (mainStaff) return { name: mainStaff, reason: main?.direction === 'outbound' ? 'called them (main call)' : 'took their call (main call)' };
   const latest = (list) => [...list].sort((a, b) => b.at - a.at)[0];
   const callback = latest(calls.filter((c) => c.direction === 'outbound' && staffName(c.agent, config)).map((c) => ({ at: c.startMs, name: staffName(c.agent, config) })));
@@ -285,6 +384,7 @@ function pickSigner({ main, mainStaff, calls = [], voicemails = [], createdBy },
   if (box) return { name: box.name, reason: 'their voicemail went to this mailbox' };
   const office = new Set(Object.values(config.staff).map((x) => x.name));
   if (createdBy?.person && office.has(createdBy.name)) return { name: createdBy.name, reason: 'created the record' };
+  if (salesRepName && office.has(salesRepName)) return { name: salesRepName, reason: "the service's sales rep" };
   return null;
 }
 
@@ -353,7 +453,13 @@ module.exports = {
   LOG_PREFIX,
   SCRATCHED,
   customerIdFromPayload,
+  serviceIdFromPayload,
+  eventFromPayload,
   initiatorFromPayload,
+  BATCH_MS,
+  splitServices,
+  accountInfo,
+  upgradeCredit,
   customerInfo,
   pickMobile,
   formatAddress,

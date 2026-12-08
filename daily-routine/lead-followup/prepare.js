@@ -3,11 +3,15 @@
 //
 //   node prepare.js --payload $S/payload.json --out $S
 //
-// Reads the Briostack webhook payload, then checks every 2 minutes (stopping
+// Reads the Briostack webhook payload (WHEVENT_SERVICE_CREATE since Dec 8,
+// 2026, for new and existing customers; WHEVENT_CUSTOMER_CREATE still
+// works), then checks every 2 minutes (stopping
 // by 9 minutes) until the customer's call transcript is in and a service is
 // on the record. Writes $S/lead.json (and $S/transcript.txt) and prints
 // exactly one status line:
-//   already_sent | no_call | no_contact | waiting | ready | error: ...
+//   already_sent | service_removed | no_call | no_contact | waiting | ready | error: ...
+// A service-create run is about the triggering service and any created with
+// it (lead.BATCH_MS); the rest of the account is listed as otherServices.
 //
 // Run it again with the same --out to keep waiting: it remembers the ATS
 // feed position and run count in $S/prepare-state.json. A re-run after a
@@ -69,8 +73,8 @@ async function main() {
   const now = () => Date.now() + clockOffset;
 
   const rawPayload = fs.readFileSync(args.payload, 'utf8');
-  const customerId = lead.customerIdFromPayload(rawPayload);
-  if (!customerId) throw new Error('payload has no customer ID');
+  const triggerServiceId = lead.serviceIdFromPayload(rawPayload);
+  const event = lead.eventFromPayload(rawPayload);
   const initiatorId = lead.initiatorFromPayload(rawPayload);
 
   const statePath = path.join(out, 'prepare-state.json');
@@ -83,6 +87,9 @@ async function main() {
 
   const env = requireEnv(['ATS_USERNAME', 'ATS_PASSWORD']);
   const brio = createBriostack();
+  let customerId = lead.customerIdFromPayload(rawPayload);
+  if (!customerId && triggerServiceId) customerId = String((await brio.getServiceById(triggerServiceId))?.customerId || '') || null;
+  if (!customerId) throw new Error('payload has no customer ID');
   const ats = createAtsClient({ username: env.ATS_USERNAME, password: env.ATS_PASSWORD, customerId: officeConfig.atsCustomerId });
 
   const writeLead = (data) => {
@@ -110,25 +117,35 @@ async function main() {
     return state.createdBy;
   }
 
+  // An office first name ("Steve") for a service's sales rep, by Briostack employee ID.
+  const officeName = (rep) => (rep?.employeeId && Object.values(officeConfig.staff).find((x) => String(x.briostackEmployeeId) === String(rep.employeeId))?.name) || null;
+
   async function check() {
     const nowMs = now();
     const customer = await brio.getCustomer(customerId);
     if (!customer || !customer.customerId) throw new Error(`customer ${customerId} not found in Briostack`);
     const info = lead.customerInfo({ ...customer, customerId: customer.customerId || customerId });
 
-    const comms = await brio.listCommunications(customerId);
-    if (lead.alreadySent(comms)) return { status: 'already_sent', info };
-
     const [services, appointments] = [await brio.getServices(customerId), await brio.getAppointments(customerId)];
-    // Each live service's detail record: the office's initial and regular
+    // A service-create run is anchored on the triggering service: its
+    // creation time stands in for the record's, and only follow-ups logged
+    // since then count as already sent.
+    const trigger = triggerServiceId ? services.find((x) => String(x.serviceId) === triggerServiceId) || null : null;
+    const triggerMs = trigger ? Date.parse(trigger.createdDate) : NaN;
+    if (trigger && (lead.SCRATCHED.has(trigger.statusId) || trigger.cancelDate)) return { status: 'service_removed', info };
+
+    const comms = await brio.listCommunications(customerId);
+    if (lead.alreadySent(comms, Number.isFinite(triggerMs) ? triggerMs : null)) return { status: 'already_sent', info };
+
+    const { batch, others } = lead.splitServices(services, triggerServiceId);
+    const account = triggerServiceId ? lead.accountInfo(others, config.notBookedCategories) : { existingCustomer: false, customerSince: null, otherServices: [] };
+    // Each service's detail record: the office's initial and regular
     // instructions and the primary sales rep (re-read every check, since the
     // rep may still be typing them).
     const details = {};
-    for (const s of services.filter((x) => !lead.SCRATCHED.has(x.statusId) && !x.cancelDate)) {
-      details[s.serviceId] = await brio.getService(customerId, s.serviceId).catch(() => null);
-    }
-    const svc = lead.servicesInfo(services, appointments, config.notBookedCategories, details);
-    const createdMs = lead.creationMs(customer.dateAcquired, services, appointments) ?? nowMs;
+    for (const s of batch) details[s.serviceId] = await brio.getService(customerId, s.serviceId).catch(() => null);
+    const svc = lead.servicesInfo(batch, appointments, config.notBookedCategories, details);
+    const createdMs = Number.isFinite(triggerMs) ? triggerMs : lead.creationMs(customer.dateAcquired, services, appointments) ?? nowMs;
     info.createdAt = cal.easternIso(createdMs);
 
     // Every call with this customer's number, in or out, from the 24 hours
@@ -249,7 +266,8 @@ async function main() {
     for (const c of recent) {
       if (main && c.id !== main.id && !transcripts.has(c.id) && nowMs - c.endMs < OTHER_CALL_WAIT_MS) waitingFor.push(`the transcript of the ${cal.formatTime(c.startMs)} call`);
     }
-    if (!svc.services.length) waitingFor.push('a service on the record');
+    if (triggerServiceId && !trigger) waitingFor.push(`service ${triggerServiceId} on the record`);
+    else if (!svc.services.length) waitingFor.push('a service on the record');
     if (waitForBooked && !svc.booked) waitingFor.push('a booked service (re-check)');
 
     const mainT = main ? transcripts.get(main.id) : null;
@@ -267,6 +285,11 @@ async function main() {
     const { contactMethodIds, phones10, ...customerOut } = info;
     const data = {
       customer: customerOut,
+      trigger: { event, serviceId: triggerServiceId },
+      ...account,
+      // The services this follow-up is about (send.js turns on "collect
+      // signature" for these only).
+      serviceIds: svc.services.map((x) => x.serviceId),
       services: svc.services,
       booked: svc.booked,
       commercial: svc.commercial,
@@ -278,8 +301,8 @@ async function main() {
       ...(voicemailError ? { voicemailError } : {}),
       transcript,
       createdBy,
-      commission: lead.commissionEstimate({ services: svc.services, createdBy }, payrollConfig),
-      signer: lead.pickSigner({ main, mainStaff: staff, calls: allCalls, voicemails, createdBy }, officeConfig),
+      commission: lead.commissionEstimate({ services: svc.services, createdBy, others, nowMs }, payrollConfig),
+      signer: lead.pickSigner({ main, mainStaff: staff, calls: allCalls, voicemails, createdBy, salesRepName: officeName(svc.services.find((x) => x.serviceId === triggerServiceId)?.salesRep || svc.services[0]?.salesRep) }, officeConfig),
       schedule: (({ textSendAt, closeDays }) => ({ textSendAt, closeDays }))(
         schedule(Date.now(), { createdByStaff: Boolean(createdBy?.person), quiet: config.textQuietHours }),
       ),

@@ -13,9 +13,12 @@
  * Behaviour:
  * - Always answers Briostack with a plain 200 "ok", even when it ignores or
  *   fails to forward a delivery, so Briostack doesn't pile up retries.
- * - Dedupes: the same body, or the same customer ID, is forwarded at most
- *   once per 6 hours (the /fire endpoint has no idempotency key, and
- *   Briostack may resend when it doesn't like the web app's redirect).
+ * - Dedupes: the same body is forwarded at most once per 6 hours (the /fire
+ *   endpoint has no idempotency key, and Briostack may resend when it
+ *   doesn't like the web app's redirect). The same customer ID at most once
+ *   per 20 minutes (Dec 8, 2026: the webhook fires on each new service;
+ *   services entered together are one run, and the routine reads them all,
+ *   but a service added later, like a quote lead booking, gets its own).
  * - A forward that fails (network error, 429, 5xx) is queued and retried by
  *   a one-off trigger a minute later, up to 5 times. If it never gets
  *   through, the dedupe entry is cleared so a Briostack retry can. Every
@@ -23,6 +26,7 @@
  */
 
 var DEDUPE_SECONDS = 6 * 60 * 60; // CacheService maximum
+var CUSTOMER_DEDUPE_SECONDS = 20 * 60;
 var MAX_TEXT = 65000; // /fire accepts up to 65,536 characters
 var MAX_ATTEMPTS = 5;
 
@@ -52,7 +56,7 @@ function doPost(e) {
       return ok_();
     }
     cache.put(bodyKey, '1', DEDUPE_SECONDS);
-    if (customerKey) cache.put(customerKey, '1', DEDUPE_SECONDS);
+    if (customerKey) cache.put(customerKey, '1', CUSTOMER_DEDUPE_SECONDS);
   } finally {
     lock.releaseLock();
   }
