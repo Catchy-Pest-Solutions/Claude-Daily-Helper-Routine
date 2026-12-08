@@ -115,6 +115,21 @@ function initiatorFromPayload(payload) {
   return m ? m[1] : null;
 }
 
+// The skipped category (config.skipCategories) a service or service-create
+// payload is in, or null. Matched by category ID, or by name ignoring case,
+// spacing and "&" vs "and" (Daniel, Dec 8, 2026: Remediation & Specialty
+// Services gets no follow-up).
+function skippedCategory(source, skipCategories) {
+  const obj = typeof source === 'string' ? safeParse(source) : source;
+  const s = obj?.resource && typeof obj.resource === 'object' ? obj.resource : obj;
+  if (!s || !Array.isArray(skipCategories) || !skipCategories.length) return null;
+  const norm = (x) => String(x || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
+  const id = String(s.serviceCategoryId ?? '').trim();
+  const name = norm(s.serviceCategoryName);
+  const hit = skipCategories.find((c) => (id && String(c.id) === id) || (name && norm(c.name) === name));
+  return hit ? hit.name || String(hit.id) : null;
+}
+
 function safeParse(s) {
   try {
     return JSON.parse(s);
@@ -441,6 +456,7 @@ module.exports = {
   serviceIdFromPayload,
   eventFromPayload,
   initiatorFromPayload,
+  skippedCategory,
   BATCH_MS,
   splitServices,
   accountInfo,

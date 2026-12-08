@@ -9,7 +9,7 @@
 // by 9 minutes) until the customer's call transcript is in and a service is
 // on the record. Writes $S/lead.json (and $S/transcript.txt) and prints
 // exactly one status line:
-//   already_sent | service_removed | no_call | no_contact | waiting | ready | error: ...
+//   skipped_category | already_sent | service_removed | no_call | no_contact | waiting | ready | error: ...
 // A service-create run is about the triggering service and any created with
 // it (lead.BATCH_MS); the rest of the account is listed as otherServices.
 //
@@ -82,6 +82,14 @@ async function main() {
   const event = lead.eventFromPayload(rawPayload);
   const initiatorId = lead.initiatorFromPayload(rawPayload);
 
+  // Categories that never get a follow-up (config.skipCategories, e.g.
+  // Remediation & Specialty Services): stop before any API call.
+  if (lead.skippedCategory(rawPayload, config.skipCategories)) {
+    fs.writeFileSync(path.join(out, 'lead.json'), `${JSON.stringify({ status: 'skipped_category', category: lead.skippedCategory(rawPayload, config.skipCategories), customer: { id: lead.customerIdFromPayload(rawPayload) } }, null, 2)}\n`);
+    finish('skipped_category');
+    return;
+  }
+
   const statePath = path.join(out, 'prepare-state.json');
   const state = readJson(statePath, { runs: 0, feedCursor: null, feedStartMs: null, comms: {}, feed: {} });
   state.voicemails = state.voicemails || {};
@@ -138,6 +146,7 @@ async function main() {
     const trigger = triggerServiceId ? services.find((x) => String(x.serviceId) === triggerServiceId) || null : null;
     const triggerMs = trigger ? Date.parse(trigger.createdDate) : NaN;
     if (trigger && (lead.SCRATCHED.has(trigger.statusId) || trigger.cancelDate)) return { status: 'service_removed', info };
+    if (trigger && lead.skippedCategory(trigger, config.skipCategories)) return { status: 'skipped_category', info };
 
     const comms = await brio.listCommunications(customerId);
     if (lead.alreadySent(comms, Number.isFinite(triggerMs) ? triggerMs : null)) return { status: 'already_sent', info };
