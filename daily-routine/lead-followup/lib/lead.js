@@ -107,25 +107,6 @@ function accountInfo(others, notBookedCategories) {
   };
 }
 
-// The One Time Service credit (Daniel, Dec 8, 2026: commission is 4% of what
-// is left after it). When a plan is booked on an account with a One Time
-// Service from the last UPGRADE_CREDIT_DAYS, the $247 goes toward the plan.
-// If the new service's own discount is already at least that much, the
-// credit is taken to be in the price already. Returns the credit in dollars
-// or 0.
-const UPGRADE_CREDIT_DAYS = 120;
-function upgradeCredit(service, others, nowMs) {
-  if (/one time service/i.test(service.category || '') || !(Number(service.initialAmount) > 0)) return 0;
-  const prior = (others || [])
-    .filter((o) => /one time service/i.test(clean(o.serviceCategoryName)) && !SCRATCHED.has(o.statusId) && Number(o.initialAmount) > 0)
-    .filter((o) => nowMs - Date.parse(o.createdDate) <= UPGRADE_CREDIT_DAYS * 86400000)
-    .sort((a, b) => Date.parse(b.createdDate) - Date.parse(a.createdDate))[0];
-  if (!prior) return 0;
-  const credit = Math.round(Number(prior.initialAmount) - (Number(prior.initialDiscount) || 0));
-  if ((Number(service.discountAmount) || 0) >= credit) return 0;
-  return Math.min(credit, Number(service.initialAmount));
-}
-
 // Who created the record, from the payload's "initiator-uri"
 // (".../rest/v1/employees/16195"). Returns the employee ID or null.
 function initiatorFromPayload(payload) {
@@ -259,6 +240,8 @@ function servicesInfo(services, appointments, notBookedCategories, details = {})
       // Booked initial fee in dollars (net of the service's discount), for the commission kudos.
       initialAmount: isQuote ? null : net,
       discountAmount: Number(s.initialDiscount) || 0,
+      // The first appointment's price (the office takes a One Time Service or WDIR credit off it by hand).
+      appointmentPrice: isQuote || !real[0] || real[0].price == null || real[0].price === '' || !Number.isFinite(Number(real[0].price)) ? null : Number(real[0].price),
       salesRep: salesRep(detail) || salesRep(s),
       initialInstructions: instructions.initial,
       regularInstructions: instructions.regular,
@@ -301,25 +284,27 @@ function salesRep(s) {
 // payroll/config.json so the estimate matches Thursday's payroll. Payroll
 // pays it once the first visit is completed. Returns null when nothing
 // counts. services: lead.json services (with salesRep and initialAmount).
-// others/nowMs: the rest of the account, for the One Time Service credit.
-function commissionEstimate({ services, createdBy, others = [], nowMs = Date.now() }, payroll) {
+// The base is the first appointment's price when it has one (Daniel, Dec 8,
+// 2026: the office takes a One Time Service or WDIR credit off that price by
+// hand, so it's what's left after the credit), else the service's initial
+// fee.
+function commissionEstimate({ services, createdBy }, payroll) {
   const norm = (s) => String(s || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
   const never = new Set([...(payroll.noCommissionCategories || []), ...(payroll.excludedCategories || [])].map(norm));
   const reps = payroll.officeReps || [];
   const findRep = (r) => (r?.employeeId && reps.find((x) => String(x.id) === String(r.employeeId))) || (r?.name && reps.find((x) => [x.fullName, x.first, x.name].some((n) => n && norm(n) === norm(r.name)))) || null;
   const byRep = new Map();
   for (const s of services || []) {
-    if (!s.booked || never.has(norm(s.category)) || !(Number(s.initialAmount) > 0)) continue;
+    const appt = s.appointmentPrice == null || s.appointmentPrice === '' ? null : Number(s.appointmentPrice);
+    const base = Number.isFinite(appt) ? appt : Number(s.initialAmount);
+    if (!s.booked || never.has(norm(s.category)) || !(base > 0)) continue;
     const rep = findRep(s.salesRep) || (createdBy?.person ? findRep({ employeeId: createdBy.employeeId, name: createdBy.name }) : null);
     const key = rep ? rep.id : `unknown:${s.salesRep?.name || ''}`;
     if (!byRep.has(key)) byRep.set(key, { rep, repName: rep?.first || s.salesRep?.name || null, services: [] });
-    const credit = upgradeCredit(s, others, nowMs);
-    const base = Number(s.initialAmount) - credit;
-    if (!(base > 0)) continue;
     const amount = Math.round(base * payroll.officeRate * 100) / 100;
-    byRep.get(key).services.push({ category: s.category, initialFee: Number(s.initialAmount), ...(credit ? { oneTimeCredit: credit } : {}), commission: amount });
+    const fee = Number(s.initialAmount) || null;
+    byRep.get(key).services.push({ category: s.category, initialFee: fee, ...(fee && base < fee ? { appointmentPrice: base } : {}), commission: amount });
   }
-  for (const [k, v] of byRep) if (!v.services.length) byRep.delete(k);
   if (!byRep.size) return null;
   return {
     rate: payroll.officeRate,
@@ -459,7 +444,6 @@ module.exports = {
   BATCH_MS,
   splitServices,
   accountInfo,
-  upgradeCredit,
   customerInfo,
   pickMobile,
   formatAddress,

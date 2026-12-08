@@ -301,7 +301,7 @@ async function main() {
       ...(voicemailError ? { voicemailError } : {}),
       transcript,
       createdBy,
-      commission: lead.commissionEstimate({ services: svc.services, createdBy, others, nowMs }, payrollConfig),
+      commission: lead.commissionEstimate({ services: svc.services, createdBy }, payrollConfig),
       signer: lead.pickSigner({ main, mainStaff: staff, calls: allCalls, voicemails, createdBy, salesRepName: officeName(svc.services.find((x) => x.serviceId === triggerServiceId)?.salesRep || svc.services[0]?.salesRep) }, officeConfig),
       schedule: (({ textSendAt, closeDays }) => ({ textSendAt, closeDays }))(
         schedule(Date.now(), { createdByStaff: Boolean(createdBy?.person), quiet: config.textQuietHours }),

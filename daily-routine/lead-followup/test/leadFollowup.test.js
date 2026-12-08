@@ -91,7 +91,7 @@ test('services: a real service is booked, with its appointment day and arrival w
   assert.deepStrictEqual(r.services[0], {
     category: 'Carolina TermiteShield', booked: true, commercial: false, status: 'CSC_PENDING', price: '$797', discount: '$50', recurringPrice: '$29',
     appointmentDate: '2026-10-27', appointmentDay: 'Tuesday, Oct 27', timeWindow: '11 AM–1 PM', createdAt: null,
-    serviceId: '2', initialAmount: 797, discountAmount: 50, salesRep: null, initialInstructions: null, regularInstructions: null,
+    serviceId: '2', initialAmount: 797, discountAmount: 50, appointmentPrice: null, salesRep: null, initialInstructions: null, regularInstructions: null,
   });
   assert.strictEqual(lead.timeWindow({ arrivalFrom: '08:00:00', arrivalThru: '10:30:00' }), '8–10:30 AM');
 });
@@ -173,17 +173,16 @@ test('already sent: a service-create run only counts follow-ups logged since its
   assert.strictEqual(lead.alreadySent([{ subject: '[AI FOLLOW-UP] Text', date: '2026-12-08T14:25:00-05:00' }], since), true);
 });
 
-test('commission: a plan booked after a One Time Service pays 4% of what is left after the $247 credit', () => {
+test('commission: a credit the office took off the first appointment lowers the base', () => {
   const payroll = { officeRate: 0.04, officeReps: [{ id: '16195', first: 'Shelley', fullName: 'Shelley Heaton', slack: 'U_SH' }] };
-  const now = Date.parse('2026-12-08T14:00:00-05:00');
-  const others = [{ serviceCategoryName: 'One Time Service', statusId: 'CSC_COMPLETE', initialAmount: 247, createdDate: '2026-11-20T10:00:00-05:00' }];
-  const plan = { category: 'HomeShield - Signature Pest Control', booked: true, initialAmount: 347, discountAmount: 50, salesRep: { employeeId: '16195' } };
-  const r = lead.commissionEstimate({ services: [plan], others, nowMs: now }, payroll);
-  assert.deepStrictEqual(r.reps[0].services, [{ category: 'HomeShield - Signature Pest Control', initialFee: 347, oneTimeCredit: 247, commission: 4 }]);
-  // Credit already taken off the service (its discount covers it): no second credit.
-  assert.strictEqual(lead.commissionEstimate({ services: [{ ...plan, initialAmount: 150, discountAmount: 247 }], others, nowMs: now }, payroll).reps[0].total, 6);
-  // A One Time Service from last spring is too old to credit.
-  assert.strictEqual(lead.upgradeCredit(plan, [{ ...others[0], createdDate: '2026-04-01T10:00:00-04:00' }], now), 0);
+  const plan = { category: 'HomeShield - Signature Pest Control', booked: true, initialAmount: 347, salesRep: { employeeId: '16195' } };
+  // One Time Service credit: the office changed the initial appointment to $100.
+  assert.deepStrictEqual(lead.commissionEstimate({ services: [{ ...plan, appointmentPrice: 100 }] }, payroll).reps[0].services, [{ category: 'HomeShield - Signature Pest Control', initialFee: 347, appointmentPrice: 100, commission: 4 }]);
+  // No credit: the appointment carries the full fee.
+  assert.strictEqual(lead.commissionEstimate({ services: [{ ...plan, appointmentPrice: 347 }] }, payroll).reps[0].total, 13.88);
+  // No appointment price: the service's fee. Fully credited ($0): no kudos.
+  assert.strictEqual(lead.commissionEstimate({ services: [{ ...plan, appointmentPrice: null }] }, payroll).reps[0].total, 13.88);
+  assert.strictEqual(lead.commissionEstimate({ services: [{ ...plan, appointmentPrice: 0 }] }, payroll), null);
 });
 
 test('signer: a service added with no call is signed by its sales rep when nobody else fits', () => {

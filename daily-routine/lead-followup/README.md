@@ -24,8 +24,9 @@ office's `initialServiceInstructions` / `regularServiceInstructions` (notes
 from the call; they also stand in for a transcript that hasn't come in) and
 the primary sales rep. A main category with an appointment on the schedule
 counts as booked, and a booked customer's sales rep gets a Slack DM with
-4% of the initial fee as an estimated commission (less a One Time Service
-credit when a plan follows one within 120 days; `lead.json` `commission`;
+4% of the initial fee as an estimated commission (on the first
+appointment's price, which the office lowers by hand for a One Time Service
+or WDIR credit; `lead.json` `commission`;
 rate, reps and excluded categories come from `payroll/config.json`, so new
 office reps added there get it too; Daniel is never DMed).
 
