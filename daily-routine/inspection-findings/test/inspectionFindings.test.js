@@ -532,6 +532,19 @@ test('an open quote for the customer\'s other house does not block this one (Nov
   assert.deepEqual(here.map((o) => [o.source, o.plan]), [['briostack', 'signature'], ['sheet', 'termite']]);
 });
 
+test('an old Text log with no address takes the house from its Email log (Dec 8)', () => {
+  const aspen = { address: '39 Great Aspen Way', city: 'Black Mountain' };
+  const entry = (subject, more) => parseOfferLog({ subject, content: `Plan key: termite\nCredit good through: 2027-02-22\nQuote date: 2026-11-24\nLead: 7.1:termite\n${more}` });
+  const text = entry('[INSPECTION FINDINGS] Text', '');
+  const email = entry('[INSPECTION FINDINGS] Email', 'Subject: What I found at 54 Hyder Ln\n');
+  assert.equal(text.address, null);
+  const { here, elsewhere } = openOffers({ offers: [text, email], sheetRows: [], customerId: '13570', postTs: '5.5', today: '2026-12-08', test: false, visitAddress: aspen });
+  assert.deepEqual(here, []);
+  assert.deepEqual(elsewhere.map((o) => o.address), ['54 Hyder Ln', '54 Hyder Ln']);
+  // A Text log with no Email sibling still counts at every house.
+  assert.equal(openOffers({ offers: [text], sheetRows: [], customerId: '13570', postTs: '5.5', today: '2026-12-08', test: false, visitAddress: aspen }).here.length, 1);
+});
+
 test('two houses of one customer: separate texts, emails and tasks (Nov 30)', () => {
   const at = (ts, street) => ({ ...post, ts, customer: { ...post.customer, id: '18288', street, serviceAddress: `${street}, Asheville, NC` } });
   const posts = [at('3.1', '21 Sleepy Hollow Dr'), at('3.2', '35 Azalea Dr'), at('3.3', '21 Sleepy Hollow Drive')];
