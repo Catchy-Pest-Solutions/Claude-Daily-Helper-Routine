@@ -28,11 +28,38 @@
 //   (openapi.json at /api-docs, checked Dec 1, 2026). The closest thing is a
 //   service's collectSignatureOnNextAppointment flag: the technician
 //   collects the signature at the next visit.
+// - Service instructions (Dec 8, 2026, tested on service 10002):
+//   initialServiceInstructions and regularServiceInstructions are only on a
+//   single GET customers/{id}/services/{sid}; the services lists leave them
+//   out. PATCH with just one of them changes only that field (204); line
+//   breaks are kept. Each must be 1-255 characters: "" and 256+ return 400
+//   "... size must be between 1 and 255", so they can't be cleared.
 // - Webhooks: GET/POST webhooks, PATCH webhooks/{id}; no DELETE. Needs a key
 //   whose user is an administrator.
 const { requireEnv } = require('./env');
 
 const BASE = 'https://catchypestsolutions.briostack.io/rest/v1/';
+
+const INSTRUCTIONS_MAX = 255;
+
+// { initial, regular } -> the PATCH body for a service's instructions. Only
+// the keys given are sent; a key left out keeps its saved text. Throws on an
+// empty or over-255 value (Briostack would answer 400) or when neither is given.
+function serviceInstructionsPatch({ initial, regular } = {}) {
+  const body = {};
+  for (const [key, field] of [['initial', 'initialServiceInstructions'], ['regular', 'regularServiceInstructions']]) {
+    const value = key === 'initial' ? initial : regular;
+    if (value === undefined) continue;
+    if (typeof value !== 'string') throw new Error(`${key} service instructions must be a string`);
+    if (!value.trim()) throw new Error(`${key} service instructions can't be empty (Briostack can't clear them)`);
+    if (value.length > INSTRUCTIONS_MAX) {
+      throw new Error(`${key} service instructions are ${value.length} characters; Briostack allows ${INSTRUCTIONS_MAX}`);
+    }
+    body[field] = value;
+  }
+  if (!Object.keys(body).length) throw new Error('Give initial and/or regular service instructions');
+  return body;
+}
 
 function createBriostack({ apiKey = requireEnv(['BRIOSTACK_API_KEY']).BRIOSTACK_API_KEY, baseUrl = process.env.BRIOSTACK_BASE_URL || BASE, pauseMs = 1200, fetchImpl = fetch } = {}) {
   const base = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
@@ -84,6 +111,17 @@ function createBriostack({ apiKey = requireEnv(['BRIOSTACK_API_KEY']).BRIOSTACK_
     getService: (id, sid) => call('GET', `customers/${id}/services/${sid}`),
     // PATCH customers/{id}/services/{sid}: only the fields sent change (204).
     updateService: (id, sid, body) => call('PATCH', `customers/${id}/services/${sid}`, { json: body }),
+    // { initial, regular } from one service; null where none are saved.
+    getServiceInstructions: async (id, sid) => {
+      const svc = await call('GET', `customers/${id}/services/${sid}`);
+      return {
+        initial: svc?.initialServiceInstructions ?? null,
+        regular: svc?.regularServiceInstructions ?? null,
+      };
+    },
+    // Sets either or both; the other fields of the service are untouched.
+    setServiceInstructions: async (id, sid, { initial, regular } = {}) =>
+      call('PATCH', `customers/${id}/services/${sid}`, { json: serviceInstructionsPatch({ initial, regular }) }),
     getAppointments: (id) => list(`customers/${id}/appointments`),
     // Pages of 100 (the API's maximum limit).
     listCommunications: async (id) => {
@@ -178,4 +216,4 @@ function parseAtsCommunication(content) {
   return { summary, transcription, ext: ext ? Number(ext) : null, direction };
 }
 
-module.exports = { createBriostack, parseAtsCommunication };
+module.exports = { createBriostack, parseAtsCommunication, serviceInstructionsPatch, INSTRUCTIONS_MAX };

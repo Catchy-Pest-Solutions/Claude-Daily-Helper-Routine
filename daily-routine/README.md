@@ -86,6 +86,39 @@ These were unknowns going in; all confirmed against the real Briostack API
   excluded an out-of-window service and correctly flagged the
   `nextAppointmentDate` vs `recommendedDate` conflict on real data.
 
+# Service instructions (read and write)
+
+Each Briostack service has two instruction fields, `initialServiceInstructions`
+and `regularServiceInstructions` (the Initial and Regular Service Instructions
+on the service). Scripts read and set them through the shared client,
+`lead-followup/lib/briostack.js`:
+
+```js
+const { createBriostack } = require('./lead-followup/lib/briostack');
+const bs = createBriostack();
+await bs.getServiceInstructions(customerId, serviceId); // { initial, regular }, null where empty
+await bs.setServiceInstructions(customerId, serviceId, { regular: 'Exterior only\nGate code 1234' });
+```
+
+Tested against the live API on Dec 8, 2026 (Dan The Bug Man, customer 10004,
+service 10002; the original text was put back afterwards):
+
+- **Reading needs one call per service.** The fields are only on a single
+  `GET customers/{id}/services/{sid}`. `GET /services` and
+  `GET customers/{id}/services` leave them out entirely.
+- **Writing is `PATCH customers/{id}/services/{sid}`** with just the field(s)
+  to change. It returns 204, and every other field on the service (the other
+  instruction field, prices, schedule, address, contract) stays as it was;
+  only `modifiedDate` moves. Initial and regular can be set separately.
+- **Line breaks are kept** (`\n` in the JSON string).
+- **1-255 characters each.** An empty string and 256+ characters both return
+  400 `"... size must be between 1 and 255"`, and the saved text is left
+  alone. So instructions **can't be cleared** through the API; the closest is
+  overwriting with something short. `setServiceInstructions` checks this
+  before calling Briostack and throws instead (`serviceInstructionsPatch`
+  builds and checks the body). Leaving a key out keeps that field's text.
+- Tests: `lead-followup/test/serviceInstructions.test.js` (in `npm test`).
+
 # Daily call review
 
 Weekday noon routine: pulls the ATS call log since noon on the previous
