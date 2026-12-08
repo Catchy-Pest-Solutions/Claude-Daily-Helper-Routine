@@ -109,7 +109,7 @@ test('classifies calls and only flags misses nobody returned', () => {
     ...answered('a1', '09:05', '8285550101', 102),
     ...voicemail('v1', '09:30', '8285550102'), // Shelley calls back at 10:00
     ...outbound('o1', '10:00', 102, '8285550102'),
-    ...voicemail('v2', '13:30', '8285550103', '191'), // Steve at lunch, never returned
+    ...voicemail('v2', '13:10', '8285550103', '191'), // Steve at lunch, never returned
     ...menuHangup('m1', '10:15', '8285550104'), // caller gets through later
     ...answered('a2', '10:40', '8285550104', 103),
     ...menuHangup('m2', '18:30', '8285550105'), // after hours, texted back
@@ -625,6 +625,6 @@ test('winter shifts: Steve is off before 9:30, Shelley after 3:30, and busy time
   assert.match(officeContext(at('08:45'), [], cfg).label, /Shelley free, Steve off/);
   assert.match(officeContext(at('16:00'), [], cfg).label, /Shelley off, Steve free/);
   assert.match(officeContext(at('13:15'), [], cfg).label, /Shelley free, Steve lunch/);
-  assert.equal(availableMinutes(at('00:00'), at('23:59'), cfg.staff[102], cfg), 450); // 8:00-3:30
-  assert.equal(availableMinutes(at('00:00'), at('23:59'), cfg.staff[103], cfg), 390); // 9:30-5:00 minus lunch
+  assert.equal(availableMinutes(at('00:00'), at('23:59'), cfg.staff[102], cfg), 420); // 8:00-3:30 minus lunch
+  assert.equal(availableMinutes(at('00:00'), at('23:59'), cfg.staff[103], cfg), 420); // 9:30-5:00 minus lunch
 });

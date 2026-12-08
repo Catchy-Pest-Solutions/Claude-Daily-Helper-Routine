@@ -16,8 +16,8 @@ make sure a failure never goes unnoticed.
 ## Who's who
 
 - Daniel Wilde (owner), ext 101. Doesn't take calls. Slack user `U09LQDUPQTC`.
-- Steve, ext 103. Mostly new customers. Works 9:30 AM–5 PM, lunch about 1–2 PM.
-- Shelley, ext 102. Mostly current customers, helps with new ones. Works 8 AM–3:30 PM.
+- Steve, ext 103. Mostly new customers. Works 9:30 AM–5 PM, 30-minute lunch about 1–1:30 PM.
+- Shelley, ext 102. Mostly current customers, helps with new ones. Works 8 AM–3:30 PM, 30-minute lunch.
 - Office hours are 8 AM–5 PM Eastern, Monday to Friday (winter shifts above
   since Dec 2026).
 - Phone system: ATS (Voice for Pest). Callers press 1 for new customers
