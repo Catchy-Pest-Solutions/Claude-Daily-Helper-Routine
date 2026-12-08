@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Cancel form, part 2: the customer finished the form (the Apps Script
 // relay forwards { event: "cancel_form_submitted", token, answers }).
-// Creates the results task for Steve B, texts the customer a confirmation,
+// Creates the results task for Steve B (with the exact final bill on a cancel), texts the customer a confirmation,
 // logs the outcome on Communications, closes the Cancel Request task, and writes the account history the
 // routine summarizes into a task note (note.js).
 //
@@ -71,12 +71,16 @@ async function main() {
   const nowMs = Date.now();
   const customerId = String(snapshot.customerId);
   const customer = await brio.getCustomer(customerId);
-  const results = rules.formResults({ raw: parsed.answers, snapshot, customer, nowMs, config });
   const comms = await brio.listCommunications(customerId);
-  const base = { taskId: snapshot.taskId, customerId, serviceId: results.plan.serviceId, plan: results.plan.name, outcome: results.outcome, saved: results.saved, slack: results.slack };
+  const [services, appointments] = [await brio.getServices(customerId), await brio.getAppointments(customerId)];
+  // The plan's invoices for the final bill; null (bill says "check the
+  // invoices") if Briostack doesn't answer.
+  const serviceId = rules.normalizeSubmission(parsed.answers).serviceId;
+  const invoices = /^\d+$/.test(serviceId) ? await brio.listInvoices(`serviceId="${serviceId}"`).catch(() => null) : null;
+  const results = rules.formResults({ raw: parsed.answers, snapshot, customer, nowMs, config, appointments, invoices });
+  const base = { taskId: snapshot.taskId, customerId, serviceId: results.plan.serviceId, plan: results.plan.name, outcome: results.outcome, saved: results.saved, bill: results.bill, slack: results.slack };
   if (comms.some((c) => String(c.subject || '').includes(results.communication.subject))) return out({ status: 'already_done', ...base });
 
-  const [services, appointments] = [await brio.getServices(customerId), await brio.getAppointments(customerId)];
   fs.writeFileSync(path.join(args.out, 'context.txt'), await accountContext(brio, customerId, comms, appointments, services, nowMs));
   fs.writeFileSync(path.join(args.out, 'task.txt'), `${results.task.title}\n\n${results.task.description}\n`);
   if (dry) return out({ status: 'done', ...base, resultsTaskId: null, task: results.task, confirmation: { text: results.confirmation, result: 'not sent (dry run)' } });

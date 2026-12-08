@@ -29,7 +29,8 @@ keep the customer, and hands the office a finished task either way
 5. **Apps Script** logs the answers in the "Cancel Form" Sheet and forwards
    them to the routine. Nothing happens unless the form is finished.
 6. **Routine, `finish.js`**: creates the results task for **Steve B** (next
-   steps and the protocol checklist), texts the customer a short
+   steps and the protocol checklist; on a cancel, the exact final bill
+   worked out from the plan's invoices and appointments), texts the customer a short
    confirmation from the office number (the office never has to), logs `[AI TASK] Cancel form completed
    (task N, service S)`, closes the Cancel Request task, and writes the last
    60 days of the account to `context.txt`. The routine writes a short
@@ -60,6 +61,16 @@ so it can't start the flow again.
   $50+, or a net price in `twelveMonthInitialPrices`). Always a flat $50.
 - **30-day notice**: always shown, with the monthly price ("a month",
   never "every 4 weeks").
+- **Final bill** (`finalBill`, Daniel Dec 8, 2026): one month's 30-day
+  notice only if no monthly charge (an invoice on the plan with an amount,
+  not the initial) has processed since the last completed visit, plus the
+  $50 fee when the page showed it. Steve's task gives the total, the
+  invoices it rests on, any unpaid invoice, the open appointments to cancel
+  and the next scheduled charge (last charge + 28 days) so the schedule is
+  cancelled before it. Declined final visit (Signature): no appointment,
+  one invoice for the bill. Invoices are read by `serviceId` (a
+  `customerId` filter hung for 10+ minutes); if they can't be read the
+  task says to check them. No pop-up alert (dropped Dec 8).
 - Wording: never "safe / non-toxic / harmless / chemical-free / all-natural"
   (knowledge base rule). The test suite checks `content.json`.
 

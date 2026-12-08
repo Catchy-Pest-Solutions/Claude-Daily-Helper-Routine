@@ -257,7 +257,7 @@ function normalizeSubmission(raw) {
 
 // What to do next, by outcome. Cancel steps follow the Cancellation Policy
 // Protocol (Aug 2026), section 5.
-function nextSteps(sub, plan, prepay) {
+function nextSteps(sub, plan, prepay, account = {}) {
   const d = sub.details;
   switch (sub.accepted) {
     case 'freeze':
@@ -283,15 +283,81 @@ function nextSteps(sub, plan, prepay) {
     case 'transfer':
       return [`Transfer the plan to the buyer: ${d.buyerName || '(name not given)'}, ${d.buyerContact || '(no contact given)'}. Closing ${longDate(d.closingDate) || '(date not given)'}.`, 'The plan stays in the customer\'s name until closing.'];
     default:
-      return [
-        `1. Final reservice appointment: ${d.finalDate ? longDate(d.finalDate) + ' (customer\'s pick)' : d.finalSkipped ? 'customer skipped the optional final treatment; still create the closing appointment' : 'no date picked'}. Tech note: "FINAL VISIT - REMOVE ALL RODENT/TERMITE STATIONS - perform complimentary final service if customer would like."${d.access ? ` Access: ${d.access}.` : ''}`,
-        `2. Price it (protocol table): 30-day notice charge if the monthly fee hasn't processed since the last visit; ${plan.fee ? 'plus the $50 early-cancel fee (shown to the customer).' : 'no $50 fee (not shown to the customer: ' + plan.feeReason + ').'}`,
-        '3. Details tab > Service Contract: Contract Complete after the final visit; "After agreement is fulfilled" = Complete Service; Save.',
-        '4. Manually cancel the recurring invoice schedule.',
-        '5. Pop-up alert on the account: cancellation summary and reason.',
-        'Refunds need Daniel\'s approval.',
-      ];
+      return cancelSteps(d, plan, account);
   }
+}
+
+// "Dec 8" and "Tue Dec 8" for the office checklist.
+const fmtYmd = (ymd, opts) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(ymd || ''))) return String(ymd || '');
+  const [y, m, d] = ymd.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d, 12)).toLocaleDateString('en-US', { ...opts, month: 'short', day: 'numeric', timeZone: 'UTC' }).replace(',', '');
+};
+const shortDay = (ymd) => fmtYmd(ymd, {});
+const apptDay = (ymd) => fmtYmd(ymd, { weekday: 'short' });
+const ymdOf = (v) => String(v || '').slice(0, 10);
+
+// The final bill for a cancel, worked out from the account so the office
+// doesn't have to (Daniel, Dec 8, 2026, protocol section 5):
+// - 30-day notice: one more monthly charge, but only if no monthly charge
+//   has processed since the last completed visit on this plan.
+// - plus the $50 early-cancel fee when the page showed it.
+// Monthly charges are this service's invoices with an amount that aren't
+// the initial charge (visit-day "Regular Service Charge" invoices are $0).
+// Billing runs every 28 days, so the next charge is the last one + 28 days.
+// invoices null = couldn't read them: the bill says so instead of guessing.
+function finalBill({ plan, appointments, invoices, todayYmd }) {
+  const sid = String(plan.serviceId);
+  const mine = (appointments || []).filter((a) => String(a.serviceId) === sid);
+  const done = mine.filter((a) => a.statusId === 'SVC_TICK_COMPLETED' && ymdOf(a.appointmentDate) <= todayYmd).sort((a, b) => ymdOf(b.appointmentDate).localeCompare(ymdOf(a.appointmentDate)));
+  const lastVisit = done[0] ? { date: ymdOf(done[0].appointmentDate), type: clean(done[0].appointmentTypeName) || 'visit' } : null;
+  const open = mine.filter((a) => a.statusId === 'SVC_TICK_ACTIVE').sort((a, b) => ymdOf(a.appointmentDate).localeCompare(ymdOf(b.appointmentDate)))
+    .map((a) => ({ id: String(a.appointmentId), date: ymdOf(a.appointmentDate), type: clean(a.appointmentTypeName) || 'visit' }));
+  const fee = Number(plan.fee) || 0;
+  const monthly = Number(plan.monthly) || 0;
+  if (!Array.isArray(invoices)) return { known: false, fee, monthly, lastVisit, open };
+  const ofPlan = invoices.filter((i) => String(i.serviceId) === sid);
+  const charges = ofPlan.filter((i) => Number(i.totalAmount) > 0 && !/initial/i.test(i.title || '')).map((i) => ({ date: ymdOf(i.invoiceDate), amount: Number(i.totalAmount), paid: Number(i.paidAmount) >= Number(i.totalAmount) - 0.005 })).sort((a, b) => a.date.localeCompare(b.date));
+  const unpaid = ofPlan.filter((i) => Number(i.totalAmount) - (Number(i.paidAmount) || 0) > 0.005).map((i) => ({ id: String(i.invoiceId), date: ymdOf(i.invoiceDate), due: Math.round((Number(i.totalAmount) - (Number(i.paidAmount) || 0)) * 100) / 100 }));
+  const since = lastVisit ? charges.filter((c) => c.date >= lastVisit.date) : charges;
+  const notice = since.length ? 0 : monthly;
+  const last = charges[charges.length - 1] || null;
+  let next = last ? cal.addDays(last.date, 28) : null;
+  while (next && next < todayYmd) next = cal.addDays(next, 28);
+  return { known: true, fee, monthly, notice, total: notice + fee, lastVisit, chargesSince: since, open, unpaid, nextCharge: next && monthly ? { date: next, amount: monthly } : null };
+}
+
+// The cancel checklist for Steve: the final visit (or that there isn't
+// one), the exact final bill, the contract and the invoice schedule.
+function cancelSteps(d, plan, { bill } = {}) {
+  const b = bill || { known: false, fee: Number(plan.fee) || 0, monthly: Number(plan.monthly) || 0, open: [] };
+  const openList = (b.open || []).map((a) => `${apptDay(a.date)} ${a.type} (#${a.id})`).join(', ');
+  const steps = [];
+  // 1. Final visit.
+  if (d.finalDate) {
+    steps.push(`1. Final visit: ${longDate(d.finalDate)} (customer's pick). Create the appointment. Tech note: "FINAL VISIT - REMOVE ALL RODENT/TERMITE STATIONS - perform complimentary final service if customer would like."${d.access ? ` Access: ${d.access}.` : ''}${openList ? ` Cancel the other open appointments: ${openList}.` : ''}`);
+  } else if (plan.finalVisit === 'none' || d.finalSkipped) {
+    steps.push(`1. Final visit: ${plan.finalVisit === 'none' ? 'none for this plan' : 'DECLINED by the customer'}. No appointment, nobody goes out.${openList ? ` Cancel the open appointment${b.open.length > 1 ? 's' : ''}: ${openList}.` : ' No open appointments.'}`);
+  } else {
+    steps.push(`1. Final visit: REQUIRED (stations come out) but no date was picked. Call the customer to book it.${openList ? ` Open appointments: ${openList}.` : ''}`);
+  }
+  // 2. Final bill.
+  const feeLine = b.fee ? `${money(b.fee)} early-cancel fee (12-month agreement; shown to the customer on the form).` : `No early-cancel fee (not shown to the customer: ${plan.feeReason || 'rule did not apply'}).`;
+  if (b.known) {
+    const visit = b.lastVisit ? `last visit on ${shortDay(b.lastVisit.date)}` : 'start of the plan';
+    const charged = b.chargesSince.map((c) => `${shortDay(c.date)} ${money(c.amount)}${c.paid ? '' : ' UNPAID'}`).join(', ');
+    const noticeLine = b.notice
+      ? `${money(b.notice)} 30-day notice (one month): no monthly charge has processed since the ${visit}.`
+      : `No 30-day notice charge: the monthly charge already processed since the ${visit}: ${charged}.`;
+    const invoice = b.total ? (d.finalDate ? `Bill ${money(b.total)} with the final visit.` : `Create one invoice for ${money(b.total)}.`) : 'Nothing to bill.';
+    steps.push(`2. FINAL BILL: ${money(b.total)}. ${invoice}\n   - ${noticeLine}\n   - ${feeLine}${b.unpaid.length ? `\n   - Also open on this plan: ${b.unpaid.map((u) => `invoice #${u.id} (${shortDay(u.date)}) ${money(u.due)} unpaid`).join(', ')}. Collect it with the final bill.` : ''}`);
+  } else {
+    steps.push(`2. Final bill: couldn't read the invoices, so check them: the 30-day notice is one month (${money(b.monthly)}) only if no monthly charge has processed since the ${b.lastVisit ? `last visit (${shortDay(b.lastVisit.date)})` : 'last visit'}.\n   - ${feeLine}`);
+  }
+  steps.push(`3. Details tab > Service Contract: Contract Complete ${d.finalDate ? 'after the final visit' : 'now'}; "After agreement is fulfilled" = Complete Service; Save.`);
+  steps.push(`4. Manually cancel the recurring invoice schedule${b.nextCharge ? ` before ${shortDay(b.nextCharge.date)}, or the customer is charged ${money(b.nextCharge.amount)} again` : ''}.`);
+  steps.push('Refunds need Daniel\'s approval.');
+  return steps;
 }
 
 function outcomeLine(sub, d = sub.details) {
@@ -331,7 +397,7 @@ function confirmationText(sub, plan, firstName, signer) {
 }
 
 // Everything the finished form writes.
-function formResults({ raw, snapshot, customer, nowMs, config }) {
+function formResults({ raw, snapshot, customer, nowMs, config, appointments = null, invoices = null }) {
   const sub = normalizeSubmission(raw);
   const plan = snapshot.page.plans.find((p) => p.serviceId === sub.serviceId);
   if (!plan) throw new Error(`service ${sub.serviceId} is not on this link`);
@@ -341,7 +407,8 @@ function formResults({ raw, snapshot, customer, nowMs, config }) {
   const test = config.testMode ? 'TEST ' : '';
   const reason = REASONS[sub.reason] + (sub.probe === 'notnow' ? ' (asked again: really just not needed right now)' : sub.probe ? ` (asked again: ${REASONS[sub.probe]})` : '');
   const shown = sub.offers.map((k) => `${OFFERS[k]}${k === sub.accepted ? ' - ACCEPTED' : ' - declined'}`);
-  const steps = nextSteps(sub, { ...plan, feeReason: office.feeReason }, plan.prepay);
+  const bill = sub.accepted ? null : finalBill({ plan, appointments, invoices, todayYmd: cal.toEastern(nowMs).date });
+  const steps = nextSteps(sub, { ...plan, feeReason: office.feeReason }, plan.prepay, { bill });
   const lines = [
     `${name} (#${snapshot.customerId}) finished the cancel form for ${plan.name} at ${plan.address || 'their address'}.`,
     `Outcome: ${outcome}`,
@@ -361,11 +428,13 @@ function formResults({ raw, snapshot, customer, nowMs, config }) {
     `*${outcome}*`,
     `Reason: ${reason}`,
     `Feedback: ${sub.feedback ? `"${sub.feedback}"` : '(none)'}`,
-  ].join('\n');
+    bill ? `Final bill: ${bill.known ? money(bill.total) : 'check invoices'}${sub.details.finalDate ? `, final visit ${apptDay(sub.details.finalDate)}` : sub.details.finalSkipped ? ', final visit declined' : ''}` : null,
+  ].filter(Boolean).join('\n');
   return {
     submission: sub,
     plan,
     outcome,
+    bill,
     saved: !!sub.accepted,
     task: {
       title: `${test}Cancel form: ${outcome} (${plan.name})`.slice(0, 120),
@@ -419,5 +488,5 @@ function nextBusinessDayIso(nowMs) {
 module.exports = {
   OPEN, DONE, PREFIX, REASONS, OFFERS,
   planKey, cancellablePlans, earlyCancelFee, buildSnapshot, isCancelTask, sentMarker, doneMarker,
-  linkUrl, linkText, linkEmail, emailOf, firstNameOf, contactMethodFor, normalizeSubmission, formResults, parsePayload, confirmationText, nextBusinessDayIso, holidayList, monthYear,
+  finalBill, linkUrl, linkText, linkEmail, emailOf, firstNameOf, contactMethodFor, normalizeSubmission, formResults, parsePayload, confirmationText, nextBusinessDayIso, holidayList, monthYear,
 };

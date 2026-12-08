@@ -206,12 +206,60 @@ test('formResults: cancel -> task for Steve with the protocol steps, due next bu
   assert.match(r.task.description, /FINAL VISIT - REMOVE ALL RODENT\/TERMITE STATIONS/);
   assert.match(r.task.description, /Thursday, Dec 10, 2026/);
   assert.match(r.task.description, /Gate 1234/);
-  assert.match(r.task.description, /plus the \$50 early-cancel fee/);
+  assert.match(r.task.description, /\$50 early-cancel fee/);
+  assert.match(r.task.description, /couldn't read the invoices/);
   assert.match(r.task.description, /cancel the recurring invoice schedule/);
+  assert.ok(!/pop-up/i.test(r.task.description));
   assert.strictEqual(r.communication.subject, '[AI TASK] Cancel form completed (task 77, service 501)');
   assert.match(r.slack, /\*CANCEL\*/);
   assert.ok(!/text the customer/i.test(r.task.description));
   assert.strictEqual(r.confirmation, "Thanks Sarah, your HomeShield Signature Pest Control cancellation is in. Final treatment: Thursday, Dec 10. Thanks for the honest feedback. We'd be glad to have you back anytime. -Shelley, Catchy Pest Solutions");
+});
+
+// ---------- the final bill ----------
+
+const appt = (id, date, statusId, type = 'Regular', serviceId = 501) => ({ appointmentId: id, appointmentDate: date, statusId, appointmentTypeName: type, serviceId });
+const inv = (id, date, amount, title = 'Regular Charge', paid = amount, serviceId = 501) => ({ invoiceId: id, invoiceDate: `${date}T06:05:00-07:00`, title: `HomeShield - Signature Pest Control - ${title}`, totalAmount: amount, paidAmount: paid, serviceId });
+const cancelRaw = (snap, details) => ({ token: snap.token, serviceId: '501', reason: 'notnow', probe: 'pesticide', feedback: '', offers: ['eco', 'freeze'], accepted: null, details });
+// Jeff Fleagle, the first real one (Dec 8, 2026): charged Nov 6 and Dec 4
+// since the Oct 21 visit, declined the final treatment, open visit Dec 8.
+const jeffAppts = [appt(1, '2026-06-12', 'SVC_TICK_COMPLETED', 'Initial'), appt(2, '2026-07-01', 'SVC_TICK_COMPLETED'), appt(3, '2026-10-21', 'SVC_TICK_COMPLETED'), appt(39141, '2026-12-08', 'SVC_TICK_ACTIVE'), appt(9, '2026-11-01', 'SVC_TICK_COMPLETED', 'Regular', 999)];
+const jeffInv = [inv(1, '2026-06-12', 347, 'Initial Service Charge'), inv(2, '2026-10-09', 59), inv(3, '2026-10-21', 0, 'Regular Service Charge'), inv(4, '2026-11-06', 59), inv(5, '2026-12-04', 59)];
+
+test('final bill: monthly already charged since the last visit -> just the $50 fee; declined visit -> invoice, cancel open visit', () => {
+  const snap = snapshot([svc()]);
+  const r = rules.formResults({ raw: cancelRaw(snap, { finalSkipped: true }), snapshot: snap, customer, nowMs, config: live, appointments: jeffAppts, invoices: jeffInv });
+  assert.deepStrictEqual([r.bill.notice, r.bill.fee, r.bill.total], [0, 50, 50]);
+  assert.match(r.task.description, /1\. Final visit: DECLINED by the customer\. No appointment, nobody goes out\. Cancel the open appointment: Tue Dec 8 Regular \(#39141\)\./);
+  assert.match(r.task.description, /2\. FINAL BILL: \$50\. Create one invoice for \$50\./);
+  assert.match(r.task.description, /No 30-day notice charge: .*last visit on Oct 21: Nov 6 \$59, Dec 4 \$59/);
+  assert.match(r.task.description, /Contract Complete now/);
+  assert.match(r.task.description, /invoice schedule before Jan 1, or the customer is charged \$59 again/);
+  assert.match(r.task.description, /Refunds need Daniel's approval/);
+  assert.ok(!/FINAL VISIT - REMOVE/.test(r.task.description));
+  assert.match(r.slack, /Final bill: \$50, final visit declined/);
+});
+
+test('final bill: no monthly charge since the last visit -> one month + $50; final visit booked', () => {
+  const snap = snapshot([svc()]);
+  const appts = [appt(1, '2026-11-20', 'SVC_TICK_COMPLETED'), appt(2, '2027-01-29', 'SVC_TICK_ACTIVE')];
+  const r = rules.formResults({ raw: cancelRaw(snap, { finalDate: '2026-12-10' }), snapshot: snap, customer, nowMs, config: live, appointments: appts, invoices: [inv(1, '2026-11-06', 59)] });
+  assert.deepStrictEqual([r.bill.notice, r.bill.total], [59, 109]);
+  assert.match(r.task.description, /FINAL BILL: \$109\. Bill \$109 with the final visit\./);
+  assert.match(r.task.description, /\$59 30-day notice \(one month\): no monthly charge has processed since the last visit on Nov 20/);
+  assert.match(r.task.description, /Thursday, Dec 10, 2026.*Create the appointment.*FINAL VISIT - REMOVE.*Cancel the other open appointments: Fri Jan 29/);
+  assert.match(r.task.description, /Contract Complete after the final visit/);
+});
+
+test('final bill: no fee, unpaid invoice flagged; no fee and nothing due -> nothing to bill', () => {
+  const snap = snapshot([svc({ initialDiscount: 0, initialAmount: 397 })]);
+  let r = rules.formResults({ raw: cancelRaw(snap, { finalSkipped: true }), snapshot: snap, customer, nowMs, config: live, appointments: [appt(1, '2026-10-21', 'SVC_TICK_COMPLETED')], invoices: [inv(4, '2026-11-06', 59), inv(5, '2026-12-04', 59, 'Regular Charge', 0)] });
+  assert.strictEqual(r.bill.total, 0);
+  assert.match(r.task.description, /FINAL BILL: \$0\. Nothing to bill\./);
+  assert.match(r.task.description, /Dec 4 \$59 UNPAID/);
+  assert.match(r.task.description, /invoice #5 \(Dec 4\) \$59 unpaid/);
+  assert.match(r.task.description, /No early-cancel fee/);
+  assert.match(r.task.description, /No open appointments/);
 });
 
 test('formResults: "really just not needed" reads cleanly', () => {
