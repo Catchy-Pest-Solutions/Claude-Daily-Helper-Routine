@@ -19,8 +19,9 @@ collect.js  -> posts.json (posts, photos, Briostack facts, prices)
   routine reads photos + text, writes decisions.json (words only)
 render.js   -> stamped photos, quote card JPG, proposal PDF (Drive links)
 send.js     -> text + email (one each per customer) + Briostack log + task + sheet row
+  + remediation visits (lib/remediation.js: 12509 Inspection & Quote under Daniel W)
 tech-notes.js -> the Slack reply to each tech (bonus + pay-week total)
-payroll.js  -> Thursday bonus summary (payroll.md, Slacked to Daniel)
+payroll.js  -> Thursday bonus summary (payroll.md, Slacked to Daniel) + weekly-minimum DMs
 roi.js      -> Wednesday ROI: upsells sold (scheduled/completed) vs bonuses (roi.md, Slacked to Daniel)
 ```
 
@@ -31,6 +32,9 @@ roi.js      -> Wednesday ROI: upsells sold (scheduled/completed) vs bonuses (roi
 | `KNOWLEDGE_BASE.md` | The only claims allowed in "Why it matters" (approved by Daniel Nov 6) |
 | `config.json` | Test mode and recipients, techs (Slack ID -> Briostack ID), plans, prices, what each price covers (`priceCovers`: card list, text words, "How we fix it"), findings, bonuses, task settings, sheet IDs. No secrets |
 | `lib/pricing.js` | Coverage, price tiers, exclusion rule, bonuses (pure, tested) |
+| `lib/remediation.js` | Remediation & Specialty Services visits for encapsulation and droppings (12509 service + Inspection & Quote appointment) |
+| `lib/minimum.js` | The weekly findings minimum (3 per day worked), shared with payroll and the route DMs |
+| `training/` | Field guide and the v2.0 "What's new" handout (`node inspection-findings/training/build.js`) |
 | `lib/quote.js` | Decision checks and the numbers the messages use |
 | `lib/slack.js` | Read-only Slack client (bot token) and post parsing |
 | `lib/sheet.js` | The Leads sheet through the Drive API (CSV export/upload) |

@@ -7,6 +7,8 @@
 // - Inspection findings: reads the Leads sheet (inspection-findings
 //   config.json sheet.liveId) through office@'s Drive token and totals each
 //   tech's counted bonuses for the sheet's pay week (a day behind payroll).
+//   A tech under the weekly minimum (3 counted findings per day worked,
+//   days from Briostack; from the week starting Dec 10) gets $0 and a flag.
 // - Google review pool: reads each Business Profile's review count
 //   (userRatingCount) from the Places API with GOOGLE_PLACES_API_KEY (a
 //   profile without a place ID is found by its business name + address;
@@ -24,6 +26,8 @@ const { parseArgs } = require('../lead-followup/lib/env');
 const google = require('../lead-followup/lib/google');
 const leads = require('../inspection-findings/lib/sheet');
 const B = require('./lib/bonuses');
+const M = require('../inspection-findings/lib/minimum');
+const { createBriostack } = require('../lead-followup/lib/briostack');
 const cal = require('../src/callReview/calendar');
 
 const config = JSON.parse(fs.readFileSync(path.join(__dirname, 'config.json'), 'utf8'));
@@ -97,7 +101,21 @@ async function main() {
   let inspection = { byTech: {}, total: 0, window: B.inspectionWindow(period), flags: [] };
   try {
     const rows = (await leads.readSheet(ifConfig.sheet.liveId)).items;
-    inspection = B.inspectionBonuses(rows, ifConfig.technicians, config, period);
+    // Weekly findings minimum (Daniel, Dec 8, 2026): $0 for a tech under 3
+    // counted findings per day worked that week.
+    let minimum = null;
+    const week = B.inspectionWindow(period);
+    const mWeek = { start: week.from, end: week.thru };
+    if (M.applies(mWeek, ifConfig)) {
+      try {
+        const techs = Object.values(ifConfig.technicians);
+        const worked = M.daysWorked(await M.appointmentsBetween(createBriostack({ pauseMs: 900 }), mWeek.start, mWeek.end), techs);
+        minimum = Object.fromEntries(M.evaluate({ rows, techs, week: mWeek, worked, config: ifConfig }).map((m) => [m.employeeId, m]));
+      } catch (e) {
+        flags.push(`Inspection findings weekly minimum could NOT be checked (${e.message}); bonuses paid in full. Check it by hand.`);
+      }
+    }
+    inspection = B.inspectionBonuses(rows, ifConfig.technicians, config, period, minimum);
   } catch (e) {
     flags.push(`Inspection findings bonuses could NOT be read (${e.message}); paid $0 here. Check the Leads sheet by hand.`);
   }

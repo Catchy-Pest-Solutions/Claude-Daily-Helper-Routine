@@ -27,7 +27,10 @@ function inspectionWindow(period) {
 // Finding, Plan}). sheetTechs: inspection-findings config.technicians (the
 // sheet's Tech name -> Briostack employeeId). Returns {byTech: {payrollTechId:
 // {total, counted, notCounted}}, total, window, flags}.
-function inspectionBonuses(rows, sheetTechs, config, period) {
+// minimum (Daniel, Dec 8, 2026; inspection-findings/lib/minimum.js): the
+// weekly findings minimum per Briostack employeeId ({counted, days,
+// required, met}); a tech who missed it is paid $0 for the week.
+function inspectionBonuses(rows, sheetTechs, config, period, minimum = null) {
   const window = inspectionWindow(period);
   const idByName = {};
   for (const t of Object.values(sheetTechs)) idByName[t.fullName] = t.employeeId;
@@ -51,6 +54,15 @@ function inspectionBonuses(rows, sheetTechs, config, period) {
     else {
       byTech[id].notCounted++;
       if (toNumber(r.Bonus) > 0) uncounted.push(`${r.Tech} ${d} ${r.Customer} $${toNumber(r.Bonus)}`);
+    }
+  }
+  if (minimum) {
+    for (const [id, m] of Object.entries(minimum)) {
+      if (m.met || !byTech[id]) continue;
+      const name = Object.values(sheetTechs).find((t) => t.employeeId === id)?.fullName || id;
+      flags.push(`Inspection findings: ${name} missed the weekly minimum (${m.counted} counted findings, ${m.required} needed for ${m.days} day${m.days === 1 ? '' : 's'} worked): paid $0 instead of $${round2(byTech[id].total)}. Write-up.`);
+      byTech[id].missedMinimum = { ...m, earned: round2(byTech[id].total) };
+      byTech[id].total = 0;
     }
   }
   if (uncounted.length) flags.push(`Inspection findings: paid ${uncounted.length} row(s) marked Counted = no that carry a bonus (Daniel: pay them): ${uncounted.join('; ')}.`);

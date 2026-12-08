@@ -54,19 +54,23 @@ test('Catchy Club covers everything; pending/complete plans cover nothing', () =
   assert.deepEqual(done.covered, {});
 });
 
-test('exclusion: assumed for rodent signs unless the tech says no; never for yard burrows', () => {
-  assert.equal(pricing.exclusionFor(['rodent_droppings'], {}, config), true);
-  assert.equal(pricing.exclusionFor(['rodent_droppings'], { techSaysNoExclusion: true }, config), false);
+test('exclusion: never on a Critter Control quote since Dec 8 (remediation visit instead); the old rule behind the switch', () => {
+  assert.equal(pricing.exclusionFor(['rodent_droppings'], {}, config), false);
   assert.equal(pricing.exclusionFor(['yard_burrows'], {}, config), false);
-  assert.equal(pricing.exclusionFor(['yard_burrows', 'exclusion_needed'], {}, config), true);
   assert.equal(pricing.exclusionFor(['termites'], {}, config), null);
+  // quoteExclusion back on: rodent signs inside mean exclusion unless the tech says no.
+  const old = { ...config, plans: { ...config.plans, critter: { ...config.plans.critter, quoteExclusion: true } }, findings: config.findings.map((f) => (f.key === 'rodent_droppings' ? { ...f, exclusionDefault: true } : f)) };
+  assert.equal(pricing.exclusionFor(['rodent_droppings'], {}, old), true);
+  assert.equal(pricing.exclusionFor(['rodent_droppings'], { techSaysNoExclusion: true }, old), false);
+  assert.equal(pricing.exclusionFor(['yard_burrows'], {}, old), false);
 });
 
-test('bonus: every finding is paid, even on one quote; 1.5x on inspection / one-time visits', () => {
+test('bonus: every finding is paid, even on one quote; same on every visit (no 1.5x since Dec 8)', () => {
   // Version 2.0 bonuses (Daniel, Dec 7).
   assert.deepEqual(pricing.bonusFor(['carpenter_bees', 'stinging_nest'], {}, config).perPlan, { signature: 6 });
-  assert.deepEqual(pricing.bonusFor(['exclusion_needed', 'yard_burrows'], {}, config).perPlan, { critter: 6 });
-  assert.equal(pricing.bonusFor(['rodent_droppings'], { visitCategory: '12504' }, config).total, 6);
+  assert.deepEqual(pricing.bonusFor(['rodent_droppings', 'yard_burrows'], {}, config).perPlan, { critter: 8 });
+  assert.equal(pricing.bonusFor(['rodent_droppings'], { visitCategory: '12504' }, config).total, 4);
+  assert.equal(pricing.bonusFor(['termites'], { visitCategory: '12501' }, config).total, 10);
   assert.equal(pricing.bonusFor(['termites', 'rodent_droppings'], { visitCategory: 'GPCONETIME' }, config).total, 14);
   assert.deepEqual(pricing.bonusFor(['moisture_over_20', 'fungi_mold', 'standing_water'], {}, config).perPlan, { encapsulation: 10 });
 });
@@ -237,8 +241,8 @@ test('quote request for one of our plans is priced like a finding, without photo
   const m = Q.quoteModel(req, noPhotos, config, { today: '2026-11-06' });
   assert.deepEqual([m.request, m.plan, m.initial, m.bonus], [true, 'termite', '$550', 2]);
   assert.equal(Q.checkTextPrice(req.text.body, m), null);
-  // Critter requests include exclusion unless the tech says otherwise.
-  assert.equal(Q.quoteModel({ ...req, plan: 'critter' }, noPhotos, config, { today: '2026-11-06' }).exclusion, true);
+  // Critter requests never include exclusion since Dec 8 (a remediation visit quotes it).
+  assert.equal(Q.quoteModel({ ...req, plan: 'critter' }, noPhotos, config, { today: '2026-11-06' }).exclusion, false);
   assert.equal(Q.quoteModel({ ...req, plan: 'critter', techSaysNoExclusion: true }, noPhotos, config, { today: '2026-11-06' }).exclusion, false);
   // Needs one of our plans; a finding still needs photos.
   assert.match(Q.checkDecision({ ...req, plan: 'mosquito' }, noPhotos, config).join(), /quote request needs plan/);
@@ -287,17 +291,21 @@ test('the text must say what the price covers in the fixed words', () => {
 
 test('one quote per plan: text pieces join, and other posts merge in with their own findings', () => {
   assert.equal(Q.priceCovers('signature', ['carpenter_bees', 'stinging_nest'], null, '$44', config).text, 'foaming the carpenter bee holes, removing the nests and your first 3 treatments');
-  assert.equal(Q.priceCovers('critter', ['exclusion_needed', 'yard_burrows'], true, '$49', config).text, 'sealing the entry points, 7 days of daily visits and a granular repellent');
+  assert.equal(Q.priceCovers('critter', ['rodent_droppings', 'yard_burrows'], true, '$49', config).text, 'sealing the entry points, 7 days of daily visits and a granular repellent');
+  assert.equal(Q.priceCovers('critter', ['rodent_droppings', 'yard_burrows'], false, '$49', config).text, '7 days of daily visits and a granular repellent');
 
-  // Entry points in one post, mole burrows in another: one Critter quote with exclusion.
+  // Droppings in one post, mole burrows in another: one Critter quote (no exclusion since Dec 8).
   const gapPost = { ...post, ts: '1.1' };
   const burrowPost = { ...post, ts: '2.2' };
-  const merged = { ...decision, findings: ['exclusion_needed'], techSaysNoExclusion: false, alsoPosts: [{ ts: '2.2', findings: ['yard_burrows'] }] };
+  const merged = { ...decision, findings: ['rodent_droppings'], techSaysNoExclusion: false, alsoPosts: [{ ts: '2.2', findings: ['yard_burrows'] }] };
   assert.deepEqual(Q.checkDecision(merged, gapPost, config, [gapPost, burrowPost]), []);
-  assert.deepEqual(Q.allFindings(merged), ['exclusion_needed', 'yard_burrows']);
+  assert.deepEqual(Q.allFindings(merged), ['rodent_droppings', 'yard_burrows']);
   const m = Q.quoteModel(merged, gapPost, config, { today: '2026-11-06' });
-  assert.equal(m.exclusion, true);
-  assert.equal(m.bonus, 3); // this post's own finding ($2 x 1.5 one-time visit); the burrow post is paid on its own row
+  assert.equal(m.exclusion, false);
+  assert.equal(m.bonus, 4); // this post's own finding ($4, same on a one-time visit); the burrow post is paid on its own row
+  // Exclusion needed was retired Dec 8: it no longer counts.
+  assert.match(Q.checkDecision({ ...decision, findings: ['exclusion_needed'] }, gapPost, config, [gapPost]).join(), /retired/);
+  assert.deepEqual(Q.checkDecision({ ts: '1.1', action: 'skip', findings: ['exclusion_needed'], techMessage: 'Didn\'t count.' }, gapPost, config, [gapPost]), []);
 
   const stranger = { ...burrowPost, customer: { ...post.customer, id: '11111' } };
   assert.match(Q.checkDecision(merged, gapPost, config, [gapPost, stranger]).join(), /different customer/);
@@ -309,7 +317,7 @@ test('one quote per plan: text pieces join, and other posts merge in with their 
 test('a merged post gets its own sheet row: its findings, its bonus, no second quote', () => {
   const { mergedRows } = require('../send');
   const other = { ...post, ts: '2.2', tech: { name: 'Aaron', fullName: 'Aaron W' }, visit: { date: '2026-11-06', category: 'RODENT' } };
-  const merged = { ...decision, findings: ['exclusion_needed'], techSaysNoExclusion: false, alsoPosts: [{ ts: '2.2', findings: ['yard_burrows'] }] };
+  const merged = { ...decision, findings: ['rodent_droppings'], techSaysNoExclusion: false, alsoPosts: [{ ts: '2.2', findings: ['yard_burrows'] }] };
   const m = Q.quoteModel(merged, post, config, { today: '2026-11-06' });
   const [row] = mergedRows({ decision: merged, model: m, posts: [post, other], config });
   assert.equal(row['Post ID'], '2.2:critter');
@@ -323,8 +331,9 @@ test('a merged post gets its own sheet row: its findings, its bonus, no second q
   const [tip] = mergedRows({ decision: { ...merged, alsoPosts: [{ ts: '2.2', findings: ['yard_burrows'], missingSteps: ['wide photo'] }] }, model: m, posts: [post, other], config });
   assert.deepEqual([tip.Bonus, tip.Counted], [4, 'yes']);
   assert.match(tip.Notes, /bonus paid; tip for next time: wide photo/);
-  const [noBonus] = mergedRows({ decision: { ...merged, action: 'commercial', alsoPosts: [{ ts: '2.2', findings: ['yard_burrows'], missingSteps: ['wide photo'] }] }, model: m, posts: [post, other], config });
-  assert.deepEqual([noBonus.Bonus, noBonus.Counted], [0, 'no']);
+  // Dec 8: an office task pays too (one photo still gets the bonus, plus a reminder).
+  const [office] = mergedRows({ decision: { ...merged, action: 'commercial', alsoPosts: [{ ts: '2.2', findings: ['yard_burrows'], missingSteps: ['wide photo'] }] }, model: m, posts: [post, other], config });
+  assert.deepEqual([office.Bonus, office.Counted], [4, 'yes']);
 });
 
 test('sheet Post IDs always keep a ":" so Google Sheets doesn\'t round the Slack ts', () => {
@@ -400,7 +409,7 @@ test('quote requests pay a flat $2 (no 1.5x), on the quote and as an office task
   const m = Q.quoteModel(request, { ...post, photos: [] }, config, { today: '2026-11-06' });
   assert.equal(m.request, true);
   assert.equal(m.bonus, 2);
-  assert.equal(m.exclusion, true);
+  assert.equal(m.exclusion, false);
 });
 
 test('bat remediation price: base by stories, size, activity, access, $1,000-$2,500, credit, ends in 95', () => {
@@ -431,7 +440,7 @@ test('bat quotes are drafts until Daniel replies "approve" in the thread', () =>
   assert.deepEqual(Q.checkDecision(approved, yes, config), []);
   assert.match(Q.checkDecision({ ...approved, bat: { ...approved.bat, approvedPrice: 1595 } }, yes, config).join(), /\$1495 Daniel approved/);
   const m = Q.quoteModel(approved, yes, config, { today: '2026-11-11' });
-  assert.deepEqual([m.initial, m.credit, m.recurring, m.bonus], ['$1,495', '$250', false, 6]); // $4 (v2.0 droppings), 1.5x on a One Time Service visit
+  assert.deepEqual([m.initial, m.credit, m.recurring, m.bonus], ['$1,495', '$250', false, 4]); // $4 (v2.0 droppings), no 1.5x since Dec 8
   assert.match(Q.checkDecision({ ...d, bat: { stories: 2 } }, batPost, config).join(), /bat\.sqft/);
 });
 
@@ -651,4 +660,139 @@ test('ROI: a service in the quoted plan created after the visit is a sale (Dec 8
   assert.deepEqual([s.bonuses, s.sold, s.completed, s.revenue.total], [8, 1, 1, 324]);
   assert.equal(s.roiTotal, (324 - 8) / 8);
   assert.match(roi.markdown(s, [leads[0]]), /Positive: \$324 in upsell sales vs \$8 in tech bonuses/);
+});
+
+test('remediation visits: which decisions book one, and which scope', () => {
+  const Rem = require('../lib/remediation');
+  assert.deepEqual(Rem.scopesOf({ action: 'upsell', plan: 'encapsulation', findings: ['moisture_over_20', 'standing_water'] }, config), ['encapsulation']);
+  assert.deepEqual(Rem.scopesOf({ action: 'quote', plan: 'critter', findings: ['rodent_droppings'] }, config), ['exclusion']);
+  assert.deepEqual(Rem.scopesOf({ action: 'quote', plan: 'critter', findings: ['yard_burrows'], alsoPosts: [{ ts: '2', findings: ['rodent_droppings'] }] }, config), ['exclusion']);
+  assert.deepEqual(Rem.scopesOf({ action: 'quote', plan: 'critter', findings: ['yard_burrows'] }, config), []);
+  // Bats: only once Daniel approved the quote and it goes out.
+  assert.deepEqual(Rem.scopesOf({ action: 'quote', plan: 'bat', findings: ['bats'], bat: {} }, config), []);
+  assert.deepEqual(Rem.scopesOf({ action: 'quote', plan: 'bat', findings: ['bats'], bat: { approved: true } }, config), ['exclusion']);
+  // Bats on a Critter customer (custom quote) and skips book nothing.
+  assert.deepEqual(Rem.scopesOf({ action: 'custom_quote', plan: 'bat', findings: ['bats'] }, config), []);
+  assert.deepEqual(Rem.scopesOf({ action: 'skip', findings: ['rodent_droppings'] }, config), []);
+});
+
+test('remediation visit date: 2 business days after the visit, never before the next business day', () => {
+  const Rem = require('../lib/remediation');
+  assert.equal(Rem.visitDate('2026-12-07', '2026-12-08', config), '2026-12-09'); // Mon -> Wed
+  assert.equal(Rem.visitDate('2026-12-10', '2026-12-11', config), '2026-12-14'); // Thu -> Mon
+  assert.equal(Rem.visitDate('2026-12-05', '2026-12-07', config), '2026-12-08'); // Sat -> Tue
+  assert.equal(Rem.visitDate('2026-12-01', '2026-12-08', config), '2026-12-09'); // late: next business day
+  assert.equal(Rem.visitDate('2026-12-22', '2026-12-23', config), '2026-12-28'); // skips Christmas
+});
+
+test('remediation visit: instructions say why and what to quote; booking checks for an existing visit first', async () => {
+  const Rem = require('../lib/remediation');
+  const p = { ...post, link: 'https://slack/p1', tech: { name: 'Aaron', fullName: 'Aaron W' }, visit: { date: '2026-12-07', categoryName: 'HomeShield Signature', serviceAddress: { address: '180 Maple Dr', city: 'Asheville', stateOrProvince: 'NC', postalCode: '28805', countryCode: 'USA' } } };
+  const items = [
+    { decision: { action: 'quote', plan: 'critter', findings: ['rodent_droppings'], found: ['Mouse droppings along the crawl space sill on the back side.'] }, post: p, scopes: ['exclusion'], quote: 'HomeShield Critter Control ($224)', links: ['https://slack/p1'] },
+    { decision: { action: 'upsell', plan: 'encapsulation', findings: ['moisture_over_20'], found: ['Joists at 24% under the kitchen.'] }, post: p, scopes: ['encapsulation'], links: ['https://slack/p2'] },
+  ];
+  const text = Rem.instructions(items, config, { today: '2026-12-08' });
+  assert.match(text, /Aaron W found droppings on 2026-12-07/);
+  assert.match(text, /Mouse droppings along the crawl space sill/);
+  assert.match(text, /already sent a HomeShield Critter Control \(\$224\) quote/);
+  assert.match(text, /1\. Whole-home exclusion[\s\S]*2\. Crawl space encapsulation/);
+  assert.match(text, /quote them all on the same visit/);
+  assert.match(text, /https:\/\/slack\/p2/);
+
+  const { service, appointment } = Rem.payloads({ customerId: '19696', address: p.visit.serviceAddress, date: '2026-12-09', text }, config);
+  assert.deepEqual([service.serviceCategoryId, service.preferredTechnicianId, service.initialServiceInstructions === text, service.regularServiceInstructions === text], ['12509', '12883', true, true]);
+  assert.equal(service.initialAmount, undefined); // read-only in the API
+  assert.deepEqual([appointment.appointmentTypeId, appointment.appointmentName, appointment.primaryTechnicianId, appointment.appointmentDate], ['13028', 'Inspection & Quote', '12883', '2026-12-09']);
+
+  const calls = [];
+  const fake = (existing) => ({
+    getServices: async () => existing,
+    getService: async (_c, sid) => ({ serviceId: sid, serviceAddress: { address: '180 Maple Drive', city: 'Asheville' } }),
+    createService: async (_c, body) => (calls.push(['service', body]), { serviceId: '900' }),
+    createServiceAppointment: async (_c, sid, body) => (calls.push(['appointment', sid, body]), { appointmentId: '901' }),
+  });
+  const args = { customerId: '19696', address: p.visit.serviceAddress, date: '2026-12-09', text, today: '2026-12-08' };
+  assert.deepEqual(await Rem.book(fake([]), args, config), { status: 'booked', serviceId: '900', appointmentId: '901', date: '2026-12-09' });
+  assert.deepEqual(calls.map((c) => c[0]), ['service', 'appointment']);
+  assert.equal(calls[1][2].serviceId, '900');
+  // A 12509 service at this home in the last 180 days (any status): no new visit.
+  calls.length = 0;
+  const prior = await Rem.book(fake([{ serviceId: '800', serviceCategoryId: '12509', createdDate: '2026-10-01T10:00:00-06:00', statusId: 'CSC_SCRATCH' }]), args, config);
+  assert.deepEqual([prior.status, prior.serviceId, calls.length], ['exists', '800', 0]);
+  // Older than 180 days, or another category: book.
+  assert.equal((await Rem.book(fake([{ serviceId: '700', serviceCategoryId: '12509', createdDate: '2026-04-01T10:00:00-06:00' }, { serviceId: '701', serviceCategoryId: 'RODENT', createdDate: '2026-12-01T10:00:00-06:00' }]), args, config)).status, 'booked');
+  assert.equal((await Rem.book(fake([]), { ...args, address: { address: '1 Elm' } }, config)).status, 'failed');
+});
+
+test('weekly minimum: 3 counted findings per day worked, Thursday-Wednesday, from Dec 10', () => {
+  const M = require('../lib/minimum');
+  assert.deepEqual(M.weekOf('2026-12-14'), { start: '2026-12-10', end: '2026-12-16' });
+  assert.deepEqual(M.weekOf('2026-12-10'), { start: '2026-12-10', end: '2026-12-16' });
+  assert.equal(M.applies({ start: '2026-12-03' }, config), false);
+  assert.equal(M.applies({ start: '2026-12-10' }, config), true);
+  const rows = [
+    { Tech: 'Aaron W', 'Visit date': '2026-12-10', Finding: 'Carpenter bees; Hornet nest', Bonus: '6' },
+    { Tech: 'Aaron W', 'Visit date': '2026-12-11', Finding: 'Quote request', Bonus: '2' },
+    { Tech: 'Aaron W', 'Visit date': '2026-12-11', Finding: 'Termites', Bonus: '0' }, // no bonus: doesn't count
+    { Tech: 'Aaron W', 'Visit date': '2026-12-17', Finding: 'Termites', Bonus: '10' }, // next week
+    { Tech: 'Max R.', 'Visit date': '2026-12-12', Finding: 'Droppings', Bonus: '4' },
+  ];
+  assert.deepEqual(M.countedFindings(rows, '2026-12-10', '2026-12-16'), { 'Aaron W': 3, 'Max R.': 1 });
+  const techs = Object.values(config.technicians);
+  const appts = [
+    { statusId: 'SVC_TICK_COMPLETED', primaryTechnicianId: '15783', appointmentDate: '2026-12-10' },
+    { statusId: 'SVC_TICK_COMPLETED', primaryTechnicianId: '15783', appointmentDate: '2026-12-10' },
+    { statusId: 'SVC_TICK_COMPLETED', primaryTechnicianId: '15783', appointmentDate: '2026-12-11' },
+    { statusId: 'SVC_TICK_CANCELLED', primaryTechnicianId: '15783', appointmentDate: '2026-12-12' },
+    { statusId: 'SVC_TICK_COMPLETED', primaryTechnicianId: '15990', appointmentDate: '2026-12-12' }, // Sidney's other ID
+  ];
+  assert.deepEqual(M.daysWorked(appts, techs), { 15783: 2, 15724: 1 });
+  const res = M.evaluate({ rows, techs, week: M.weekOf('2026-12-10'), worked: { 15783: 5, 17907: 0 }, config });
+  const aaron = res.find((x) => x.tech === 'Aaron W');
+  assert.deepEqual([aaron.counted, aaron.days, aaron.required, aaron.met, aaron.short], [3, 5, 15, false, 12]);
+  assert.equal(res.find((x) => x.tech === 'Max R.').met, true); // no days worked: nothing required
+  const dm = M.missedMessage({ ...aaron, name: 'Aaron' }, M.weekOf('2026-12-10'), { danielSlackUserId: 'U09LQDUPQTC', wouldHaveBeen: 8 });
+  assert.match(dm, /3 counted\* over 5 days worked/);
+  assert.match(dm, /\*15\* for your week \(12 short\)/);
+  assert.match(dm, /no findings bonus this week \(it would have been \$8\), and a write-up\. <@U09LQDUPQTC>/);
+  assert.match(M.routeLine({ counted: 4, daysSoFar: 3, week: M.weekOf('2026-12-12') }, config), /4 counted\. You need 9 through today \(3 a day × 3 days\): \*5 more\*/);
+  assert.match(M.routeLine({ counted: 10, daysSoFar: 3, week: M.weekOf('2026-12-12') }, config), /on track/);
+});
+
+test('Thursday summary: a tech under the minimum shows $0 and gets a DM', () => {
+  const { summarize, message } = require('../payroll');
+  const window = { start: '2026-12-10', end: '2026-12-16' };
+  const rows = [
+    { Tech: 'Aaron W', 'Visit date': '2026-12-10', Finding: 'Termites', Bonus: '10', Counted: 'yes', Customer: 'A' },
+    ...Array.from({ length: 15 }, (_, i) => ({ Tech: 'Max R.', 'Visit date': '2026-12-11', Finding: 'Hornet nest', Bonus: '2', Counted: 'yes', Customer: `M${i}` })),
+  ];
+  const list = summarize(rows, Object.values(config.technicians), window, { 15783: 5, 17907: 5 }, config);
+  const aaron = list.find((t) => t.tech === 'Aaron W');
+  const max = list.find((t) => t.tech === 'Max R.');
+  assert.deepEqual([aaron.total, aaron.earned, aaron.minimum.met], [0, 10, false]);
+  assert.deepEqual([max.total, max.minimum.met], [30, true]);
+  const md = message(list, window, 'https://sheet', false);
+  assert.match(md, /Aaron W: \*\$0\*.*findings 1 of 15 ❌ missed the minimum: \$0 \(would have been \$10\)/);
+  assert.match(md, /Max R\.: \*\$30\*.*findings 15 of 15 ✅/);
+  // Before Dec 10 the minimum doesn't apply.
+  const early = summarize(rows, Object.values(config.technicians), { start: '2026-12-03', end: '2026-12-09' }, { 15783: 5 }, config);
+  assert.equal(early.find((t) => t.tech === 'Aaron W').minimum, undefined);
+});
+
+test('ROI: remediation leads match a priced 12509 service, never the routine\'s $0 Inspection & Quote', () => {
+  const roi = require('../roi');
+  const rows = [
+    { 'Post ID': '1.1:critter', 'Customer ID': '50', Customer: 'Pat', Tech: 'Aaron W', 'Visit date': '2026-12-09', Status: 'quoted', Finding: 'Droppings', Bonus: '4', Quote: '224' },
+    { 'Post ID': '1.2:encapsulation', 'Customer ID': '51', Customer: 'Lee', Tech: 'Max R.', 'Visit date': '2026-12-09', Status: 'task for office', Finding: 'Moisture over 20%', Bonus: '4' },
+    { 'Post ID': '1.3:critter', 'Customer ID': '52', Customer: 'Old', Tech: 'Max R.', 'Visit date': '2026-12-01', Status: 'quoted', Finding: 'Droppings', Bonus: '4' }, // before the visits began
+  ];
+  const leads = roi.leadsFrom(rows, config);
+  assert.deepEqual(leads.map((l) => `${l.customerId}:${l.plan}`), ['50:critter', '50:exclusion', '51:encapsulation', '52:critter']);
+  const visit = { serviceId: '1', serviceCategoryId: '12509', createdDate: '2026-12-09T10:00:00-07:00', statusId: 'CSC_PENDING', initialAmount: 0, regularAmount: 0, serviceContract: { contractValue: 0 } };
+  const job = { serviceId: '2', serviceCategoryId: '12509', createdDate: '2026-12-20T10:00:00-07:00', statusId: 'CSC_ACTIVE', initialAmount: 3200, serviceContract: { contractValue: 3200 } };
+  const ex = leads.find((l) => l.plan === 'exclusion');
+  assert.equal(roi.matchSale(ex, [visit], [], config), null);
+  assert.deepEqual([roi.matchSale(ex, [visit, job], [], config).serviceId, roi.matchSale(ex, [visit, job], [], config).initial], ['2', 3200]);
+  assert.equal(roi.matchSale(leads.find((l) => l.plan === 'encapsulation'), [visit, job], [], config).serviceId, '2');
 });

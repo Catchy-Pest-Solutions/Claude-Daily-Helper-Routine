@@ -313,3 +313,21 @@ test('Remediation & Specialty Services: left out of tech production and office c
   assert.match(md, /Still open \(not in the total\).*appt 22/);
   assert.match(C.remediationLines({ ...s.remediation, visits: [], open: [] }).join('\n'), /No completed visits this week/);
 });
+
+test('inspection findings: a tech who missed the weekly minimum is paid $0, with a flag', () => {
+  const B = require('../lib/bonuses');
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const config = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'config.json'), 'utf8'));
+  const ifConfig = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'inspection-findings', 'config.json'), 'utf8'));
+  const tech = config.techs.find((t) => Object.values(ifConfig.technicians).some((x) => x.employeeId === t.id));
+  const sheetTech = Object.values(ifConfig.technicians).find((x) => x.employeeId === tech.id);
+  const period = { from: '2026-12-11', thru: '2026-12-17' };
+  const rows = [{ Tech: sheetTech.fullName, 'Visit date': '2026-12-11', Bonus: '10', Counted: 'yes', Finding: 'Termites' }];
+  const paid = B.inspectionBonuses(rows, ifConfig.technicians, config, period, { [tech.id]: { counted: 1, days: 5, required: 15, met: true } });
+  assert.equal(paid.byTech[tech.id].total, 10);
+  const missed = B.inspectionBonuses(rows, ifConfig.technicians, config, period, { [tech.id]: { counted: 1, days: 5, required: 15, met: false } });
+  assert.equal(missed.byTech[tech.id].total, 0);
+  assert.equal(missed.total, 0);
+  assert.match(missed.flags.join(' '), /missed the weekly minimum \(1 counted findings, 15 needed for 5 days worked\): paid \$0 instead of \$10/);
+});

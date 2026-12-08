@@ -90,8 +90,11 @@ action per post per plan:
   a tip; the bonus stays) and say it in the `techMessage` as one short tip
   for next time. The tech's note is "Quote sent ... $2 bonus added, thank
   you Sidney! <your tip> ..." (the "Quote sent" and thank-you parts are
-  added for you, so don't repeat them). Missing steps still zero the
-  bonus on anything that isn't a sent quote (a `commercial` office task).
+  added for you, so don't repeat them). Since Dec 8 (Daniel: "one photo
+  still gets the quote out and the bonus, just send a reminder") missing
+  steps never cost the bonus on any action (upsell and office tasks too):
+  the tip is always a reminder, e.g. "Next time, add a step-back photo
+  so we can see where it is on the house."
 - **ask**: something doesn't make sense and a question would fix it (which
   customer, where in the house, is exclusion needed). One short question,
   ending "Reply here in the thread." (an answer posted as a new message in
@@ -116,12 +119,12 @@ action per post per plan:
   `moisture_over_20` (a moisture reading over 20%, $4), `fungi_mold`
   (signs of fungi or mold, $3) and `standing_water` ($3). There's no price
   and nothing goes to the customer: `"action": "upsell"`,
-  `"plan": "encapsulation"`, the `findings` and `found`. send.js makes the
-  office task to call the customer and book an in-person visit to sell the
-  upgrade, and the sheet row ("task for office") pays the bonus (1.5x on
-  Inspection / One Time visits, like the others). No plan covers these, so
-  Catchy Club and plan customers still count; businesses too (still
-  `upsell`, not `commercial`). Not again for the same home within 180
+  `"plan": "encapsulation"`, the `findings` and `found` (exactly what and
+  where, with the moisture reading: the remediation tech reads it).
+  send.js books the **remediation visit** (see Remediation visits below;
+  no office task) and the sheet row ("task for office") pays the bonus.
+  No plan covers these, so Catchy Club and plan customers still count;
+  businesses too (still `upsell`, not `commercial`). Not again for the same home within 180
   days (`priorOffers` has plan `encapsulation`): skip with "already sent
   to the office on <date>". Merge several encapsulation posts for one
   home with `alsoPosts`, like a quote. A post with both an encapsulation
@@ -132,7 +135,7 @@ action per post per plan:
   Daniel, Nov 11, a post with no photos is the tech relaying what the
   customer told them or asked for, even when the tech found nothing, e.g.
   "customer keeps finding dead mice in his crawl space; I saw no
-  droppings"). Flat **$2 bonus** for the tech, no 1.5x, no `missingSteps`.
+  droppings"). Flat **$2 bonus** for the tech, no `missingSteps`.
   Skip it only when there's nothing the customer wants or worries about
   (the tech just mentions something), or for the usual reasons (covered,
   open offer, Catchy Club, no visit, wrong name):
@@ -140,12 +143,11 @@ action per post per plan:
     TermiteShield): quote it like a finding, without photos. Use
     `"action": "quote"`, `"findings": ["quote_request"]` and the `plan` they
     asked about. Write `found` as what they asked for and why; pick an
-    `infographic` key from config.json if one fits (optional). For Critter
-    Control, exclusion is included unless the tech says it isn't needed.
+    `infographic` key from config.json if one fits (optional). Critter
+    Control quotes never include exclusion (Dec 8).
     Same checks (covered, open offer, Catchy Club, business). Pick the
     plan from what the customer said: mice, rats, dead mice, critters ->
-    Critter Control (with exclusion when it's inside the home or crawl
-    space); termites -> TermiteShield; bugs, spiders, wasps ->
+    Critter Control; termites -> TermiteShield; bugs, spiders, wasps ->
     Signature.
   - For anything else (mosquito, bed bugs, a one-time treatment):
     `"action": "quote_request"`, a task for the office to quote it, nothing
@@ -154,13 +156,12 @@ action per post per plan:
   wasp nest are one Signature quote; termites + droppings are two).
 - **One quote per customer per plan, even across posts** (Daniel, Nov 10):
   when separate posts for the same customer point at the same plan (a
-  carpenter bee post and a wasp nest post; an entry point post and a mole
+  carpenter bee post and a wasp nest post; a droppings post and a mole
   burrow post), write one decision on the first post and list the others
   in `"alsoPosts": [{ "ts": "<other post ts>", "findings": ["stinging_nest"], "missingSteps": [] }]`.
   `findings` on the decision is the first post's own. Pick photos from
   any of them (`{ "ts": "<other ts>", "index": 1 }`; no `ts` means the
-  decision's own post). The quote covers every finding (Critter with an
-  entry point includes exclusion, even with burrows), and every post's
+  decision's own post). The quote covers every finding, and every post's
   tech is paid for each of its findings. Don't write a separate decision
   for a merged post. Each merged post's tech gets a `techMessage` only if
   something's missing; reply in that post's thread.
@@ -170,9 +171,14 @@ Findings keys (config.json `findings`; version 2.0 bonuses since Dec 7):
 `carpenter_bees` ($4), `rodent_droppings` (rodent, wildlife or bat
 droppings, $4), `yard_burrows` (mole, vole or groundhog, $4), `termites`
 ($10), `wood_to_ground` ($2), `moisture_over_20` ($4), `fungi_mold` ($3),
-`standing_water` ($3), `exclusion_needed` ($2), `bats` ($4: bat droppings fall under
+`standing_water` ($3), `bats` ($4: bat droppings fall under
 the v2.0 droppings finding, Daniel Dec 7),
 `quote_request` ($2 flat). Never type a bonus: the scripts compute it.
+**Every finding pays the same on every visit** (Daniel, Dec 8: the 1.5x
+on Inspection / One Time visits is gone). **`exclusion_needed` is
+retired** (Dec 8): a gap or entry point on its own doesn't count (skip:
+"Didn't count: exclusion is quoted when you find droppings now");
+exclusion is quoted at the remediation visit that droppings book.
 
 **Large homes** (TermiteShield; Daniel, Nov 23): when the tech says the
 home is large ("large home category"), or it's clearly over 3,000 sq ft,
@@ -180,24 +186,38 @@ quote it as usual with `"largeHome": true`. The customer pays $100 more
 (`prices.termite_large_home.initial`; same credit and monthly). Don't send
 it to the office to price.
 
-**Exclusion** (Critter Control): rodent signs inside the home, crawl space
-or attic mean exclusion unless the tech says it isn't needed. "No entry
-points" counts as saying it isn't needed: set `"techSaysNoExclusion": true`.
-Yard burrows never get exclusion.
+**Droppings and exclusion** (Daniel, Dec 8): a Critter Control quote
+covers the trapping only: inspection, traps and stations, 7 days of daily
+visits, the follow-up, granular repellent (the no-exclusion price,
+`prices.critter_no_exclusion`; the scripts pick it, `techSaysNoExclusion`
+no longer matters). Never mention sealing, exclusion or another visit in
+the text or email: the office tells the customer about sealing up the
+whole home separately. send.js books the remediation visit for it.
+**Droppings at a Critter Control customer** (`checks.covered.critter`):
+skip, no bonus and no visit ("Didn't count: they already have Critter
+Control, which covers it. Treat it on their next service.").
 
-**"Exclusion needed"** (the finding on its own, Daniel Nov 6) counts only
-for a specific gap a mouse could fit through (about pencil width or
-bigger) that we can fix with our normal exclusion work: in our scope, not
-unreasonably small or big, and fixing it actually helps the customer. A
-vague "could use exclusion", a hairline crack, or a job beyond our
-exclusion work (a missing wall, a roof repair) doesn't count: skip or ask.
+**Remediation visits** (Daniel, Dec 8; `config.remediation`, done by
+send.js, nothing for you to write): every home with an encapsulation
+`upsell`, or a Critter Control or Bat Remediation quote that goes out
+with droppings, gets one Remediation & Specialty Services service
+(category 12509, $0) and one "Inspection & Quote" appointment under Daniel
+W, two business days after the visit. The service's instructions say what
+the tech found (your `found` sentences, so make them specific: what, where,
+how much, readings) and what to quote: encapsulation, whole-home
+exclusion, or both on one visit. The office moves it to the right tech and
+day and calls the customer. No new visit when the home already had a 12509
+service in the last 180 days. A bat draft books nothing until Daniel
+approves it.
 
 **Bats** (rare, 5-10 jobs a year; Daniel, Nov 11): any evidence counts
 (seen, heard, or droppings piled in one line under a roof edge or porch
 ceiling): `"findings": ["bats"]`, `"plan": "bat"`, `"action": "quote"`,
 the $4 droppings bonus (v2.0: bat droppings fall under droppings; Daniel,
 Dec 7). It's still a Bat Remediation quote, a one-time charge with a
-1-year bat-free guarantee, whether or not they have Critter Control
+1-year bat-free guarantee (the one-way doors, sealing the bats' entry
+points and sanitation; once it goes out, the remediation visit quotes the
+whole-home exclusion), whether or not they have Critter Control
 (bats aren't covered). A business: `commercial` as usual. **Daniel
 approves every bat quote before it goes out**, so the first run makes a
 draft and a later run sends it:
@@ -380,7 +400,7 @@ Joey", and say plainly that the office will schedule it.
   automatically. In the text, put the regular price
   (`prices.<plan>.regularInitial`) in parentheses after the price, with
   the reason that fits `prices.<plan>.tier`:
-  - `other_plan`: "$324 (normally $647, 50% off since you're already a
+  - `other_plan`: "$224 (normally $447, 50% off since you're already a
     customer)". Use the percent the card shows (a large home is 44%).
   - `returning`: "$718 (normally $797, 10% off since you've been with us
     before)".
@@ -414,12 +434,12 @@ Joey", and say plainly that the office will schedule it.
   that he checked.
 - **Text example**:
   "Hi Laura, this is Catchy Pest Solutions. During your service on Monday,
-  your technician, Joey, found vole activity in your mulch beds and a gap
-  under your siding where mice can get in. Normally we wouldn't reach out
-  after a service, but since the voles are active, we wanted you to know.
-  We can take care of it for $324 (normally $647, 50% off since you're
-  already a customer), which covers sealing the entry points, 7 days of
-  daily visits and a granular repellent (details in the picture). This
+  your technician, Joey, found vole activity in your mulch beds and mouse
+  droppings in your crawl space. Normally we wouldn't reach out after a
+  service, but since the voles and mice are active, we wanted you to know.
+  We can take care of it for $224 (normally $447, 50% off since you're
+  already a customer), which covers 7 days of daily visits and a granular
+  repellent (details in the picture). This
   price is good through Feb 22, and we also emailed you the photos and
   details.
 
@@ -434,13 +454,13 @@ Joey", and say plainly that the office will schedule it.
   (details in the picture). ..." For something the customer
   mentioned: "During your service on Wednesday you mentioned finding dead
   mice in your crawl space, so we put together a quote. We can take care
-  of it for $647, which covers sealing the entry points, 7 days of daily
-  visits and a granular repellent (details in the picture). ..." Don't
+  of it for $447, which covers 7 days of daily visits and a granular
+  repellent (details in the picture). ..." Don't
   claim the tech saw anything he didn't: if he checked and found nothing,
   don't say he did.
 - **Text**: short, confident, assumes the sale. The problem, why we're
-  reaching out, then the initial fee (`prices.<plan>.initial`, or
-  `prices.critter_no_exclusion`) with the regular price in parentheses,
+  reaching out, then the initial fee (`prices.<plan>.initial`; Critter
+  Control: always `prices.critter_no_exclusion`) with the regular price in parentheses,
   then what it covers in the fixed words, then "(details in the picture)":
   "We can take care of it for $174 (normally $347, 50% off since you're
   already a customer), which covers foaming the carpenter bee holes and
@@ -507,6 +527,13 @@ page 1 and the photo pages before sending) and send.js emails it to the
 office (`email: "sent to office@..."`), logs it on the customer with the
 PDF and writes its sheet row.
 
+Remediation visits: send.js writes `$S/remediation-visits.json`. Post
+each visit's `officeMessage` (only `status: "booked"` has one) to
+#office-only (`C09LNB93MQW`) as its own message. A `failed` visit: tell
+Daniel in the report with its `error` (a visit whose service was made but
+whose appointment failed needs the appointment added by hand; never
+create one through the API yourself).
+
 Post each decision's `officeAlert` (if any) to #office-only
 (`C09LNB93MQW`) as one message. Post each new bat draft from
 `$S/bat-drafts.json` in its post's thread and push-notify Daniel (see
@@ -537,6 +564,14 @@ node inspection-findings/payroll.js --out $S
 
 DM Daniel (`U09LQDUPQTC`) the contents of `$S/payroll.md`.
 
+**Weekly minimum** (Daniel, Dec 8; from the week of Thu Dec 10 - Wed Dec
+16, first checked Thursday Dec 17): each tech must average 3 counted
+findings per day worked over the pay week (Thursday-Wednesday). A tech
+who missed it shows $0 in payroll.md (the Thursday 6 PM payroll pays $0
+too), and `$S/minimum-dms.json` has their DM. Send each `message` word
+for word as a direct message to its `slackUser` (Slack connector). It
+tags Daniel for the write-up. Name them in the Step 6 report too.
+
 ## Step 5b: Wednesdays only: ROI
 
 (Daniel, Dec 8.) After Step 4 on Wednesdays (also when Step 1 found no
@@ -560,5 +595,7 @@ DM Daniel one short summary: posts read, quoted (customer, plan, price),
 questions the techs answered (and what happened), the route heads-ups
 posted (tech: customers),
 WDIR reports emailed to the office (customer, address),
+remediation visits booked (customer, scopes, date) or not booked and why,
+techs who missed the weekly minimum (Thursdays),
 skipped and why, questions asked, bat drafts waiting for him, anything
 that failed.

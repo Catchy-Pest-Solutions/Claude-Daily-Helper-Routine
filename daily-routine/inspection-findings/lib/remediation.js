@@ -1,0 +1,152 @@
+// Remediation & Specialty Services visits (Daniel, Dec 8, 2026;
+// config.remediation). Findings with a remediation scope book one
+// "Inspection & Quote" visit per home instead of an office task:
+//   encapsulation  moisture over 20%, fungi/mold, standing water (an
+//                  "upsell" decision: nothing goes to the customer)
+//   exclusion      droppings, bats included (on a Critter Control or Bat
+//                  Remediation quote that went out; the quote itself only
+//                  covers trapping or the bats, sealing up the whole home is
+//                  this separate job)
+// The visit is a service in category 12509 ($0, preferred tech Daniel W)
+// whose initial and regular instructions say why it was made and what to
+// quote, plus one appointment (type 13028) under Daniel W two business days
+// after the tech's visit. The office moves it to the right tech and day.
+//
+// Briostack API, tested on the test customer #19696 (Dec 8, 2026):
+// - POST customers/{id}/services: serviceCategoryId, serviceContract
+//   {contractType CONTRACT_NUM, contractLength 1}, serviceSchedule
+//   {recurrence ONETIME, customSequenceType NONE}, preferredTechnicianId,
+//   serviceAddress {address, city, stateOrProvince, countryCode,
+//   postalCode} (all five required; contactMethodId is read-only),
+//   initialServiceInstructions, regularServiceInstructions. The amounts
+//   are read-only: 12509's appointment types are all $0, so the service
+//   comes back CSC_PENDING with a $0 contract. No appointment is made.
+// - POST customers/{id}/services/{sid}/appointments: customerId, serviceId,
+//   serviceCategoryId, appointmentTypeId, appointmentName (required),
+//   appointmentDate, primaryTechnicianId, duration. Comes back
+//   SVC_TICK_ACTIVE ("Open") with no arrival window.
+// - Services can't be deleted through the API (PATCH only).
+// - GET customers/{id}/services (the list) has createdDate but no
+//   serviceAddress; GET customers/{id}/services/{sid} has the address.
+const cal = require('../../src/callReview/calendar');
+const pricing = require('./pricing');
+
+const allFindings = (d) => [...new Set([...(d.findings || []), ...(d.alsoPosts || []).flatMap((a) => a.findings || [])])];
+
+// The remediation scopes a decision books: an encapsulation upsell, or a
+// Critter Control / Bat Remediation quote that went out with droppings.
+function scopesOf(decision, config) {
+  if (!config.remediation) return [];
+  const isBatDraft = decision.action === 'quote' && decision.plan === 'bat' && !decision.bat?.approved;
+  const booking = decision.action === 'upsell' || (decision.action === 'quote' && !isBatDraft);
+  if (!booking) return [];
+  const scopes = new Set();
+  for (const k of allFindings(decision)) {
+    const f = config.findings.find((x) => x.key === k);
+    if (f?.remediation && !f.retired && config.remediation.scopes[f.remediation]) scopes.add(f.remediation);
+  }
+  return [...scopes];
+}
+
+// Two business days after the tech's visit, but never before the next
+// business day (a Monday run catching up on Saturday's posts).
+function visitDate(foundDate, today, config) {
+  let d = foundDate || today;
+  for (let n = 0; n < (config.remediation.businessDays ?? 2); ) {
+    d = cal.addDays(d, 1);
+    if (cal.isBusinessDay(d)) n++;
+  }
+  return d > today ? d : cal.nextBusinessDay(today);
+}
+
+const label = (k, config) => config.findings.find((f) => f.key === k)?.sheetLabel || k;
+
+// The service's instructions (initial and regular): why the visit was made
+// and what to quote. items: [{ decision, post, scopes, quote?, links? }] for
+// one home (links: the Slack posts, merged ones included).
+function instructions(items, config, { today }) {
+  const r = config.remediation;
+  const first = items[0].post;
+  const scopes = [...new Set(items.flatMap((it) => it.scopes))];
+  const lines = [
+    `INSPECTION & QUOTE: booked by the inspection findings routine on ${today}.`,
+    '',
+    'WHY:',
+  ];
+  for (const it of items) {
+    const p = it.post;
+    const who = p.tech?.fullName || p.tech?.name || 'The technician';
+    const when = p.visit?.date || p.postDate;
+    const keys = allFindings(it.decision).filter((k) => config.findings.find((f) => f.key === k)?.remediation);
+    lines.push(`${who} found ${keys.map((k) => label(k, config).toLowerCase()).join(', ')} on ${when}${p.visit?.categoryName ? ` (${String(p.visit.categoryName).trim()} visit)` : ''}.`);
+    for (const f of it.decision.found || []) lines.push(`- ${String(f).trim()}`);
+    if (it.quote) lines.push(`The customer was already sent a ${it.quote} quote. This visit is only for what's below.`);
+    const links = (it.links || [p.link]).filter(Boolean);
+    if (links.length) lines.push(`Photos: ${links.join(' ')}`);
+  }
+  lines.push('', `TECHNICIAN: ${r.techNote}`, '', 'QUOTE:');
+  scopes.forEach((s, i) => lines.push(`${i + 1}. ${r.scopes[s].quote}`));
+  lines.push('', `OFFICE: ${r.officeNote}`);
+  if (first.customerNotes) lines.push('', `Customer notes: ${first.customerNotes}`);
+  return lines.join('\n');
+}
+
+// A 12509 service for this home created within repeatDays (any status):
+// the home already has (or had) a remediation visit, so no new one.
+async function existingVisit(brio, customerId, address, today, config) {
+  const r = config.remediation;
+  const since = cal.addDays(today, -(r.repeatDays ?? 180));
+  const services = (await brio.getServices(customerId)).filter((s) => String(s.serviceCategoryId || '').trim() === r.categoryId && String(s.createdDate || '').slice(0, 10) >= since);
+  for (const s of services) {
+    const full = await brio.getService(customerId, s.serviceId);
+    if (pricing.sameProperty(full?.serviceAddress || null, address)) return { serviceId: String(s.serviceId), created: String(s.createdDate).slice(0, 10), statusId: s.statusId };
+  }
+  return null;
+}
+
+// The two POST bodies for one home.
+function payloads({ customerId, address, date, text }, config) {
+  const r = config.remediation;
+  const service = {
+    customerId: String(customerId),
+    serviceCategoryId: r.categoryId,
+    serviceContract: { contractType: 'CONTRACT_NUM', contractLength: 1 },
+    serviceSchedule: { recurrence: 'ONETIME', customSequenceType: 'NONE' },
+    preferredTechnicianId: r.technician.employeeId,
+    serviceAddress: { address: address.address, ...(address.address2 ? { address2: address.address2 } : {}), city: address.city, stateOrProvince: address.stateOrProvince, countryCode: address.countryCode || 'USA', postalCode: address.postalCode },
+    initialServiceInstructions: text,
+    regularServiceInstructions: text,
+  };
+  const appointment = {
+    customerId: String(customerId),
+    serviceCategoryId: r.categoryId,
+    appointmentTypeId: r.appointmentTypeId,
+    appointmentName: r.appointmentName,
+    appointmentDate: date,
+    primaryTechnicianId: r.technician.employeeId,
+    duration: r.duration ?? 60,
+  };
+  return { service, appointment };
+}
+
+// Books the visit: checks for an existing one first (also makes a re-run
+// safe), then creates the service and its appointment. Returns
+// { status: 'booked' | 'exists' | 'failed', ... }.
+async function book(brio, { customerId, address, date, text, today }, config) {
+  const missing = ['address', 'city', 'stateOrProvince', 'postalCode'].filter((k) => !address?.[k]);
+  if (missing.length) return { status: 'failed', error: `visit address is missing ${missing.join(', ')}` };
+  const prior = await existingVisit(brio, customerId, address, today, config);
+  if (prior) return { status: 'exists', ...prior };
+  const { service, appointment } = payloads({ customerId, address, date, text }, config);
+  const svc = await brio.createService(customerId, service);
+  const serviceId = String(svc?.serviceId || '');
+  if (!serviceId) return { status: 'failed', error: `no serviceId back from Briostack: ${JSON.stringify(svc).slice(0, 120)}` };
+  try {
+    const appt = await brio.createServiceAppointment(customerId, serviceId, { ...appointment, serviceId });
+    return { status: 'booked', serviceId, appointmentId: String(appt?.appointmentId || ''), date };
+  } catch (err) {
+    return { status: 'failed', serviceId, error: `service ${serviceId} made, appointment failed: ${err.message}` };
+  }
+}
+
+module.exports = { scopesOf, visitDate, instructions, existingVisit, payloads, book, allFindings };

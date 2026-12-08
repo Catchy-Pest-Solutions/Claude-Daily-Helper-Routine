@@ -122,6 +122,42 @@ findings they can still post at each one (`daily-summary/tech-route.js`).
 The v1 amounts (Nov 6 to Dec 6) were termites $4, droppings $3, carpenter
 bees $2, exclusion $2, wood to ground $2, stinging nest $1, burrows $1.
 
+### Version 2.0 changes (Daniel, Dec 8, 2026)
+
+- **No 1.5x**: every finding pays the same on every visit (Inspection and
+  One Time visits included).
+- **Exclusion needed is retired**: a gap on its own doesn't count.
+  **Critter Control quotes never include exclusion** (the no-exclusion
+  price; `plans.critter.quoteExclusion` false): the quote covers trapping,
+  daily visits and repellent, and doesn't mention sealing. Droppings at a
+  Critter Control customer: no bonus, no visit.
+- **Remediation visits instead of office tasks** (`config.remediation`,
+  `lib/remediation.js`): encapsulation findings (moisture, mold, standing
+  water) and droppings (bats too) on a quote that went out book one
+  Remediation & Specialty Services (12509) service, $0, with instructions
+  saying why and what to quote (encapsulation and exclusion together when
+  both were found), and an "Inspection & Quote" (13028) appointment under
+  Daniel W two business days after the visit. The office moves it and
+  books the customer. Nothing about it goes to the customer. Not again
+  for a home with a 12509 service in the last 180 days. Bats still get the
+  Bat Remediation quote (doors, the bats' entry points, sanitation); the
+  visit quotes whole-home exclusion. Tested on #19696 Dec 8.
+  Scheduling (Claude's recommendation, pending Daniel's OK): book an
+  arrival window and invite the homeowner for a 10-minute walk-through
+  (high-ticket jobs, $3k-$20k), don't require them, don't try to close on
+  site; send the quote the same day and follow up by phone.
+- **One photo still pays** (any action): the tech gets a reminder.
+- **Weekly minimum** (`config.weeklyMinimum`, `lib/minimum.js`, from the
+  week of Thu Dec 10): 3 counted findings (findings on Leads rows with a
+  bonus) per day worked (completed Briostack appointments), Thursday to
+  Wednesday. The route DM shows the count; a miss pays $0 that week (both
+  the Thursday summary and the 6 PM payroll) and the tech gets a DM that
+  tags Daniel for a write-up.
+- Tech training: `training/whats-new-v2.html` and the v2.0
+  `training/field-guide.html` (everything, WDIRs and Inspection /
+  Consultation results included, goes through #inspection-findings; photos
+  in Slack only, notes in both).
+
 d for) | $2 flat |
 
 - Leads from an **Inspection / Consultation (12501)** or **One Time Service
