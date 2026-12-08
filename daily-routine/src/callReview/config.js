@@ -5,11 +5,13 @@ module.exports = {
   atsCustomerId: 1299,
 
   // Office extensions. Daniel (101) doesn't take calls, but his outbound
-  // calls still count as a callback.
+  // calls still count as a callback. hours: each person's shift (Eastern,
+  // inside officeHours; leave it out for the full office day). Winter
+  // hours from Dec 2026: Shelley 8:00-3:30, Steve 9:30-5:00.
   staff: {
     101: { name: 'Daniel', takesCalls: false, briostackEmployeeId: '12883' },
-    102: { name: 'Shelley', takesCalls: true, lunch: ['15:30', '16:30'], briostackEmployeeId: '16195' },
-    103: { name: 'Steve', takesCalls: true, lunch: ['13:00', '14:00'], briostackEmployeeId: '16635' },
+    102: { name: 'Shelley', takesCalls: true, hours: ['08:00', '15:30'], briostackEmployeeId: '16195' },
+    103: { name: 'Steve', takesCalls: true, hours: ['09:30', '17:00'], lunch: ['13:00', '14:00'], briostackEmployeeId: '16635' },
   },
 
   // Who gets the callback task. Steve leans new customers, Shelley current.

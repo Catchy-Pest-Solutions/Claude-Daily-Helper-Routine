@@ -90,12 +90,14 @@ These were unknowns going in; all confirmed against the real Briostack API
 
 Weekday noon routine: pulls the ATS call log since noon on the previous
 business day, finds missed inbound calls nobody has returned, creates a
-Briostack callback task for each caller, and builds two Slack messages (the
-#office-only callback list and the owner's daily call report).
+Briostack callback task for each caller, and builds the Slack messages: for
+#office-only, a one-line summary with the to-do list (callbacks owed by
+person, tasks open from earlier days, double-call reminder) as a thread
+reply; and the owner's daily call report.
 
 - Run: `node src/callReview/run.js [--dry-run] [--now=ISO]`
 - Routine instructions to paste: `CALL_REVIEW_ROUTINE_PROMPT.md`
-- Office setup (extensions, lunches, queues, who gets which task):
+- Office setup (extensions, shifts, lunches, queues, who gets which task):
   `src/callReview/config.js`
 - Needs `ATS_USERNAME`, `ATS_PASSWORD` and `BRIOSTACK_API_KEY` in the
   environment.
@@ -112,8 +114,8 @@ Briostack callback task for each caller, and builds two Slack messages (the
   yet. Just reply here with a good time to reach you and we'll give you a
   call, or call us at (828) 263-4804 whenever it's convenient. -Daniel,
   Catchy Pest Solutions". The text goes out before the Briostack task is
-  made, so the task (and the #office-only line, marked 💬) says they were
-  texted. Only sent 8 AM–7 PM Eastern on business days. `textFollowUp.mode`
+  made, so the task says they were texted (the #office-only list leaves it
+  out). Only sent 8 AM–7 PM Eastern on business days. `textFollowUp.mode`
   in `config.js`: `off`, `preview` (listed in Daniel's report, nothing
   sent), `test` (each text goes to `testPhone` with "TEST for <number>:"
   on top) or `live` (the default since Nov 11). `--dry-run` always previews. Code:

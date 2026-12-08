@@ -146,7 +146,10 @@ async function signingEmails(brio, customerId, comms, { fromMs, toMs }) {
 
 // Briostack wants an existing contact method on every entry. Use the
 // customer's "Unknown" one when they have it (where the AI follow-ups log),
-// else the phone or email the message went to.
+// else the phone or email the message went to. Some "Unknown" methods are
+// really email lists, which Briostack refuses on an SMS entry ("EMAIL_LIST
+// is not allowed for SMS"), so a refused entry is retried with the phone or
+// email the message actually went to.
 function contactMethodFor(comms, fallbackId) {
   for (const m of comms) {
     const cm = (m.contactMethods || []).find((x) => x.contactMethodType === 'UNKNOWN' && x.contactMethodId);
@@ -156,14 +159,21 @@ function contactMethodFor(comms, fallbackId) {
 }
 
 async function logEntry(brio, customerId, comms, { subject, content, type, nowMs, fallbackId }) {
-  const id = contactMethodFor(comms, fallbackId);
-  return brio.createCommunication(customerId, {
+  const entry = (id) => ({
     subject,
     content,
     communicationTypeId: type,
     date: cal.easternIso(nowMs),
     ...(id ? { contactMethods: [{ contactMethodId: id }] } : {}),
   });
+  const id = contactMethodFor(comms, fallbackId);
+  try {
+    return await brio.createCommunication(customerId, entry(id));
+  } catch (err) {
+    const retryId = fallbackId ? String(fallbackId) : null;
+    if (!retryId || retryId === id || !/contactMethod/i.test(err.message)) throw err;
+    return brio.createCommunication(customerId, entry(retryId));
+  }
 }
 
 async function closeTask(brio, task, note, nowMs) {

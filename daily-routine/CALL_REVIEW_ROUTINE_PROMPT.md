@@ -16,9 +16,10 @@ make sure a failure never goes unnoticed.
 ## Who's who
 
 - Daniel Wilde (owner), ext 101. Doesn't take calls. Slack user `U09LQDUPQTC`.
-- Steve, ext 103. Mostly new customers. Lunch about 1–2 PM.
-- Shelley, ext 102. Mostly current customers, helps with new ones. Lunch about 3:30–4:30 PM.
-- Office hours are 8 AM–5 PM Eastern, Monday to Friday.
+- Steve, ext 103. Mostly new customers. Works 9:30 AM–5 PM, lunch about 1–2 PM.
+- Shelley, ext 102. Mostly current customers, helps with new ones. Works 8 AM–3:30 PM.
+- Office hours are 8 AM–5 PM Eastern, Monday to Friday (winter shifts above
+  since Dec 2026).
 - Phone system: ATS (Voice for Pest). Callers press 1 for new customers
   (queue 191) or 2 for current customers (queue 190).
 - CRM: Briostack. Callback tasks go there.
@@ -65,10 +66,12 @@ messages, files or commits.
    - **`ok`**: continue to step 3.
 
 3. If `officeOnlyMessage` isn't null, post it to #office-only
-   (`C09LNB93MQW`) exactly as written. It lists callers still owed a
-   callback, a double-call reminder when needed, a short recap of the
-   noon-to-noon window and each person's phone stats. If it's null, post
-   nothing there.
+   (`C09LNB93MQW`) exactly as written. It's a one-line summary. Then, if
+   `officeOnlyThread` isn't null, post it as a thread reply to that message
+   (use the posted message's `ts` as `thread_ts`), exactly as written. The
+   thread is the office's to-do list: callers still owed a callback by
+   person, tasks still open from earlier days and a double-call reminder
+   when needed. If `officeOnlyMessage` is null, post nothing there.
 
 4. Read `ownerMessage` and the `tasks` list. If you spot something useful
    the script didn't say (for example, the same caller missed several days
