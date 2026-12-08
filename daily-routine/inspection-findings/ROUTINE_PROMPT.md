@@ -40,7 +40,7 @@ whose thread may have an answer). Each post has the text, the photos
 customer, the matching visit, the plans (`plans`, `checks.covered`,
 `checks.catchyClub`, `checks.commercial`), open earlier offers
 (`priorOffers`), `problems`, and the price of every plan (`prices`). N = 0:
-stop (on Thursday, still do Step 5).
+stop (on Thursday, still do Step 5; on Wednesday, still do Step 5b).
 
 The routine reads the threads for you: a post you asked about stays
 "waiting" on the sheet and comes back every run (for 8 days) with its
@@ -536,6 +536,23 @@ node inspection-findings/payroll.js --out $S
 ```
 
 DM Daniel (`U09LQDUPQTC`) the contents of `$S/payroll.md`.
+
+## Step 5b: Wednesdays only: ROI
+
+(Daniel, Dec 8.) After Step 4 on Wednesdays (also when Step 1 found no
+posts), run:
+
+```
+node inspection-findings/roi.js --out $S
+```
+
+DM Daniel (`U09LQDUPQTC`) the contents of `$S/roi.md`, word for word, as
+its own message (not inside the Step 6 report). It compares the upsell
+sales since go-live with the bonuses paid: for each customer and plan on
+the Leads sheet (quoted or sent to the office), a Briostack service in
+that plan created on or after the tech's visit and not cancelled,
+completed (a serviced visit) or scheduled. If it prints an `error`,
+tell Daniel in the report instead.
 
 ## Step 6: report
 
