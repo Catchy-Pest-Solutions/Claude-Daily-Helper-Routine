@@ -135,7 +135,8 @@ const money = (n) => (Number(n) > 0 ? `$${Math.round(Number(n)).toLocaleString('
 // real appointment for each, whether any of them is a booking, and whether
 // any is a commercial category (which can be a quote, not a booking: Daniel,
 // Oct 28).
-function servicesInfo(services, appointments, notBookedCategories) {
+// details: optional { [serviceId]: detail record } for the instructions.
+function servicesInfo(services, appointments, notBookedCategories, details = {}) {
   const notBooked = new Set(notBookedCategories.map((c) => c.trim().toLowerCase()));
   const live = services.filter((s) => !SCRATCHED.has(s.statusId) && !s.cancelDate);
   const out = live.map((s) => {
@@ -147,6 +148,9 @@ function servicesInfo(services, appointments, notBookedCategories) {
     const real = appts.filter((a) => clean(a.appointmentTypeName).toLowerCase() !== 'place holder');
     const next = isQuote ? null : real.find((a) => a.statusId === 'SVC_TICK_ACTIVE') || null;
     const quoted = appts.find((a) => Number(a.price) > 0)?.price;
+    const detail = details[s.serviceId] || null;
+    const net = Number(s.initialAmount) > 0 ? Math.round(s.initialAmount - (Number(s.initialDiscount) || 0)) : null;
+    const instructions = serviceInstructions(detail);
     return {
       category,
       booked: !isQuote,
@@ -161,9 +165,77 @@ function servicesInfo(services, appointments, notBookedCategories) {
       appointmentDay: next?.appointmentDate ? dayLabel(next.appointmentDate) : null,
       timeWindow: next ? timeWindow(next) : null,
       createdAt: s.createdDate || null,
+      // Booked initial fee in dollars (net of the service's discount), for the commission kudos.
+      initialAmount: isQuote ? null : net,
+      salesRep: salesRep(detail) || salesRep(s),
+      initialInstructions: instructions.initial,
+      regularInstructions: instructions.regular,
     };
   });
   return { services: out, booked: out.some((s) => s.booked), commercial: out.some((s) => s.commercial) };
+}
+
+// The office's notes on a service (Daniel, Dec 8, 2026): the service detail
+// record (GET customers/{id}/services/{sid}) has initialServiceInstructions
+// and, on recurring plans, the regular visits' instructions. Reps often type
+// what was said on the call there (the pest, where, what was promised).
+// Any field named like "...instructions" is read, so a regular-visit field
+// spelled differently still comes through.
+function serviceInstructions(detail, max = 2000) {
+  const out = { initial: null, regular: null };
+  for (const [k, v] of Object.entries(detail || {})) {
+    if (!/instructions?$/i.test(k) || typeof v !== 'string' || !v.trim()) continue;
+    const text = v.replace(/\r\n/g, '\n').trim().slice(0, max);
+    if (/^initial/i.test(k)) out.initial = text;
+    else if (/^regular|^recurring|^maintenance/i.test(k)) out.regular = text;
+    else out.regular = out.regular ? `${out.regular}\n${text}` : text;
+  }
+  return out;
+}
+
+// The service's primary sales rep: { employeeId, name } from the list or
+// detail record (primarySalesRepId, primarySalesRepName "B, Steve").
+function salesRep(s) {
+  const id = s?.primarySalesRepId != null && String(s.primarySalesRepId).trim() ? String(s.primarySalesRepId).trim() : null;
+  const raw = clean(s?.primarySalesRepName);
+  const name = raw.includes(',') ? raw.split(',').reverse().map((x) => x.trim()).filter(Boolean).join(' ') : raw || null;
+  return id || name ? { employeeId: id, name } : null;
+}
+
+// Commission kudos for the rep who booked it (Daniel, Dec 8, 2026): 4% of the
+// initial fee of each booked service, to the service's primary sales rep,
+// else whoever created the customer. Rate, reps (Briostack ID -> Slack ID,
+// noDm for Daniel) and the categories that never pay come from
+// payroll/config.json so the estimate matches Thursday's payroll. Payroll
+// pays it once the first visit is completed. Returns null when nothing
+// counts. services: lead.json services (with salesRep and initialAmount).
+function commissionEstimate({ services, createdBy }, payroll) {
+  const norm = (s) => String(s || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
+  const never = new Set([...(payroll.noCommissionCategories || []), ...(payroll.excludedCategories || [])].map(norm));
+  const reps = payroll.officeReps || [];
+  const findRep = (r) => (r?.employeeId && reps.find((x) => String(x.id) === String(r.employeeId))) || (r?.name && reps.find((x) => [x.fullName, x.first, x.name].some((n) => n && norm(n) === norm(r.name)))) || null;
+  const byRep = new Map();
+  for (const s of services || []) {
+    if (!s.booked || never.has(norm(s.category)) || !(Number(s.initialAmount) > 0)) continue;
+    const rep = findRep(s.salesRep) || (createdBy?.person ? findRep({ employeeId: createdBy.employeeId, name: createdBy.name }) : null);
+    const key = rep ? rep.id : `unknown:${s.salesRep?.name || ''}`;
+    if (!byRep.has(key)) byRep.set(key, { rep, repName: rep?.first || s.salesRep?.name || null, services: [] });
+    const amount = Math.round(Number(s.initialAmount) * payroll.officeRate * 100) / 100;
+    byRep.get(key).services.push({ category: s.category, initialFee: Number(s.initialAmount), commission: amount });
+  }
+  if (!byRep.size) return null;
+  return {
+    rate: payroll.officeRate,
+    reps: [...byRep.values()].map(({ rep, repName, services: list }) => ({
+      name: repName,
+      slackUserId: rep && !rep.noDm ? rep.slack || null : null,
+      // Daniel isn't DMed (payroll's noDm); a rep with no Slack ID is named in Daniel's copy instead.
+      dm: Boolean(rep && !rep.noDm && rep.slack),
+      ...(rep?.noDm ? { skip: 'owner, no DM' } : !rep ? { skip: 'not in payroll officeReps' } : !rep.slack ? { skip: 'no Slack ID' } : {}),
+      services: list,
+      total: Math.round(list.reduce((a, x) => a + x.commission, 0) * 100) / 100,
+    })),
+  };
 }
 
 // Calls with a real conversation (inbound answered, or outbound that
@@ -279,6 +351,7 @@ function historyText({ calls, mainId, transcripts, voicemails = [], notes = [], 
 
 module.exports = {
   LOG_PREFIX,
+  SCRATCHED,
   customerIdFromPayload,
   initiatorFromPayload,
   customerInfo,
@@ -287,6 +360,9 @@ module.exports = {
   alreadySent,
   creationMs,
   servicesInfo,
+  serviceInstructions,
+  salesRep,
+  commissionEstimate,
   timeWindow,
   isConversation,
   pickMainCall,

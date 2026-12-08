@@ -12,6 +12,15 @@ prices. Only hard stops (wrong number, spam, vendor, not the customer, an
 existing customer's issue, asked not to be contacted, hostile, no contact
 info) get just a Slack message to Daniel.
 
+Since Dec 8, `prepare.js` also reads each service's detail record: the
+office's `initialServiceInstructions` / `regularServiceInstructions` (notes
+from the call; they also stand in for a transcript that hasn't come in) and
+the primary sales rep. A main category with an appointment on the schedule
+counts as booked, and a booked customer's sales rep gets a Slack DM with
+4% of the initial fee as an estimated commission (`lead.json` `commission`;
+rate, reps and excluded categories come from `payroll/config.json`, so new
+office reps added there get it too; Daniel is never DMed).
+
 ```
 Briostack "new customer" webhook
   -> relay/Code.gs (Google Apps Script web app, checks ?key=, dedupes)
@@ -283,7 +292,7 @@ Text: `sent`, `scheduled`, `opted_out`, `skipped (no number)` or
 | `TEXTABLE_ACCOUNT_UID`, `TEXTABLE_API_TOKEN` | send (text and contact) | Set (as `Textable_Account_UID` / `Textable_Token`; names are matched ignoring case, and `TEXTABLE_USER_ID` / `TEXTABLE_TOKEN` also work). Or store them as a network secret for `atscall-txb.textable.app` (header `Authorization`, prefix `Bearer`, value `ACCOUNT_UID:TOKEN`) |
 | `CHROME_PATH` | render | Optional |
 
-The routine also needs the **Slack connector** (Step 7 messages Daniel).
+The routine also needs the **Slack connector** (Step 7 messages Daniel, and DMs the reps for email checks and commission kudos).
 
 Network: the environment must reach `catchypestsolutions.briostack.io`,
 `api.atscall.me`, `atscall-txb.textable.app`, `oauth2.googleapis.com`,

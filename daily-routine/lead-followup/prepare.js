@@ -27,6 +27,7 @@ const lead = require('./lib/lead');
 const { schedule } = require('./lib/schedule');
 const cal = require('../src/callReview/calendar');
 const officeConfig = require('../src/callReview/config');
+const payrollConfig = require('../payroll/config.json');
 const { createAtsClient } = require('../src/callReview/atsClient');
 const { groupCalls, classifyCall } = require('../src/callReview/callAnalysis');
 
@@ -119,7 +120,14 @@ async function main() {
     if (lead.alreadySent(comms)) return { status: 'already_sent', info };
 
     const [services, appointments] = [await brio.getServices(customerId), await brio.getAppointments(customerId)];
-    const svc = lead.servicesInfo(services, appointments, config.notBookedCategories);
+    // Each live service's detail record: the office's initial and regular
+    // instructions and the primary sales rep (re-read every check, since the
+    // rep may still be typing them).
+    const details = {};
+    for (const s of services.filter((x) => !lead.SCRATCHED.has(x.statusId) && !x.cancelDate)) {
+      details[s.serviceId] = await brio.getService(customerId, s.serviceId).catch(() => null);
+    }
+    const svc = lead.servicesInfo(services, appointments, config.notBookedCategories, details);
     const createdMs = lead.creationMs(customer.dateAcquired, services, appointments) ?? nowMs;
     info.createdAt = cal.easternIso(createdMs);
 
@@ -270,6 +278,7 @@ async function main() {
       ...(voicemailError ? { voicemailError } : {}),
       transcript,
       createdBy,
+      commission: lead.commissionEstimate({ services: svc.services, createdBy }, payrollConfig),
       signer: lead.pickSigner({ main, mainStaff: staff, calls: allCalls, voicemails, createdBy }, officeConfig),
       schedule: (({ textSendAt, closeDays }) => ({ textSendAt, closeDays }))(
         schedule(Date.now(), { createdByStaff: Boolean(createdBy?.person), quiet: config.textQuietHours }),

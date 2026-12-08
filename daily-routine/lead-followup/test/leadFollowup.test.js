@@ -91,8 +91,47 @@ test('services: a real service is booked, with its appointment day and arrival w
   assert.deepStrictEqual(r.services[0], {
     category: 'Carolina TermiteShield', booked: true, commercial: false, status: 'CSC_PENDING', price: '$797', discount: '$50', recurringPrice: '$29',
     appointmentDate: '2026-10-27', appointmentDay: 'Tuesday, Oct 27', timeWindow: '11 AM–1 PM', createdAt: null,
+    initialAmount: 797, salesRep: null, initialInstructions: null, regularInstructions: null,
   });
   assert.strictEqual(lead.timeWindow({ arrivalFrom: '08:00:00', arrivalThru: '10:30:00' }), '8–10:30 AM');
+});
+
+test('services: instructions and sales rep come from the service detail record', () => {
+  const services = [{ serviceId: 7, serviceCategoryName: 'One Time Service', statusId: 'CSC_PENDING', initialAmount: 247, primarySalesRepId: '16635', primarySalesRepName: 'B, Steve' }];
+  const details = { 7: { initialServiceInstructions: ' Customer requests help with: Roaches\r\nKitchen only ', regularServiceInstructions: 'Gate code 1234', primarySalesRepId: '16635', primarySalesRepName: 'B, Steve' } };
+  const [s] = lead.servicesInfo(services, [], NOT_BOOKED, details).services;
+  assert.strictEqual(s.initialInstructions, 'Customer requests help with: Roaches\nKitchen only');
+  assert.strictEqual(s.regularInstructions, 'Gate code 1234');
+  assert.deepStrictEqual(s.salesRep, { employeeId: '16635', name: 'Steve B' });
+  assert.strictEqual(s.initialAmount, 247);
+  assert.deepStrictEqual(lead.serviceInstructions({ initialServiceInstructions: '  ' }), { initial: null, regular: null });
+});
+
+test('commission: 4% of the booked initial fee to the sales rep; quotes, remediation and Daniel never DM', () => {
+  const payroll = {
+    officeRate: 0.04,
+    noCommissionCategories: ['Quote - Signature Pest'],
+    excludedCategories: ['Remediation & Specialty Services'],
+    officeReps: [
+      { id: '16635', fullName: 'Steve Barona', name: 'Steve B', first: 'Steve', slack: 'U_STEVE' },
+      { id: '16195', fullName: 'Shelley Heaton', name: 'Shelley', first: 'Shelley', slack: 'U_SHELLEY' },
+      { id: '12883', fullName: 'Daniel Wilde', name: 'Daniel W.', first: 'Daniel', slack: 'U_DANIEL', noDm: true },
+    ],
+  };
+  const svc = (category, initialAmount, salesRep, booked = true) => ({ category, booked, initialAmount, salesRep });
+  const steve = { employeeId: '16635', name: 'Steve B' };
+  const r = lead.commissionEstimate({ services: [svc('One Time Service', 247, steve), svc('HomeShield - Critter Control', 647, steve), svc('Remediation and Specialty Services', 2000, steve), svc('Quote - Signature Pest', null, steve, false)] }, payroll);
+  assert.deepStrictEqual(r.reps, [{ name: 'Steve', slackUserId: 'U_STEVE', dm: true, services: [
+    { category: 'One Time Service', initialFee: 247, commission: 9.88 },
+    { category: 'HomeShield - Critter Control', initialFee: 647, commission: 25.88 },
+  ], total: 35.76 }]);
+  // No rep on the service: whoever created the customer.
+  const c = lead.commissionEstimate({ services: [svc('Catchy Club', 997, null)], createdBy: { employeeId: '16195', name: 'Shelley', person: true } }, payroll);
+  assert.strictEqual(c.reps[0].slackUserId, 'U_SHELLEY');
+  assert.strictEqual(c.reps[0].total, 39.88);
+  const d = lead.commissionEstimate({ services: [svc('Catchy Club', 997, { employeeId: '12883', name: 'Daniel Wilde' })] }, payroll);
+  assert.strictEqual(d.reps[0].dm, false);
+  assert.strictEqual(lead.commissionEstimate({ services: [svc('Quote - Signature Pest', null, steve, false)] }, payroll), null);
 });
 
 test('services: a commercial category is flagged so the call decides whether it is booked', () => {
