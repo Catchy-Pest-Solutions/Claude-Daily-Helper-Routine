@@ -61,11 +61,13 @@ so it can't start the flow again.
   No minimum tenure. Prepay is offered before it and never at the lower
   rate. The agreement and any $50 fee stay as they are.
 - **Freeze**: 2, 3 or 4 months, same price, no new initial fee.
-- **Visit on a save** (Daniel, Dec 8): every save but a freeze, move,
-  transfer or manager quote (fix, eco, prepay, loyalty) has the customer
-  pick the visit day (next 3 business days, tomorrow only before noon
-  Eastern, or "Other date"), or "Keep my schedule" (not on the free fix),
-  and leave optional notes for the tech. Steve's task says SCHEDULE ... on that exact day with the note,
+- **Visit on a save** (Daniel, Dec 8): every save but a freeze, transfer
+  or manager quote (fix, eco, prepay, loyalty, move) has the customer pick
+  a visit day (next 3 business days, tomorrow only before noon Eastern, or
+  "Other date"; a move only gets "Pick a day" at the new home) or "Keep my
+  schedule", the default everywhere but the free fix. Keep names the plan's
+  next booked visit from the link's snapshot (`nextVisit`). Optional notes
+  for the tech. Steve's task says SCHEDULE ... on that exact day with the note,
   and lists any open appointment to move instead. Nothing is booked
   automatically.
 - **Fix / final visit days**: weekdays, office holidays skipped. Fix: next

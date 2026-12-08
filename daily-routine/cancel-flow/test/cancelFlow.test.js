@@ -322,6 +322,20 @@ test('loyalty accepted: new rate and schedule for Steve; termite waiver note; ke
   assert.match(r2.confirmation, /now \$47 a month, starting with your next bill\. Your next visit: Thursday, Dec 10\./);
 });
 
+test('next booked visit on the link; move books the first visit at the new home', () => {
+  const snap = snapshot([svc()], { appointments: [appt(5, '2026-12-01', 'SVC_TICK_ACTIVE'), appt(6, '2027-01-12', 'SVC_TICK_ACTIVE'), appt(7, '2027-03-02', 'SVC_TICK_ACTIVE'), appt(8, '2026-12-20', 'SVC_TICK_ACTIVE', 'Regular', 999)] });
+  assert.strictEqual(snap.page.plans[0].nextVisit, '2027-01-12');
+  const raw = { token: snap.token, serviceId: '501', reason: 'moving', feedback: '', offers: ['move'], accepted: 'move', details: { newAddress: '9 Oak St, Weaverville', moveDate: '2027-01-04', visitDate: '2027-01-08', techNotes: 'New build' } };
+  const r = rules.formResults({ raw, snapshot: snap, customer, nowMs, config: live });
+  assert.match(r.task.description, /Move the plan to: 9 Oak St, Weaverville\. Moving Monday, Jan 4, 2027\./);
+  assert.match(r.task.description, /SCHEDULE THE FIRST VISIT AT THE NEW HOME on Friday, Jan 8, 2027/);
+  assert.match(r.task.description, /"New build"/);
+  assert.match(r.confirmation, /First visit there: Friday, Jan 8\./);
+  const keep = rules.formResults({ raw: { ...raw, details: { newAddress: '9 Oak St', keepSchedule: true } }, snapshot: snap, customer, nowMs, config: live });
+  assert.match(keep.task.description, /No extra visit: the customer chose to stay on the regular schedule/);
+  assert.match(keep.confirmation, /keep your regular schedule there\./);
+});
+
 test('formResults: "really just not needed" reads cleanly', () => {
   const snap = snapshot([svc()]);
   const r = rules.formResults({ raw: { token: snap.token, serviceId: '501', reason: 'notnow', probe: 'notnow', offers: ['freeze'], accepted: 'freeze', details: { freezeMonths: 4, restartMonth: 'April' } }, snapshot: snap, customer, nowMs, config: live });

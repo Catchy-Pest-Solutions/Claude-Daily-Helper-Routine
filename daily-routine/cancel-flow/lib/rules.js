@@ -139,6 +139,8 @@ function buildSnapshot({ token, task, customer, services, appointments, signer, 
       seeing: c.seeing,
       fix: c.fix,
       loyalty: loyaltyRate(s, key, config, c),
+      // The plan's next booked visit, for "Keep my schedule (next: Mar 2)".
+      nextVisit: openAppointments({ serviceId: s.serviceId }, appointments).find((a) => a.date >= today)?.date || null,
       eco: c.eco,
       monthly,
       prepay: c.prepay && monthly ? monthly * 10 + 9 : null,
@@ -236,9 +238,9 @@ const REASONS = {
   moving: 'Moving',
   other: 'Something else',
 };
-// Saves where the customer picks their next visit (all but freeze, move,
-// transfer and the manager quote).
-const BOOKS_VISIT = ['fix', 'eco', 'prepay', 'loyalty'];
+// Saves where the customer picks their next visit, or keeps their schedule
+// (all but freeze, transfer and the manager quote).
+const BOOKS_VISIT = ['fix', 'eco', 'prepay', 'loyalty', 'move'];
 
 const OFFERS = {
   freeze: 'Service Freeze',
@@ -341,9 +343,10 @@ function nextSteps(sub, plan, prepay, account = {}) {
       return ['The customer asked for a better price. Pick a lower rate with a stated reason (protocol: tenure, home size, ...) and text it within 1 business day.'];
     case 'move':
       return [
-        `Move the plan to: ${d.newAddress || '(no address given)'}. Moving ${longDate(d.moveDate) || '(date not given)'}; start at the new home: ${d.startAtNewHome || 'not said'}.`,
+        `Move the plan to: ${d.newAddress || '(no address given)'}. Moving ${longDate(d.moveDate) || '(date not given)'}.${d.startAtNewHome ? ` Start at the new home: ${d.startAtNewHome}.` : ''}`,
         'Waive the setup fee at the new home. If the new address is outside western NC / upstate SC, text them and close it like a cancel.',
         plan.finalVisit === 'required' ? 'Stations at the old home: move them or pick them up before the move.' : null,
+        ...visitStep(d, 'THE FIRST VISIT AT THE NEW HOME', open),
       ].filter(Boolean);
     case 'transfer':
       return [`Transfer the plan to the buyer: ${d.buyerName || '(name not given)'}, ${d.buyerContact || '(no contact given)'}. Closing ${longDate(d.closingDate) || '(date not given)'}.`, 'The plan stays in the customer\'s name until closing.'];
@@ -459,7 +462,7 @@ function confirmationText(sub, plan, firstName, signer) {
     case 'prepay': body = `we're switching your ${plan.name} to ${money(plan.prepay)} for the year.${d.visitDate ? ` Your next visit: ${day(d.visitDate)}.` : ''} We'll be in touch to take the payment.`; break;
     case 'loyalty': body = plan.loyalty ? `your ${plan.name} is now ${money(plan.loyalty.price)} a ${plan.loyalty.unit}, starting with your next ${plan.loyalty.unit === 'month' ? 'bill' : 'treatment'}.${d.visitDate ? ` Your next visit: ${day(d.visitDate)}.` : ''}` : 'your new rate is in.'; break;
     case 'better': body = 'a manager is looking over your plan and will text you a better price within 1 business day.'; break;
-    case 'move': body = `we'll move your ${plan.name} to your new home${d.newAddress ? ` at ${d.newAddress}` : ''} and be in touch to set up your first visit there.`; break;
+    case 'move': body = `we'll move your ${plan.name} to your new home${d.newAddress ? ` at ${d.newAddress}` : ''}${d.visitDate ? `. First visit there: ${day(d.visitDate)}` : ' and keep your regular schedule there'}.`; break;
     case 'transfer': body = `we'll reach out to the buyer about taking over your ${plan.name} before closing.`; break;
     default:
       body = `your ${plan.name} cancellation is in.${d.finalDate ? ` ${plan.finalVisit === 'required' ? 'Final visit' : 'Final treatment'}: ${day(d.finalDate)}.` : ''} Thanks for the honest feedback. We'd be glad to have you back anytime.`;
