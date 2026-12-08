@@ -91,8 +91,104 @@ test('services: a real service is booked, with its appointment day and arrival w
   assert.deepStrictEqual(r.services[0], {
     category: 'Carolina TermiteShield', booked: true, commercial: false, status: 'CSC_PENDING', price: '$797', discount: '$50', recurringPrice: '$29',
     appointmentDate: '2026-10-27', appointmentDay: 'Tuesday, Oct 27', timeWindow: '11 AM–1 PM', createdAt: null,
+    serviceId: '2', initialAmount: 797, discountAmount: 50, appointmentPrice: null, salesRep: null, initialInstructions: null, regularInstructions: null,
   });
   assert.strictEqual(lead.timeWindow({ arrivalFrom: '08:00:00', arrivalThru: '10:30:00' }), '8–10:30 AM');
+});
+
+test('services: instructions and sales rep come from the service detail record', () => {
+  const services = [{ serviceId: 7, serviceCategoryName: 'One Time Service', statusId: 'CSC_PENDING', initialAmount: 247, primarySalesRepId: '16635', primarySalesRepName: 'B, Steve' }];
+  const details = { 7: { initialServiceInstructions: ' Customer requests help with: Roaches\r\nKitchen only ', regularServiceInstructions: 'Gate code 1234', primarySalesRepId: '16635', primarySalesRepName: 'B, Steve' } };
+  const [s] = lead.servicesInfo(services, [], NOT_BOOKED, details).services;
+  assert.strictEqual(s.initialInstructions, 'Customer requests help with: Roaches\nKitchen only');
+  assert.strictEqual(s.regularInstructions, 'Gate code 1234');
+  assert.deepStrictEqual(s.salesRep, { employeeId: '16635', name: 'Steve B' });
+  assert.strictEqual(s.initialAmount, 247);
+  assert.deepStrictEqual(lead.serviceInstructions({ initialServiceInstructions: '  ' }), { initial: null, regular: null });
+});
+
+test('commission: 4% of the booked initial fee to the sales rep; quotes, remediation and Daniel never DM', () => {
+  const payroll = {
+    officeRate: 0.04,
+    noCommissionCategories: ['Quote - Signature Pest'],
+    excludedCategories: ['Remediation & Specialty Services'],
+    officeReps: [
+      { id: '16635', fullName: 'Steve Barona', name: 'Steve B', first: 'Steve', slack: 'U_STEVE' },
+      { id: '16195', fullName: 'Shelley Heaton', name: 'Shelley', first: 'Shelley', slack: 'U_SHELLEY' },
+      { id: '12883', fullName: 'Daniel Wilde', name: 'Daniel W.', first: 'Daniel', slack: 'U_DANIEL', noDm: true },
+    ],
+  };
+  const svc = (category, initialAmount, salesRep, booked = true) => ({ category, booked, initialAmount, salesRep });
+  const steve = { employeeId: '16635', name: 'Steve B' };
+  const r = lead.commissionEstimate({ services: [svc('One Time Service', 247, steve), svc('HomeShield - Critter Control', 647, steve), svc('Remediation and Specialty Services', 2000, steve), svc('Quote - Signature Pest', null, steve, false)] }, payroll);
+  assert.deepStrictEqual(r.reps, [{ name: 'Steve', slackUserId: 'U_STEVE', dm: true, services: [
+    { category: 'One Time Service', initialFee: 247, commission: 9.88 },
+    { category: 'HomeShield - Critter Control', initialFee: 647, commission: 25.88 },
+  ], total: 35.76 }]);
+  // No rep on the service: whoever created the customer.
+  const c = lead.commissionEstimate({ services: [svc('Catchy Club', 997, null)], createdBy: { employeeId: '16195', name: 'Shelley', person: true } }, payroll);
+  assert.strictEqual(c.reps[0].slackUserId, 'U_SHELLEY');
+  assert.strictEqual(c.reps[0].total, 39.88);
+  const d = lead.commissionEstimate({ services: [svc('Catchy Club', 997, { employeeId: '12883', name: 'Daniel Wilde' })] }, payroll);
+  assert.strictEqual(d.reps[0].dm, false);
+  assert.strictEqual(lead.commissionEstimate({ services: [svc('Quote - Signature Pest', null, steve, false)] }, payroll), null);
+});
+
+test('service trigger: the service ID from a service-create payload; none from a customer-create one', () => {
+  const svcPayload = JSON.stringify({ resource: { serviceId: '30551', customerId: '19997', serviceCategoryName: 'Carolina TermiteShield' }, 'resource-uri': 'https://x.briostack.io/rest/v1/customers/19997/services/30551', 'initiator-uri': 'https://x.briostack.io/rest/v1/employees/16195', event: 'WHEVENT_SERVICE_CREATE' });
+  assert.strictEqual(lead.serviceIdFromPayload(svcPayload), '30551');
+  assert.strictEqual(lead.customerIdFromPayload(svcPayload), '19997');
+  assert.strictEqual(lead.eventFromPayload(svcPayload), 'WHEVENT_SERVICE_CREATE');
+  assert.strictEqual(lead.serviceIdFromPayload(JSON.stringify({ resource: { id: 77 }, 'resource-uri': '.../rest/v1/services/77', event: 'WHEVENT_SERVICE_CREATE' })), '77');
+  const custPayload = fs.readFileSync(path.join(__dirname, 'fixtures', 'sample-booked.json'), 'utf8');
+  assert.strictEqual(lead.serviceIdFromPayload(JSON.stringify({ resource: { customerId: '19999' }, event: 'WHEVENT_CUSTOMER_CREATE' })), null);
+  assert.ok(custPayload.length > 0);
+});
+
+test('service trigger: the batch is the new service and any entered with it; older services make an existing customer', () => {
+  const NB = ['Leads Marketing', 'Quote - Signature Pest'];
+  const services = [
+    { serviceId: 1, serviceCategoryName: 'HomeShield - Signature Pest Control', statusId: 'CSC_ACTIVE', createdDate: '2025-04-02T10:00:00-04:00' },
+    { serviceId: 2, serviceCategoryName: 'Quote - Signature Pest', statusId: 'CSC_SCRATCH', createdDate: '2026-12-01T10:00:00-05:00' },
+    { serviceId: 3, serviceCategoryName: 'Carolina TermiteShield', statusId: 'CSC_PENDING', createdDate: '2026-12-08T14:00:00-05:00' },
+    { serviceId: 4, serviceCategoryName: 'Mosquito Plus', statusId: 'CSC_PENDING', createdDate: '2026-12-08T13:45:00-05:00' },
+  ];
+  const { batch, others } = lead.splitServices(services, '3');
+  assert.deepStrictEqual(batch.map((x) => x.serviceId), [3, 4]);
+  assert.deepStrictEqual(others.map((x) => x.serviceId), [1]);
+  const a = lead.accountInfo(others, NB);
+  assert.strictEqual(a.existingCustomer, true);
+  assert.strictEqual(a.customerSince, '2025-04-02');
+  // A quote lead booking later is not an existing customer.
+  assert.strictEqual(lead.accountInfo([{ serviceCategoryName: 'Quote - Signature Pest', statusId: 'CSC_PENDING' }], NB).existingCustomer, false);
+  // Customer-create payload: every live service, as before.
+  assert.deepStrictEqual(lead.splitServices(services, null).batch.map((x) => x.serviceId), [1, 3, 4]);
+});
+
+test('already sent: a service-create run only counts follow-ups logged since its service was created', () => {
+  const old = [{ subject: '[AI FOLLOW-UP] Text', date: '2026-03-01T10:00:00-05:00' }];
+  const since = Date.parse('2026-12-08T14:00:00-05:00');
+  assert.strictEqual(lead.alreadySent(old), true);
+  assert.strictEqual(lead.alreadySent(old, since), false);
+  assert.strictEqual(lead.alreadySent([{ subject: '[AI FOLLOW-UP] Text', date: '2026-12-08T14:25:00-05:00' }], since), true);
+});
+
+test('commission: a credit the office took off the first appointment lowers the base', () => {
+  const payroll = { officeRate: 0.04, officeReps: [{ id: '16195', first: 'Shelley', fullName: 'Shelley Heaton', slack: 'U_SH' }] };
+  const plan = { category: 'HomeShield - Signature Pest Control', booked: true, initialAmount: 347, salesRep: { employeeId: '16195' } };
+  // One Time Service credit: the office changed the initial appointment to $100.
+  assert.deepStrictEqual(lead.commissionEstimate({ services: [{ ...plan, appointmentPrice: 100 }] }, payroll).reps[0].services, [{ category: 'HomeShield - Signature Pest Control', initialFee: 347, appointmentPrice: 100, commission: 4 }]);
+  // No credit: the appointment carries the full fee.
+  assert.strictEqual(lead.commissionEstimate({ services: [{ ...plan, appointmentPrice: 347 }] }, payroll).reps[0].total, 13.88);
+  // No appointment price: the service's fee. Fully credited ($0): no kudos.
+  assert.strictEqual(lead.commissionEstimate({ services: [{ ...plan, appointmentPrice: null }] }, payroll).reps[0].total, 13.88);
+  assert.strictEqual(lead.commissionEstimate({ services: [{ ...plan, appointmentPrice: 0 }] }, payroll), null);
+});
+
+test('signer: a service added with no call is signed by its sales rep when nobody else fits', () => {
+  const cfg = { staff: { 102: { name: 'Shelley' }, 103: { name: 'Steve' } } };
+  assert.deepStrictEqual(lead.pickSigner({ createdBy: { person: true, name: 'Aaron Tech' }, salesRepName: 'Shelley' }, cfg), { name: 'Shelley', reason: "the service's sales rep" });
+  assert.strictEqual(lead.pickSigner({ salesRepName: 'Aaron' }, cfg), null);
 });
 
 test('services: a commercial category is flagged so the call decides whether it is booked', () => {
@@ -652,6 +748,10 @@ test('booked: "collect signature on next appointment" on live booked services on
   assert.strictEqual(await requestSignature(brio, '9', quotes), 'set (1 service)');
   assert.deepStrictEqual(patched, [{ id: '9', sid: '1', body: { collectSignatureOnNextAppointment: true } }]);
   assert.strictEqual(await requestSignature({ ...brio, getService: async () => ({ collectSignatureOnNextAppointment: true }) }, '9', quotes), 'already set');
+  // An existing customer's new service: only the plan's services, never their older plans.
+  patched.length = 0;
+  assert.strictEqual(await requestSignature({ ...brio, getService: async (id, sid) => ({ serviceId: sid }) }, '9', quotes, ['4']), 'set (1 service)');
+  assert.deepStrictEqual(patched.map((x) => x.sid), ['4']);
   assert.strictEqual(await requestSignature({ getServices: async () => [{ serviceId: '2', serviceCategoryName: 'Quote - Signature Pest', statusId: 'CSC_PENDING' }] }, '9', quotes), 'skipped (no booked service)');
   assert.match(await requestSignature({ getServices: async () => { throw new Error('Briostack GET -> 500'); } }, '9', quotes), /^failed: Briostack GET -> 500/);
 
