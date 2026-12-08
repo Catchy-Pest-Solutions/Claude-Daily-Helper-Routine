@@ -41,6 +41,11 @@ const MIN = 60000;
 const OTHER_CALL_WAIT_MS = 20 * MIN;
 // Briostack's copy of an ATS call is dated at the call start.
 const COMM_MATCH_MS = 3 * MIN;
+// An existing customer's account holds years of texts: only the last 14
+// days of Communications entries go in the history (enough to include, say,
+// the inspection-findings quote that led to the new service). A new
+// customer's history uses the normal window.
+const EXISTING_NOTES_DAYS = 14;
 // Before giving up with no_contact, give the office time to finish typing.
 const NO_CONTACT_AFTER_MS = 5 * MIN;
 
@@ -230,7 +235,9 @@ async function main() {
       .filter((v) => !v.none && info.phones10.includes(v.phone10) && v.at >= windowStart - 10 * MIN && v.at <= nowMs)
       .sort((a, b) => a.at - b.at);
 
+    const notesStart = account.existingCustomer ? createdMs - EXISTING_NOTES_DAYS * 24 * 60 * MIN : windowStart - 10 * MIN;
     for (const m of comms) {
+      if (Date.parse(m.date) < notesStart) continue;
       const inbound = /receiv/i.test(String(m.status || m.statusId || ''));
       const byOffice = m.createdBy && m.createdBy !== 'system';
       if (!(inbound || byOffice) || lead.alreadySent([m]) || state.notes[m.communicationId]) continue;
@@ -244,7 +251,7 @@ async function main() {
         text: lead.noteText(d?.content),
       };
     }
-    const notes = Object.values(state.notes).sort((a, b) => a.at - b.at);
+    const notes = Object.values(state.notes).filter((n) => !(n.at < notesStart)).sort((a, b) => a.at - b.at);
 
     // The list is re-read each check (a task can be added after the record);
     // each task's description is fetched once.
