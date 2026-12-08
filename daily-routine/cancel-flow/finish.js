@@ -73,10 +73,10 @@ async function main() {
   const customer = await brio.getCustomer(customerId);
   const comms = await brio.listCommunications(customerId);
   const [services, appointments] = [await brio.getServices(customerId), await brio.getAppointments(customerId)];
-  // The plan's invoices for the final bill; null (bill says "check the
+  // The plan's newest 6 invoices for the final bill (one quick call); null (bill says "check the
   // invoices") if Briostack doesn't answer.
   const serviceId = rules.normalizeSubmission(parsed.answers).serviceId;
-  const invoices = /^\d+$/.test(serviceId) ? await brio.listInvoices(`serviceId="${serviceId}"`).catch(() => null) : null;
+  const invoices = /^\d+$/.test(serviceId) ? await brio.listInvoices(`serviceId="${serviceId}"`, 6).catch(() => null) : null;
   const results = rules.formResults({ raw: parsed.answers, snapshot, customer, nowMs, config, appointments, invoices });
   const base = { taskId: snapshot.taskId, customerId, serviceId: results.plan.serviceId, plan: results.plan.name, outcome: results.outcome, saved: results.saved, bill: results.bill, slack: results.slack };
   if (comms.some((c) => String(c.subject || '').includes(results.communication.subject))) return out({ status: 'already_done', ...base });

@@ -111,7 +111,7 @@
   // ---------- state ----------
   function fresh(done) {
     return { step: 'welcome', done: done || [], svc: null, reason: null, probe: null, feedback: '', offerIdx: 0, accepted: null, freezeMonths: 3,
-      fixDay: 0, fixOtherVal: '', finalDay: 0, finalOtherVal: '', seeing: [], where: null, startOpt: 0,
+      fixDay: 0, fixOtherVal: '', techNotes: '', finalDay: 0, finalOtherVal: '', seeing: [], where: null, startOpt: 0,
       newAddress: '', moveDate: '', buyerName: '', buyerContact: '', closingDate: '', access: '', error: '' };
   }
   function plans() { return data.plans.filter(function (p) { return st.done.indexOf(p.serviceId) < 0; }); }
@@ -154,6 +154,14 @@
   function otherDate(id, val, field) {
     var msg = badDay(val) ? "We're closed that day. Please pick a weekday." : tooSoon(val) ? 'Please pick a day after today.' : '';
     return '<div class="stack" style="gap:6px"><label class="lbl" for="' + id + '">Pick your own date (weekdays)</label><input id="' + id + '" class="field" type="date" min="' + minDate() + '" value="' + esc(val) + '" data-field="' + field + '" data-rerender="1">' + (msg ? '<p class="err">' + msg + '</p>' : '') + '</div>';
+  }
+  // The visit a save books (free visit, eco, prepay): a day plus optional
+  // notes for the tech. The office schedules it; nothing is booked here.
+  function visitPicker(label) {
+    var dates = bizDays(etNow().getHours() < 12 ? 0 : 1, 3);
+    return '<div class="stack" style="gap:8px;margin-top:4px"><p class="lbl">' + label + '</p>' + dayPills(dates, st.fixDay, 'fixDay') + '</div>' +
+      (st.fixDay === 3 ? otherDate('cps-fixother', st.fixOtherVal, 'fixOtherVal') : '') +
+      '<label class="lbl" for="cps-notes">Anything for the technician on that visit? (optional)</label><textarea id="cps-notes" maxlength="500" placeholder="Problem spots, gate code, pets, ..." data-field="techNotes">' + esc(st.techNotes) + '</textarea>';
   }
   function progress(pct) { return '<div class="bar"><div style="width:' + pct + '"></div></div>'; }
 
@@ -210,8 +218,9 @@
           (p.seeing || []).map(function (v) { return '<button class="chip' + (st.seeing.indexOf(v) >= 0 ? ' on' : '') + '" aria-pressed="' + (st.seeing.indexOf(v) >= 0) + '" data-act="seeing" data-v="' + esc(v) + '">' + esc(v) + '</button>'; }).join('') + '</div></div>' +
           '<div class="stack" style="gap:8px"><p class="lbl">Where?</p><div class="chips">' +
           ['Inside', 'Outside', 'Both'].map(function (v) { return '<button class="chip' + (st.where === v ? ' on' : '') + '" aria-pressed="' + (st.where === v) + '" data-act="where" data-v="' + v + '">' + v + '</button>'; }).join('') + '</div></div>' +
-          '<div class="stack" style="gap:8px;margin-top:4px"><p class="lbl">Pick your first visit</p>' + dayPills(fixDates, st.fixDay, 'fixDay') + '</div>' +
-          (st.fixDay === 3 ? otherDate('cps-fixother', st.fixOtherVal, 'fixOtherVal') : '');
+          visitPicker('Pick your first visit');
+      } else if (kind === 'eco' || kind === 'prepay') {
+        extra = visitPicker('Pick your next visit');
       }
       return '<div class="stack" style="gap:14px"><h1>' + (st.offerIdx === 0 ? 'Thank you. Before you go:' : 'One more option:') + '</h1>' +
         '<div class="card offer"><span class="tag">' + esc(o.tag) + '</span><h2 style="font-size:22px">' + esc(o.title) + '</h2><p class="cps-muted">' + esc(o.body) + '</p>' + extra + '</div>' +
@@ -241,7 +250,7 @@
     },
     cancelInfo: function () {
       var p = svc();
-      var bill = '<div class="check">' + ICON.info + '<span>30-day notice: any charge due in the next 30 days' + (p.monthly ? ' (your plan is ' + money(p.monthly) + ' a month)' : '') + ' is processed with your cancellation.</span></div>' +
+      var bill = '<div class="check">' + ICON.info + '<span>30-day notice: if your monthly charge hasn\'t processed since your last visit, one more month' + (p.monthly ? ' (' + money(p.monthly) + ')' : '') + ' is added.</span></div>' +
         (p.fee ? '<div class="check">' + ICON.info + '<span>$' + esc(p.fee) + ' early-cancel fee (12-month agreement' + (p.feeThrough ? ', through ' + esc(p.feeThrough) : '') + ').</span></div>' : '');
       var final = '';
       if (p.finalVisit !== 'none') {
@@ -265,8 +274,8 @@
       var DONE = {
         freeze: ['Paused until ' + restart, 'No charges until then. We will text you a reminder before we start back up.'],
         fix: ["You're on the schedule", 'First free visit: ' + (fixDate ? fmtLong(fixDate) : 'the date you picked') + '. We will text you the arrival window.'],
-        eco: ["You're all set", 'Your next visit will use the eco-friendly approach. We will text you to confirm.'],
-        prepay: ["You're all set", 'We will switch you to ' + (p.prepay ? money(p.prepay) : 'annual prepay') + '/year and text you to confirm.'],
+        eco: ["You're all set", 'Your next visit' + (fixDate ? ', ' + fmtLong(fixDate) + ',' : '') + ' will use the eco-friendly approach. We will text you the arrival window.'],
+        prepay: ["You're all set", 'We will switch you to ' + (p.prepay ? money(p.prepay) : 'annual prepay') + '/year.' + (fixDate ? ' Next visit: ' + fmtLong(fixDate) + '.' : '') + ' We will text you to confirm.'],
         better: ['A manager is on it', 'We will text you a better price within 1 business day.'],
         move: ['See you at the new place', 'We will text you to confirm your first visit at the new home.'],
         transfer: ["You're all set", 'We will reach out to the buyer before closing.']
@@ -316,9 +325,10 @@
   function submit(accepted) {
     var p = svc();
     var offers = offersFor(st.reason, p).slice(0, st.offerIdx + 1);
-    var fixDate = accepted === 'fix' ? fixPick() : null;
+    var books = accepted === 'fix' || accepted === 'eco' || accepted === 'prepay';
+    var fixDate = books ? fixPick() : null;
     var finalDate = accepted ? null : finalPick();
-    if (accepted === 'fix' ? (!fixDate || badDay(fixDate) || tooSoon(fixDate)) : false) return set({ error: 'Please pick a weekday for your first visit.' });
+    if (books ? (!fixDate || badDay(fixDate) || tooSoon(fixDate)) : false) return set({ error: 'Please pick a weekday for your visit.' });
     if (!accepted ? (p.finalVisit === 'required' ? (!finalDate || badDay(finalDate) || tooSoon(finalDate)) : false) : false) return set({ error: 'Please pick a weekday for the final visit.' });
     if (!accepted ? (finalDate ? (badDay(finalDate) || tooSoon(finalDate)) : false) : false) return set({ error: 'Please pick a weekday, or Skip.' });
     if (accepted === 'move' ? st.newAddress.trim().length < 6 : false) return set({ error: 'Please add your new address.' });
@@ -333,6 +343,7 @@
         freezeMonths: accepted === 'freeze' ? st.freezeMonths : null,
         restartMonth: accepted === 'freeze' ? monthName(st.freezeMonths) : null,
         visitDate: fixDate,
+        techNotes: books ? st.techNotes : null,
         seeing: accepted === 'fix' ? st.seeing : [],
         where: accepted === 'fix' ? st.where : null,
         newAddress: accepted === 'move' ? st.newAddress : null,
@@ -382,7 +393,7 @@
     if (act.indexOf('go:') === 0) return set({ step: act.slice(3), error: '' });
     if (act.indexOf('offer:') === 0) return set({ step: 'offer', offerIdx: Number(act.slice(6)), error: '' });
     switch (act) {
-      case 'pickService': return set({ step: 'reason', svc: v, reason: null, probe: null, offerIdx: 0, accepted: null, seeing: [], where: null, fixDay: 0, finalDay: 0, error: '' });
+      case 'pickService': return set({ step: 'reason', svc: v, reason: null, probe: null, offerIdx: 0, accepted: null, seeing: [], where: null, fixDay: 0, techNotes: '', finalDay: 0, error: '' });
       case 'pickReason': return v === 'notnow' ? set({ step: 'probe' }) : set({ step: 'feedback', reason: v, probe: null });
       case 'pickProbe': return set({ step: 'feedback', reason: v, probe: v });
       case 'toOffers': return set({ step: 'offer', offerIdx: 0, error: '' });

@@ -132,7 +132,7 @@ function createBriostack({ apiKey = requireEnv(['BRIOSTACK_API_KEY']).BRIOSTACK_
     // customerId="N" hung for 10+ minutes (Dec 8, 2026). The cancel form's
     // final bill reads a plan's invoices this way.
     // Newest first (sort-by=-invoiceDate).
-    listInvoices: (expr) => list(`invoices?limit=100&sort-by=-invoiceDate&filter=${encodeURIComponent(expr)}`),
+    listInvoices: (expr, limit = 100) => list(`invoices?limit=${limit}&sort-by=-invoiceDate&filter=${encodeURIComponent(expr)}`),
     findInvoice: async (id) => (await list(`invoices?filter=${encodeURIComponent(`invoiceId="${id}"`)}`))[0] || null,
     getServiceById: (id) => call('GET', `services/${id}`),
     // Used by the inspection findings routine (not by the follow-up).

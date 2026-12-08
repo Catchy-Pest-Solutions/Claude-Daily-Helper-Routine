@@ -48,6 +48,12 @@ so it can't start the flow again.
   (asks "is it mostly…" first): freeze → better price · moving: move the plan
   (setup fee waived) → transfer to the buyer · other: better price → freeze.
 - **Freeze**: 2, 3 or 4 months, same price, no new initial fee.
+- **Visit on a save** (Daniel, Dec 8): the free fix visit, eco and prepay
+  each have the customer pick the visit day (next 3 business days, tomorrow
+  only before noon Eastern, or "Other date") and leave optional notes for
+  the tech. Steve's task says SCHEDULE ... on that exact day with the note,
+  and lists any open appointment to move instead. Nothing is booked
+  automatically.
 - **Fix / final visit days**: weekdays, office holidays skipped. Fix: next
   3 business days (tomorrow only before noon Eastern). Final visit: business
   days 3–5. Either can be "Other date". Final visit is required for Critter,
@@ -59,16 +65,17 @@ so it can't start the flow again.
   a 12-month contract in Briostack that hasn't ended · signed on or after
   June 1, 2026 · the initial visit was the 12-month price (a discount of
   $50+, or a net price in `twelveMonthInitialPrices`). Always a flat $50.
-- **30-day notice**: always shown, with the monthly price ("a month",
-  never "every 4 weeks").
+- **30-day notice**: always shown, worded "if your monthly charge hasn't
+  processed since your last visit, one more month ($59) is added" (Daniel,
+  Dec 8; "a month", never "every 4 weeks").
 - **Final bill** (`finalBill`, Daniel Dec 8, 2026): one month's 30-day
   notice only if no monthly charge (an invoice on the plan with an amount,
   not the initial) has processed since the last completed visit, plus the
   $50 fee when the page showed it. Steve's task gives the total, the
-  invoices it rests on, any unpaid invoice, the open appointments to cancel
-  and the next scheduled charge (last charge + 28 days) so the schedule is
-  cancelled before it. Declined final visit (Signature): no appointment,
-  one invoice for the bill. Invoices are read by `serviceId` (a
+  invoices it rests on, any unpaid invoice and the open appointments to
+  cancel, then "Delete the recurring invoice schedule". Declined final
+  visit (Signature): no appointment, one invoice for the bill. finish.js
+  reads the plan's newest 6 invoices in one call by `serviceId` (a
   `customerId` filter hung for 10+ minutes); if they can't be read the
   task says to check them. No pop-up alert (dropped Dec 8).
 - Wording: never "safe / non-toxic / harmless / chemical-free / all-natural"
