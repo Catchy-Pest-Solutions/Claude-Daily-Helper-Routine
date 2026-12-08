@@ -102,6 +102,12 @@ function parseOfferLog(entry) {
 // a "task for office" row for the same plan within its repeatDays (180)
 // counts as open, so the same home isn't sent to the office twice.
 function openOffers({ offers, sheetRows, customerId, postTs, today, test, visitAddress, upsells = {} }) {
+  // One quote logs a Text and an Email entry with the same Lead key. Before
+  // Nov 30 only the Email entry named the house (its Subject), so the Text
+  // entry had no address and blocked every house on the account (Home Team
+  // Vacation Rentals, Dec 8). Fill it in from its sibling.
+  const leadAddress = new Map(offers.filter((o) => o.lead && o.address).map((o) => [o.lead, o.address]));
+  offers = offers.map((o) => (o.address || !leadAddress.has(o.lead) ? o : { ...o, address: leadAddress.get(o.lead) }));
   const fromBrio = offers.filter((o) => o.plan && o.until && o.until >= today && (test || !o.test));
   const brioLeads = new Set(offers.map((o) => o.lead).filter(Boolean));
   const fromSheet = sheetRows
