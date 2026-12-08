@@ -21,6 +21,7 @@ render.js   -> stamped photos, quote card JPG, proposal PDF (Drive links)
 send.js     -> text + email (one each per customer) + Briostack log + task + sheet row
 tech-notes.js -> the Slack reply to each tech (bonus + pay-week total)
 payroll.js  -> Thursday bonus summary (payroll.md, Slacked to Daniel)
+roi.js      -> Wednesday ROI: upsells sold (scheduled/completed) vs bonuses (roi.md, Slacked to Daniel)
 ```
 
 | File | What it is |

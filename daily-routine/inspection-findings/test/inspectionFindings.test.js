@@ -630,3 +630,25 @@ test('upsell task and sheet row', () => {
   const row = sheetRow({ decision: up, post, status: 'task for office', counted: true, bonus: 3, config });
   assert.deepEqual([row.Plan, row.Finding, row['Post ID']], ['Crawl space encapsulation (in-person visit)', 'Fungi/mold', '1.1:encapsulation']);
 });
+
+test('ROI: a service in the quoted plan created after the visit is a sale (Dec 8)', () => {
+  const roi = require('../roi');
+  const row = (id, plan, status, visit, bonus, tech = 'Aaron W') => ({ 'Customer ID': id, Customer: `C${id}`, 'Post ID': `${id}.1:${plan}`, Status: status, 'Visit date': visit, Bonus: bonus, Tech: tech });
+  const rows = [row('1', 'critter', 'quoted', '2026-11-20', '$4'), row('1', 'critter', 'quoted', '2026-11-25', '$2'), row('2', 'termite', 'task for office', '2026-11-20', '$2'), row('3', 'none', 'not counted', '2026-11-20', '$0')];
+  const leads = roi.leadsFrom(rows);
+  assert.deepEqual(leads.map((l) => [l.customerId, l.plan, l.visit]), [['1', 'critter', '2026-11-20'], ['2', 'termite', '2026-11-20']]);
+  const svc = (sid, cat, created, status = 'CSC_ACTIVE', initial = 324) => ({ serviceId: sid, serviceCategoryId: cat, createdDate: `${created}T10:00:00.000-07:00`, statusId: status, initialAmount: initial, serviceContract: { firstYearValue: initial + 300 } });
+  const appt = (sid, date, statusId) => ({ serviceId: sid, appointmentDate: date, statusId });
+  // An older plan, a cancelled one and another plan don't count; the new Critter service does.
+  const services = [svc('9', 'RODENT', '2026-01-01'), svc('10', 'RODENT', '2026-11-22', 'CSC_CANCELLED'), svc('11', 'TERMSRV', '2026-11-22'), svc('12', 'RODENT', '2026-11-23')];
+  const sale = roi.matchSale(leads[0], services, [appt('12', '2026-11-30', 'SVC_TICK_COMPLETED')], config);
+  assert.deepEqual([sale.serviceId, sale.status, sale.initial, sale.firstYear], ['12', 'completed', 324, 624]);
+  assert.equal(roi.matchSale(leads[0], services, [appt('12', '2026-12-30', 'SVC_TICK_SCHEDULED')], config).status, 'scheduled');
+  assert.equal(roi.matchSale(leads[1], [svc('11', 'TERMSRV', '2026-11-19')], [], config), null); // before the visit
+  leads[0].sale = sale;
+  leads[1].sale = null;
+  const s = roi.summarize({ rows, leads, today: '2026-12-09' });
+  assert.deepEqual([s.bonuses, s.sold, s.completed, s.revenue.total], [8, 1, 1, 324]);
+  assert.equal(s.roiTotal, (324 - 8) / 8);
+  assert.match(roi.markdown(s, [leads[0]]), /Positive: \$324 in upsell sales vs \$8 in tech bonuses/);
+});
