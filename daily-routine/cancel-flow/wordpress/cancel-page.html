@@ -172,11 +172,11 @@
     var p = svc();
     var dates = move ? [] : bizDays(etNow().getHours() < 12 ? 0 : 1, 3);
     var next = p.nextVisit ? parseDay(p.nextVisit) : null;
-    var keepPill = ['Keep my schedule', next && !move ? 'next: ' + next.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'no extra visit'];
+    var keepPill = ['Keep my schedule', (move ? false : next) ? 'next: ' + next.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'no extra visit'];
     var keepNote = move ? "We'll keep your regular schedule, starting at your new home." : next ? 'Your next visit is already set for ' + fmtLong(next) + '.' : "We'll keep you on your regular schedule.";
     return '<div class="stack" style="gap:8px;margin-top:4px"><p class="lbl">' + label + '</p>' + dayPills(dates, st.fixDay, 'fixDay', keep ? keepPill : false, move ? ['Pick a day', 'at the new home'] : null) + '</div>' +
       (st.fixDay === 3 ? otherDate('cps-fixother', st.fixOtherVal, 'fixOtherVal') : '') +
-      (keep && st.fixDay === 4 ? '<p class="good">' + esc(keepNote) + '</p>' : '') +
+      ((keep ? st.fixDay === 4 : false) ? '<p class="good">' + esc(keepNote) + '</p>' : '') +
       '<label class="lbl" for="cps-notes">Anything for the technician on your next visit? (optional)</label><textarea id="cps-notes" maxlength="500" placeholder="Problem spots, gate code, pets, ..." data-field="techNotes">' + esc(st.techNotes) + '</textarea>';
   }
   function progress(pct) { return '<div class="bar"><div style="width:' + pct + '"></div></div>'; }
@@ -344,10 +344,10 @@
     var p = svc();
     var offers = offersFor(st.reason, p).slice(0, st.offerIdx + 1);
     var books = accepted === 'fix' || accepted === 'eco' || accepted === 'prepay' || accepted === 'loyalty' || accepted === 'move';
-    var keepSchedule = books && accepted !== 'fix' && st.fixDay === 4;
-    var fixDate = books && !keepSchedule ? fixPick() : null;
+    var keepSchedule = (books ? accepted !== 'fix' : false) ? st.fixDay === 4 : false;
+    var fixDate = (books ? !keepSchedule : false) ? fixPick() : null;
     var finalDate = accepted ? null : finalPick();
-    if (books && !keepSchedule ? (!fixDate || badDay(fixDate) || tooSoon(fixDate)) : false) return set({ error: 'Please pick a weekday for your visit.' });
+    if ((books ? !keepSchedule : false) ? (!fixDate || badDay(fixDate) || tooSoon(fixDate)) : false) return set({ error: 'Please pick a weekday for your visit.' });
     if (!accepted ? (p.finalVisit === 'required' ? (!finalDate || badDay(finalDate) || tooSoon(finalDate)) : false) : false) return set({ error: 'Please pick a weekday for the final visit.' });
     if (!accepted ? (finalDate ? (badDay(finalDate) || tooSoon(finalDate)) : false) : false) return set({ error: 'Please pick a weekday, or Skip.' });
     if (accepted === 'move' ? st.newAddress.trim().length < 6 : false) return set({ error: 'Please add your new address.' });

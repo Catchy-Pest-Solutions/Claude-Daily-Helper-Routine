@@ -279,6 +279,8 @@ test('saves: the visit the customer picked, their tech note, and the open visit 
   const page = fs.readFileSync(path.join(__dirname, '..', 'wordpress', 'cancel-page.html'), 'utf8');
   assert.match(page, /if your monthly charge hasn\\'t processed since your last visit, one more month/);
   assert.ok(!/any charge due in the next 30 days/.test(page));
+  // WordPress turns && into &#038;&#038; inside a Custom HTML block (Dec 8, 2026): never use it in the page.
+  assert.ok(!page.includes('&&'), 'no && in cancel-page.html');
 });
 
 // ---------- the loyalty rate ----------
