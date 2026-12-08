@@ -25,58 +25,48 @@ function hourLabel(h) {
   return `${h - 12} PM`;
 }
 
-// #office-only: kept short on purpose. Callbacks owed, grouped by who
-// calls back and then by what happened, then each person's line. The full
-// picture goes to Daniel.
-function officeOnlyMessage({ window: w, analysis, tasks, followUp = null, doubleCallMisses = [], likelyRobocalls = [], earlierOpen = null, config }) {
-  const s = analysis.stats;
-  const L = [`📊 *Daily call recap* — ${windowLabel(w)} _(noon to noon)_`, ''];
-
-  L.push(tasks.length ? '📞 *Still need a callback*' : '📞 *Still need a callback:* none 🎉');
-  for (const [person, list] of byAssignee(tasks, config)) {
-    L.push('');
-    L.push(`👤 *${person}* (${list.length})`);
+// #office-only: a one-line summary for the channel, then the to-do list as
+// a thread reply. Only what the office has to do: callbacks owed (by person,
+// then by what happened), tasks still open from earlier days and the
+// double-call reminder. Robocall checks, texts already sent and phone stats
+// go to Daniel only. Returns { summary, thread }; thread is null when
+// there's nothing to do.
+function officeOnlyPost({ tasks, doubleCallMisses = [], earlierOpen = null, config }) {
+  const groups = byAssignee(tasks, config);
+  const who = groups.map(([person, list]) => `${person} ${list.length}`).join(', ');
+  const T = [];
+  for (const [person, list] of groups) {
+    if (T.length) T.push('');
+    T.push(`👤 *${person}* (${list.length})`);
     for (const outcome of OUTCOME_ORDER) {
       const group = list.filter((t) => (t.outcome || 'other') === outcome);
       if (!group.length) continue;
-      L.push(`_${OUTCOME_HEADING[outcome]}_`);
+      T.push(`_${OUTCOME_HEADING[outcome]}_`);
       for (const t of group) {
         const flag = t.callerType === 'new' ? '🆕 ' : '';
         const when = t.firstMissMs ? `${cal.formatDay(t.firstMissMs)} ${cal.formatTime(t.firstMissMs)}` : '';
         const time = t.missCount > 1 ? ` — ${t.missCount} calls, first ${when}` : when ? ` — ${when}` : '';
-        L.push(`• ${flag}*${t.displayName}* ${formatPhone(t.phone)}${time}${t.texted ? ' 💬' : ''}${t.error ? ' ⚠️ no task made' : ''}`);
+        T.push(`• ${flag}*${t.displayName}* ${formatPhone(t.phone)}${time}${t.error ? ' ⚠️ no task made' : ''}`);
       }
     }
   }
-  if (tasks.some((t) => t.texted)) {
-    L.push('');
-    L.push('_💬 = we texted them asking for a good time to call. Check ATS Texting for a reply before calling._');
-  }
-  if (tasks.length) L.push('');
   if (earlierOpen?.total) {
     const fmt = (x) => `${x.open}${x.overdue ? ` (${x.overdue} overdue)` : ''}`;
     const people = Object.entries(earlierOpen.byPerson);
     // No assignee info on the tasks: just the total.
     const text = people.length === 1 && people[0][0] === 'Unassigned' ? fmt(people[0][1]) : people.map(([n, x]) => `${n} ${fmt(x)}`).join(' · ');
-    L.push(`📂 Still open from earlier days: ${text}`);
+    if (T.length) T.push('');
+    T.push(`📂 Still open from earlier days: ${text}`);
   }
-  const robocallCalls = likelyRobocalls.reduce((n, r) => n + r.calls, 0);
-  L.push(
-    likelyRobocalls.length
-      ? `_🤖 Checked for robocalls: ${plural(likelyRobocalls.length, 'number')} (${plural(robocallCalls, 'call')}) ${likelyRobocalls.length === 1 ? "looked like a robocall and isn't" : "looked like robocalls and aren't"} on this list._`
-      : '_🤖 Checked for robocalls: none found._',
-  );
-
   if (doubleCallMisses.length) {
-    L.push('');
-    const who = doubleCallMisses.map((m) => `${config.staff[m.handled.doubleCall.agent]?.name || 'Someone'} → ${m.callerName || formatPhone(m.phone)}`);
-    L.push(`🔁 *Double-call reminder:* ${who.join(', ')} got one call. No answer? Hang up, call again in 30-60s, leave the voicemail on the second call.`);
+    const calls = doubleCallMisses.map((m) => `${config.staff[m.handled.doubleCall.agent]?.name || 'Someone'} → ${m.callerName || formatPhone(m.phone)}`);
+    if (T.length) T.push('');
+    T.push(`🔁 *Double-call reminder:* ${calls.join(', ')} got one call. No answer? Hang up, call again in 30-60s, leave the voicemail on the second call.`);
   }
-
-  L.push('');
-  L.push('👩‍💼 *Team*');
-  L.push(...teamLines(s, { short: true }));
-  return L.join('\n');
+  const summary = tasks.length
+    ? `📞 *Daily call recap:* ${plural(tasks.length, 'caller')} still ${tasks.length === 1 ? 'needs' : 'need'} a callback (${who}). List in the thread 👇`
+    : `📞 *Daily call recap:* no new callbacks today 🎉${T.length ? ' Details in the thread 👇' : ''}`;
+  return { summary, thread: T.length ? T.join('\n') : null };
 }
 
 const OUTCOME_ORDER = ['voicemail', 'overflow_hangup', 'queue_hangup', 'menu_hangup', 'other'];
@@ -323,4 +313,4 @@ function missSummary(entry, { short = false } = {}) {
   return `${count}${cal.formatDay(first.startMs)} ${cal.formatTime(first.startMs)}, ${(short ? SHORT_OUTCOME : OUTCOME_TEXT)[first.outcome]}`;
 }
 
-module.exports = { officeOnlyMessage, ownerReport, fitOwnerReport, failureReport, missSummary, windowLabel };
+module.exports = { officeOnlyPost, ownerReport, fitOwnerReport, failureReport, missSummary, windowLabel };

@@ -142,3 +142,27 @@ test('dry run sends and closes nothing', async () => {
   assert.equal(f.calls.texts.length + f.calls.patched.length + f.calls.logged.length, 0);
   assert.match(r.results[0].message, /ready to sign/);
 });
+
+test('failed payment: an SMS log refused for an email-list contact method is retried on the phone', async () => {
+  const billing = {
+    taskId: '7',
+    taskTypeId: 'BILLING',
+    title: 'Auto Invoice Payment Failed',
+    party: { partyId: '19935', firstName: 'Beth', lastName: 'Darnell' },
+    description: 'Customer #19935 auto invoice payment for invoice #40784 for $49.00 on 12/07/2026 failed after 1 attempts with this message: Payment was not authorized.',
+  };
+  const listEntry = { communicationId: 'c5', subject: 'Newsletter', date: '2026-05-05T08:40:10-06:00', contactMethods: [{ contactMethodId: '37275', contactMethodType: 'UNKNOWN' }] };
+  const f = fakes({ tasks: [billing], customers: { 19935: beth }, comms: { 19935: [listEntry] }, invoices: { 40784: { balance: 49 } } });
+  const create = f.brio.createCommunication;
+  f.brio.createCommunication = async (id, body) => {
+    if (body.communicationTypeId === 'SMS' && body.contactMethods?.[0]?.contactMethodId === '37275') {
+      throw new Error(`Briostack POST customers/${id}/communications -> 400 contactMethodType EMAIL_LIST is not allowed for SMS`);
+    }
+    return create(id, body);
+  };
+  const r = await handleSystemTasks({ ...f, settings: config.systemTasks, nowMs: NOW });
+  assert.deepEqual(r.problems, []);
+  assert.equal(f.calls.texts.length, 1);
+  assert.equal(f.calls.logged.find((l) => l.communicationTypeId === 'SMS').contactMethods[0].contactMethodId, '1');
+  assert.equal(f.calls.patched.length, 1);
+});

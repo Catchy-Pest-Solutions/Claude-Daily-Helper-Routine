@@ -109,7 +109,7 @@ test('classifies calls and only flags misses nobody returned', () => {
     ...answered('a1', '09:05', '8285550101', 102),
     ...voicemail('v1', '09:30', '8285550102'), // Shelley calls back at 10:00
     ...outbound('o1', '10:00', 102, '8285550102'),
-    ...voicemail('v2', '13:30', '8285550103', '191'), // Steve at lunch, never returned
+    ...voicemail('v2', '13:10', '8285550103', '191'), // Steve at lunch, never returned
     ...menuHangup('m1', '10:15', '8285550104'), // caller gets through later
     ...answered('a2', '10:40', '8285550104', 103),
     ...menuHangup('m2', '18:30', '8285550105'), // after hours, texted back
@@ -249,8 +249,10 @@ test('runner: builds tasks and messages, creating tasks through Briostack', asyn
   assert.equal(created.length, 1);
   assert.equal(created[0].assigneeName, 'Steve');
   assert.equal(r.tasks[0].created, true);
-  assert.match(r.officeOnlyMessage, /Still need a callback\*\n\n👤 \*Steve\* \(1\)\n_Left a voicemail_\n• 🆕 .*\(828\) 555-0102 — Wed, Sep 30 9:30 AM 💬$/m);
-  assert.doesNotMatch(r.officeOnlyMessage, /Shelley\* \(/);
+  assert.equal(r.officeOnlyMessage, '📞 *Daily call recap:* 1 caller still needs a callback (Steve 1). List in the thread 👇');
+  assert.match(r.officeOnlyThread, /^👤 \*Steve\* \(1\)\n_Left a voicemail_\n• 🆕 .*\(828\) 555-0102 — Wed, Sep 30 9:30 AM$/m);
+  assert.doesNotMatch(r.officeOnlyThread, /Shelley\* \(|💬|robocall|busy/);
+  assert.match(r.officeOnlyInstructions, /thread reply/);
   assert.match(r.ownerMessage, /ran cleanly/);
   assert.match(r.ownerMessage, /^<@U09LQDUPQTC>/);
 });
@@ -358,8 +360,7 @@ test('runner: town-only callers silent ~1 minute at the menu are likely robocall
   assert.equal(r.status, 'ok', r.error);
   assert.deepEqual(r.likelyRobocalls.map((x) => x.phone), ['8645550401']);
   assert.deepEqual(r.tasks.map((t) => t.phone).sort(), ['8285550403', '8285550404', '8285550405', '8645550402']);
-  assert.doesNotMatch(r.officeOnlyMessage, /555-0401/);
-  assert.match(r.officeOnlyMessage, /🤖 Checked for robocalls: 1 number \(1 call\) looked like a robocall and isn't on this list/);
+  assert.doesNotMatch(r.officeOnlyThread, /555-0401|robocall/);
   assert.match(r.ownerMessage, /Likely robocalls, no callback task: 1/);
   assert.match(r.ownerMessage, /Anderson SC \(864\) 555-0401 — missed Wed, Sep 30 9:00 AM/);
   assert.match(r.ownerMessage, /Hung up at menu: 5 \(1 likely robocalls\)/);
@@ -390,15 +391,10 @@ test('office message: short recap, team stats, earlier open tasks and within-the
   ];
   const brio = { listOpenTasks: async () => open, findCustomerByPhone: async () => null, createTask: async () => 'T', requestCount: () => 1 };
   const r = await runCallReview({ nowMs: Date.parse('2026-09-30T16:05:00Z'), ats, brio });
-  const m = r.officeOnlyMessage;
-  assert.match(m, /^📊 \*Daily call recap\* — Tue, Sep 29 12:00 PM → Wed, Sep 30 12:00 PM _\(noon to noon\)_/);
-  assert.match(m, /Still need a callback:\* none 🎉/);
-  assert.match(m, /📂 Still open from earlier days: Steve 2 \(1 overdue\) · Shelley 1$/m);
-  assert.match(m, /\*Shelley\* — .* busy \d+\/10 · 1 answered · 1 out · /);
-  assert.match(m, /\*Steve\* — /);
-  assert.match(m, /🤖 Checked for robocalls: none found/);
-  assert.doesNotMatch(m, /By the numbers|Office total|Daniel gets the full report/);
-  assert.ok(m.split('\n').length <= 12, m);
+  assert.equal(r.officeOnlyMessage, '📞 *Daily call recap:* no new callbacks today 🎉 Details in the thread 👇');
+  const m = r.officeOnlyThread;
+  assert.match(m, /^📂 Still open from earlier days: Steve 2 \(1 overdue\) · Shelley 1$/m);
+  assert.doesNotMatch(m, /busy|robocall|By the numbers/);
 
   // Tasks without assignee fields: total only.
   const { earlierCallbackTasks } = require('../src/callReview/run');
@@ -465,7 +461,7 @@ test('ats transcripts CLI: options and the saved call record', () => {
 });
 
 test('office message groups callbacks by person, then by what happened', () => {
-  const { officeOnlyMessage } = require('../src/callReview/reports');
+  const { officeOnlyPost } = require('../src/callReview/reports');
   const config = require('../src/callReview/config');
   const at = Date.parse('2026-09-30T13:30:00Z'); // Wed 9:30 AM Eastern
   const t = (displayName, phone, assigneeName, outcome, extra = {}) => ({ displayName, phone, assigneeName, outcome, missCount: 1, firstMissMs: at, callerType: 'new', ...extra });
@@ -477,13 +473,11 @@ test('office message groups callbacks by person, then by what happened', () => {
     t('Dave', '8285550705', 'Steve', 'voicemail', { error: 'boom' }),
   ];
   const stats = { team: {}, agents: {} };
-  const m = officeOnlyMessage({ window: { startMs: 0, endMs: 0 }, analysis: { stats }, tasks, config });
-  const section = m.slice(m.indexOf('📞'), m.indexOf('_🤖'));
+  const { summary, thread } = officeOnlyPost({ tasks, config });
+  assert.equal(summary, '📞 *Daily call recap:* 5 callers still need a callback (Steve 4, Shelley 1). List in the thread 👇');
   assert.equal(
-    section,
+    thread,
     [
-      '📞 *Still need a callback*',
-      '',
       '👤 *Steve* (4)',
       '_Left a voicemail_',
       '• 🆕 *Dave* (828) 555-0705 — Wed, Sep 30 9:30 AM ⚠️ no task made',
@@ -496,8 +490,6 @@ test('office message groups callbacks by person, then by what happened', () => {
       '👤 *Shelley* (1)',
       '_Hung up at the menu_',
       '• *Alice* (828) 555-0701 — Wed, Sep 30 9:30 AM',
-      '',
-      '',
     ].join('\n'),
   );
 });
@@ -547,7 +539,7 @@ test('follow-up text: live mode texts only the caller not in Briostack and notes
   const task = created.find((t) => t.phone === '8285550102');
   assert.match(task.description, /Texted them Wed, Sep 30 12:05 PM asking for a good time to call/);
   assert.doesNotMatch(created.find((t) => t.phone === '8285550103').description, /Texted them/);
-  assert.match(r.officeOnlyMessage, /\(828\) 555-0102 — Wed, Sep 30 9:30 AM 💬$/m);
+  assert.match(r.officeOnlyThread, /\(828\) 555-0102 — Wed, Sep 30 9:30 AM$/m);
   assert.match(r.ownerMessage, /💬 \*Follow-up texts\*.*\n• ✅ Texted 1 caller:\n   ◦ .*\(828\) 555-0102/);
   assert.deepEqual(r.problems, []);
 });
@@ -624,4 +616,15 @@ test('follow-up text: no text to business caller IDs or toll-free numbers', () =
   assert.equal(skipReason({ phone: '8285550102', displayName: 'Vincent Coleman' }, opts), null);
   assert.equal(skipReason({ phone: '8285717591', displayName: 'Unknown caller (Swannanoa NC)' }, opts), null);
   assert.equal(skipReason({ phone: '8285550102', displayName: 'Brenda Wilson', customerId: '19437' }, opts), 'in Briostack');
+});
+
+test('winter shifts: Steve is off before 9:30, Shelley after 3:30, and busy time counts only their shift', () => {
+  const { officeContext, availableMinutes } = require('../src/callReview/callAnalysis');
+  const cfg = require('../src/callReview/config');
+  const at = (hhmm) => cal.easternToMs('2026-12-08', hhmm);
+  assert.match(officeContext(at('08:45'), [], cfg).label, /Shelley free, Steve off/);
+  assert.match(officeContext(at('16:00'), [], cfg).label, /Shelley off, Steve free/);
+  assert.match(officeContext(at('13:15'), [], cfg).label, /Shelley free, Steve lunch/);
+  assert.equal(availableMinutes(at('00:00'), at('23:59'), cfg.staff[102], cfg), 420); // 8:00-3:30 minus lunch
+  assert.equal(availableMinutes(at('00:00'), at('23:59'), cfg.staff[103], cfg), 420); // 9:30-5:00 minus lunch
 });

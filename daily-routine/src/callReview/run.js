@@ -10,12 +10,14 @@
 //
 // Prints one JSON object:
 //   { status: "ok" | "skipped" | "error", window, ownerMessage,
-//     officeOnlyMessage, tasks, followUpTexts, likelyRobocalls, apiUsage,
-//     problems }
+//     officeOnlyMessage, officeOnlyThread, officeOnlyInstructions, tasks,
+//     followUpTexts, likelyRobocalls, apiUsage, problems }
 // Missed callers who aren't in Briostack also get a follow-up text
 // (followUpText.js; config.textFollowUp.mode). --dry-run only previews them.
-// The routine DMs ownerMessage to Daniel and posts officeOnlyMessage to
-// #office-only (null only when the run failed).
+// The routine DMs ownerMessage to Daniel and posts officeOnlyMessage (a
+// one-line summary) to #office-only, with officeOnlyThread (the to-do list)
+// as a thread reply under it. officeOnlyMessage is null only when the run
+// failed; officeOnlyThread is null when there's nothing to do.
 const path = require('node:path');
 
 try {
@@ -184,7 +186,7 @@ async function runCallReview({ nowMs, dryRun, ats, brio, textable = null, system
       tasks,
       apiUsage,
       problems,
-      officeOnlyMessage: reports.officeOnlyMessage({ window, analysis, tasks, followUp, doubleCallMisses, likelyRobocalls: robocalls, earlierOpen: earlierCallbackTasks(openTasks, nowMs), config }),
+      ...officeOnly(reports.officeOnlyPost({ tasks, doubleCallMisses, earlierOpen: earlierCallbackTasks(openTasks, nowMs), config })),
       followUpTexts: followUp,
       systemTasks: systemTaskResult,
       alreadyOpen: alreadyOpen.map((e) => e.phone),
@@ -199,8 +201,21 @@ async function runCallReview({ nowMs, dryRun, ats, brio, textable = null, system
       error: err.message,
       ownerMessage: reports.failureReport({ step, error: err.message, window, config }),
       officeOnlyMessage: null,
+      officeOnlyThread: null,
     };
   }
+}
+
+// #office-only gets a short summary in the channel and the to-do list as a
+// thread reply under it.
+function officeOnly({ summary, thread }) {
+  return {
+    officeOnlyMessage: summary,
+    officeOnlyThread: thread,
+    officeOnlyInstructions: thread
+      ? 'Post officeOnlyMessage to #office-only (C09LNB93MQW), then post officeOnlyThread as a thread reply to that message (thread_ts = its ts). Both exactly as written.'
+      : 'Post officeOnlyMessage to #office-only (C09LNB93MQW) exactly as written. No thread reply.',
+  };
 }
 
 // Callback tasks from earlier runs still open in Briostack, per person.

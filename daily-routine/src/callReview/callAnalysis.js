@@ -156,8 +156,8 @@ function inInterval(ms, [a, b]) {
   return ms >= a && ms < b;
 }
 
-// Where the office was when a call came in: closed, at lunch, on another
-// call, or free.
+// Where the office was when a call came in: closed, and for each person off
+// shift, at lunch, on another call, or free.
 function officeContext(ms, calls, config) {
   const et = cal.toEastern(ms);
   const holiday = cal.holidayName(et.date);
@@ -172,7 +172,9 @@ function officeContext(ms, calls, config) {
   for (const [ext, s] of Object.entries(config.staff)) {
     if (!s.takesCalls) continue;
     const e = Number(ext);
-    if (s.lunch && et.minutesOfDay >= toMinutes(s.lunch[0]) && et.minutesOfDay < toMinutes(s.lunch[1])) people[e] = 'lunch';
+    const [from, to] = shiftOf(s, config);
+    if (et.minutesOfDay < toMinutes(from) || et.minutesOfDay >= toMinutes(to)) people[e] = 'off';
+    else if (s.lunch && et.minutesOfDay >= toMinutes(s.lunch[0]) && et.minutesOfDay < toMinutes(s.lunch[1])) people[e] = 'lunch';
     else if (busyIntervals(calls, e).some((iv) => inInterval(ms, iv))) people[e] = 'on a call';
     else people[e] = 'free';
   }
@@ -185,6 +187,11 @@ function officeContext(ms, calls, config) {
     people,
     label: parts.join(', '),
   };
+}
+
+// A person's shift: their own hours, else the office day.
+function shiftOf(staffMember, config) {
+  return staffMember.hours || [config.officeHours.start, config.officeHours.end];
 }
 
 function toMinutes(hhmm) {
@@ -207,13 +214,15 @@ function busyIntervals(calls, ext) {
   return cache[ext];
 }
 
-// Office minutes (8-5 on business days, minus lunch) between two instants.
+// Shift minutes (their hours on business days, minus lunch) between two
+// instants.
 function availableMinutes(startMs, endMs, staffMember, config) {
   let total = 0;
   const lastDate = cal.toEastern(endMs).date;
+  const [from, to] = shiftOf(staffMember, config);
   for (let d = cal.toEastern(startMs).date; d <= lastDate; d = cal.addDays(d, 1)) {
     if (!cal.isBusinessDay(d)) continue;
-    const open = [cal.easternToMs(d, config.officeHours.start), cal.easternToMs(d, config.officeHours.end)];
+    const open = [cal.easternToMs(d, from), cal.easternToMs(d, to)];
     total += overlap(open, [startMs, endMs]);
     if (staffMember.lunch) {
       const lunch = [cal.easternToMs(d, staffMember.lunch[0]), cal.easternToMs(d, staffMember.lunch[1])];
@@ -474,5 +483,6 @@ module.exports = {
   dailyTotals,
   busyScore,
   availableMinutes,
+  officeContext,
   OUTCOME_TEXT,
 };
