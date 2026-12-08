@@ -76,7 +76,10 @@ assigned to Steve B, due 5 PM the next business day, with the outcome,
 reason, offers, the customer's feedback and the next steps), texted the
 customer a short confirmation from the office number (`confirmation`),
 logged both on the customer's Communications tab, and closed the Cancel
-Request task. Never text the customer yourself.
+Request task. When a TermiteShield customer took the loyalty rate, it also
+added the damage warranty waiver line to the service's initial and regular
+instructions (`instructions`: `added` / `already there` / `failed: ...`).
+Never text the customer yourself.
 
 ### 1. The back-office summary (internal only)
 
@@ -111,5 +114,7 @@ If `resultsTaskId` is null, skip the note and say so in the Slack message.
 One DM to Daniel: the `slack` text from `finish.json` exactly, then a blank
 line and your summary. Add `Results task <resultsTaskId>` at the end. If
 `confirmation.result` isn't `sent`, add one line: "Confirmation text not
-sent: <result>" (the office can text it by hand from ATS texting).
+sent: <result>" (the office can text it by hand from ATS texting). If
+`instructions` starts with `failed`, add one line: "Warranty waiver line not
+added to the service instructions: <reason>" (the task tells Steve too).
 That's the run.

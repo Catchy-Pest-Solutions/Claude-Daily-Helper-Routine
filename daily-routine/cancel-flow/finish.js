@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // Cancel form, part 2: the customer finished the form (the Apps Script
 // relay forwards { event: "cancel_form_submitted", token, answers }).
-// Creates the results task for Steve B (with the exact final bill on a cancel), texts the customer a confirmation,
+// Creates the results task for Steve B (with the exact final bill on a cancel),
+// writes the damage warranty waiver into a TermiteShield service's instructions when
+// the customer takes the loyalty rate, texts the customer a confirmation,
 // logs the outcome on Communications, closes the Cancel Request task, and writes the account history the
 // routine summarizes into a task note (note.js).
 //
@@ -85,6 +87,23 @@ async function main() {
   fs.writeFileSync(path.join(args.out, 'task.txt'), `${results.task.title}\n\n${results.task.description}\n`);
   if (dry) return out({ status: 'done', ...base, resultsTaskId: null, task: results.task, confirmation: { text: results.confirmation, result: 'not sent (dry run)' } });
 
+  // TermiteShield loyalty rate: record the damage warranty waiver in the
+  // service's initial and regular instructions (Daniel, Dec 8, 2026).
+  let instructions = null;
+  if (results.waiverNote) {
+    try {
+      const service = await brio.getService(customerId, results.plan.serviceId);
+      const add = (old) => (String(old || '').includes(rules.WAIVER_MARK) ? String(old) : `${results.waiverNote}\n${String(old || '')}`.trim());
+      if ([service.initialServiceInstructions, service.regularServiceInstructions].every((x) => String(x || '').includes(rules.WAIVER_MARK))) instructions = 'already there';
+      else {
+        await brio.updateService(customerId, results.plan.serviceId, { initialServiceInstructions: add(service.initialServiceInstructions), regularServiceInstructions: add(service.regularServiceInstructions) });
+        instructions = 'added';
+      }
+    } catch (e) {
+      instructions = `failed: ${e.message}`.slice(0, 200);
+      results.task.description += `\n\nNOTE: Claude couldn't add the warranty line to the service instructions (${instructions}). Add it by hand.`;
+    }
+  }
   const created = await brio.createTask(results.task);
   const resultsTaskId = created?.taskId ? String(created.taskId) : null;
   // Confirmation text to the customer (test mode: to the test phone).
@@ -112,7 +131,7 @@ async function main() {
     await brio.updateTask(snapshot.taskId, { statusId: rules.DONE, description: `${task.description || task.title || ''}\n\n${note}`.trim() });
     original = 'closed';
   } else if (!task) original = 'not found';
-  return out({ status: 'done', ...base, resultsTaskId, original, confirmation });
+  return out({ status: 'done', ...base, resultsTaskId, original, confirmation, ...(instructions ? { instructions } : {}) });
 }
 
 main().catch((err) => {

@@ -44,14 +44,28 @@ so it can't start the flow again.
 - **Offers by reason** (most saveable reasons first on the page):
   results: free fix visit → freeze · pesticides (Signature/Critter only):
   plant-based / no-bait at the same price → freeze · price: annual prepay
-  (monthly × 10 + $9) → manager finds a better price · don't need it now
-  (asks "is it mostly…" first): freeze → better price · moving: move the plan
-  (setup fee waived) → transfer to the buyer · other: better price → freeze.
+  (monthly × 10 + $9) → loyalty rate · don't need it now (asks "is it
+  mostly…" first): freeze → loyalty rate · moving: move the plan (setup fee
+  waived) → transfer to the buyer · other: loyalty rate → freeze. A plan
+  with no loyalty rate gets "a manager finds a better price" in its place.
+- **Loyalty rate** (Daniel, Dec 8, 2026; `loyaltyRate`, % in
+  `config.json` `loyaltyPercent`, wording in `content.json` `loyalty`):
+  "You've been with us since <Month Year>", a lower recurring price
+  (rounded down to the dollar) for less service. Signature and Critter 20%
+  off, 4 visits a year instead of 5; Catchy Club 25% off, a visit every 2
+  months; Mosquito 20% off, treatments every 5–6 weeks (per-treatment price
+  when it's billed per service; no offer when prepaid, i.e. no recurring
+  price); TermiteShield 20% off, same 6-month visits, damage warranty
+  waived (legal line on the page; `finish.js` adds a `DAMAGE WARRANTY
+  WAIVED <date>` line to the service's initial and regular instructions).
+  No minimum tenure. Prepay is offered before it and never at the lower
+  rate. The agreement and any $50 fee stay as they are.
 - **Freeze**: 2, 3 or 4 months, same price, no new initial fee.
-- **Visit on a save** (Daniel, Dec 8): the free fix visit, eco and prepay
-  each have the customer pick the visit day (next 3 business days, tomorrow
-  only before noon Eastern, or "Other date") and leave optional notes for
-  the tech. Steve's task says SCHEDULE ... on that exact day with the note,
+- **Visit on a save** (Daniel, Dec 8): every save but a freeze, move,
+  transfer or manager quote (fix, eco, prepay, loyalty) has the customer
+  pick the visit day (next 3 business days, tomorrow only before noon
+  Eastern, or "Other date"), or "Keep my schedule" (not on the free fix),
+  and leave optional notes for the tech. Steve's task says SCHEDULE ... on that exact day with the note,
   and lists any open appointment to move instead. Nothing is booked
   automatically.
 - **Fix / final visit days**: weekdays, office holidays skipped. Fix: next

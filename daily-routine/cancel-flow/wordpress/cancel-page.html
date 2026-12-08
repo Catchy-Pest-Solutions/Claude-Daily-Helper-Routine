@@ -117,11 +117,16 @@
   function plans() { return data.plans.filter(function (p) { return st.done.indexOf(p.serviceId) < 0; }); }
   function svc() { return data.plans.filter(function (p) { return p.serviceId === st.svc; })[0]; }
 
+  // Up to two offers by reason. "lower" is the loyalty rate when the plan has
+  // one, else a manager's quote. Prepay always comes before the loyalty
+  // rate, never on top of it.
   function offersFor(reason, p) {
-    var PLAN = { results: ['fix', 'freeze'], pesticide: [p.eco ? 'eco' : 'better', 'freeze'], price: [p.prepay ? 'prepay' : 'better', p.prepay ? 'better' : 'freeze'],
-      notnow: ['freeze', 'better'], moving: ['move', 'transfer'], other: ['better', 'freeze'] };
+    var lower = p.loyalty ? 'loyalty' : 'better';
+    var PLAN = { results: ['fix', 'freeze'], pesticide: [p.eco ? 'eco' : lower, 'freeze'], price: p.prepay ? ['prepay', lower] : [lower, 'freeze'],
+      notnow: ['freeze', lower], moving: ['move', 'transfer'], other: [lower, 'freeze'] };
     return PLAN[reason] || PLAN.other;
   }
+  function lastOffer() { return st.offerIdx >= offersFor(st.reason, svc()).length - 1; }
   function offer(kind, p) {
     var restart = monthName(st.freezeMonths);
     var tenure = [];
@@ -133,6 +138,7 @@
       fix: { tag: 'On us', title: p.fix.title, body: p.fix.body, cta: 'Schedule my free visit' + (p.key === 'signature' ? 's' : '') },
       eco: p.eco ? { tag: 'Eco-friendly option', title: p.eco.title, body: p.eco.body, cta: p.eco.cta } : null,
       prepay: p.prepay ? { tag: 'Annual prepay', title: money(p.prepay) + ' for the whole year', body: 'Instead of ' + money(p.monthly) + ' a month. You save ' + money(p.monthly * 12 - p.prepay) + ' and lock in your rate.', cta: 'Switch to ' + money(p.prepay) + '/year' } : null,
+      loyalty: p.loyalty ? { tag: 'Loyalty rate', title: money(p.loyalty.price) + ' a ' + p.loyalty.unit, body: (data.since ? "You've been with us since " + data.since + '. ' : '') + 'As a thank-you, here is a lower rate that still keeps you covered: ' + p.loyalty.change + ' Instead of ' + money(p.loyalty.was) + ' a ' + p.loyalty.unit + '.', legal: p.loyalty.legal, cta: 'Switch to ' + money(p.loyalty.price) + ' a ' + p.loyalty.unit } : null,
       better: { tag: 'Better price', title: 'Let us find you a better price', body: betterBody, cta: 'Yes, find me a better price' },
       move: { tag: 'Moving', title: 'Bring your plan with you', body: 'Staying in western NC or upstate SC? We will move your plan to your new home and waive the setup fee.', cta: 'Move my plan' },
       transfer: { tag: 'Selling', title: 'Pass it to the buyer', body: 'An active plan and warranty is a plus when you sell. We will transfer it.', cta: 'Transfer my plan' }
@@ -148,7 +154,7 @@
   function dayPills(dates, sel, act, extra) {
     var list = dates.map(function (d, i) { return { top: d.toLocaleDateString('en-US', { weekday: 'short' }), bottom: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }), on: sel === i, act: act, v: i }; });
     list.push({ top: 'Other', bottom: 'date', on: sel === 3, act: act, v: 3 });
-    if (extra) list.push({ top: 'Skip', bottom: 'no visit', on: sel === 4, act: act, v: 4 });
+    if (extra) list.push({ top: extra === true ? 'Skip' : extra[0], bottom: extra === true ? 'no visit' : extra[1], on: sel === 4, act: act, v: 4 });
     return pills(list, extra ? 'grid3' : 'grid4');
   }
   function otherDate(id, val, field) {
@@ -157,11 +163,12 @@
   }
   // The visit a save books (free visit, eco, prepay): a day plus optional
   // notes for the tech. The office schedules it; nothing is booked here.
-  function visitPicker(label) {
+  // keep: adds "Keep my schedule" (no extra visit), for saves other than the free fix.
+  function visitPicker(label, keep) {
     var dates = bizDays(etNow().getHours() < 12 ? 0 : 1, 3);
-    return '<div class="stack" style="gap:8px;margin-top:4px"><p class="lbl">' + label + '</p>' + dayPills(dates, st.fixDay, 'fixDay') + '</div>' +
+    return '<div class="stack" style="gap:8px;margin-top:4px"><p class="lbl">' + label + '</p>' + dayPills(dates, st.fixDay, 'fixDay', keep ? ['Keep', 'my schedule'] : false) + '</div>' +
       (st.fixDay === 3 ? otherDate('cps-fixother', st.fixOtherVal, 'fixOtherVal') : '') +
-      '<label class="lbl" for="cps-notes">Anything for the technician on that visit? (optional)</label><textarea id="cps-notes" maxlength="500" placeholder="Problem spots, gate code, pets, ..." data-field="techNotes">' + esc(st.techNotes) + '</textarea>';
+      '<label class="lbl" for="cps-notes">Anything for the technician on your next visit? (optional)</label><textarea id="cps-notes" maxlength="500" placeholder="Problem spots, gate code, pets, ..." data-field="techNotes">' + esc(st.techNotes) + '</textarea>';
   }
   function progress(pct) { return '<div class="bar"><div style="width:' + pct + '"></div></div>'; }
 
@@ -219,14 +226,15 @@
           '<div class="stack" style="gap:8px"><p class="lbl">Where?</p><div class="chips">' +
           ['Inside', 'Outside', 'Both'].map(function (v) { return '<button class="chip' + (st.where === v ? ' on' : '') + '" aria-pressed="' + (st.where === v) + '" data-act="where" data-v="' + v + '">' + v + '</button>'; }).join('') + '</div></div>' +
           visitPicker('Pick your first visit');
-      } else if (kind === 'eco' || kind === 'prepay') {
-        extra = visitPicker('Pick your next visit');
+      } else if (kind === 'eco' || kind === 'prepay' || kind === 'loyalty') {
+        extra = visitPicker('Want a visit soon?', true);
       }
+      if (o.legal) extra += '<p class="small" style="font-size:13px">' + esc(o.legal) + '</p>';
       return '<div class="stack" style="gap:14px"><h1>' + (st.offerIdx === 0 ? 'Thank you. Before you go:' : 'One more option:') + '</h1>' +
         '<div class="card offer"><span class="tag">' + esc(o.tag) + '</span><h2 style="font-size:22px">' + esc(o.title) + '</h2><p class="cps-muted">' + esc(o.body) + '</p>' + extra + '</div>' +
         (st.error ? '<p class="err">' + esc(st.error) + '</p>' : '') +
         '<button class="primary" data-act="accept"' + (sending ? ' disabled' : '') + '>' + (sending ? 'Sending\u2026' : esc(o.cta)) + '</button>' +
-        '<button class="ghost" data-act="decline">' + (st.offerIdx === 0 ? 'No thanks' : 'No thanks, cancel') + '</button></div>';
+        '<button class="ghost" data-act="decline">' + (lastOffer() ? 'No thanks, cancel' : 'No thanks') + '</button></div>';
     },
     moveInfo: function () {
       var p = svc();
@@ -264,7 +272,7 @@
       }
       return '<div class="stack" style="gap:14px"><h1>Before we cancel</h1><div class="card"><p class="step" style="font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase">Your final bill</p>' + bill + '</div>' + final +
         (st.error ? '<p class="err">' + esc(st.error) + '</p>' : '') +
-        '<button class="primary" data-act="confirmCancel"' + (sending ? ' disabled' : '') + '>' + (sending ? 'Sending\u2026' : 'Confirm cancellation') + '</button>' + back('offer:1', 'Back to options') + '</div>';
+        '<button class="primary" data-act="confirmCancel"' + (sending ? ' disabled' : '') + '>' + (sending ? 'Sending\u2026' : 'Confirm cancellation') + '</button>' + back('offer:' + (offersFor(st.reason, p).length - 1), 'Back to options') + '</div>';
     },
     done: function () {
       var p = svc();
@@ -275,6 +283,7 @@
         freeze: ['Paused until ' + restart, 'No charges until then. We will text you a reminder before we start back up.'],
         fix: ["You're on the schedule", 'First free visit: ' + (fixDate ? fmtLong(fixDate) : 'the date you picked') + '. We will text you the arrival window.'],
         eco: ["You're all set", 'Your next visit' + (fixDate ? ', ' + fmtLong(fixDate) + ',' : '') + ' will use the eco-friendly approach. We will text you the arrival window.'],
+        loyalty: ["You're all set", (p.loyalty ? 'Your new rate is ' + money(p.loyalty.price) + ' a ' + p.loyalty.unit + '.' : 'Your new rate is in.') + (fixDate ? ' Next visit: ' + fmtLong(fixDate) + '.' : '') + ' We will text you to confirm.'],
         prepay: ["You're all set", 'We will switch you to ' + (p.prepay ? money(p.prepay) : 'annual prepay') + '/year.' + (fixDate ? ' Next visit: ' + fmtLong(fixDate) + '.' : '') + ' We will text you to confirm.'],
         better: ['A manager is on it', 'We will text you a better price within 1 business day.'],
         move: ['See you at the new place', 'We will text you to confirm your first visit at the new home.'],
@@ -306,6 +315,7 @@
     return d ? iso(d) : null;
   }
   function fixPick() {
+    if (st.fixDay === 4) return null;
     if (st.fixDay === 3) return st.fixOtherVal || null;
     var d = bizDays(etNow().getHours() < 12 ? 0 : 1, 3)[st.fixDay];
     return d ? iso(d) : null;
@@ -319,16 +329,17 @@
 
   // ---------- demo ----------
   // ?t=demo shows a sample customer for the office team. Nothing is saved or sent.
-  var DEMO = {"ok": true, "demo": true, "firstName": "Sarah", "since": "2024", "visits": 9, "testMode": false, "holidays": ["2026-12-24", "2026-12-25", "2026-12-31", "2027-01-01", "2027-05-31", "2027-07-05", "2027-09-06", "2027-11-25", "2027-11-26", "2027-12-24", "2027-12-31"], "plans": [{"serviceId": "demo1", "key": "signature", "name": "HomeShield Signature Pest Control", "address": "42 Maple Ridge Dr, Asheville", "covers": ["Covers and treats 30+ pests: ants, spiders, roaches, wasps, hornets, carpenter bees, stink bugs, crickets, silverfish, fleas, ticks and more", "At least 5 visits a year, about every 10 weeks, inside and out", "Free return visits if pests come back between treatments"], "seeing": ["Ants", "Spiders", "Roaches", "Wasps", "Stink bugs", "Other"], "fix": {"title": "Two free treatments to fix it", "body": "Two visits, 1\u20132 weeks apart. No bill until it's fixed."}, "eco": {"title": "Switch to our plant-based line", "body": "Essential-oil and plant-based products plus mechanical traps. Same price, same coverage, same warranty. Kids and pets can go back in once it's dry.", "cta": "Switch to plant-based"}, "monthly": 59, "prepay": 599, "fee": 0, "feeThrough": null, "finalVisit": "optional"}, {"serviceId": "demo2", "key": "critter", "name": "HomeShield Critter Control", "address": "42 Maple Ridge Dr, Asheville", "covers": ["Covers mice, rats, moles, voles, squirrels and more", "Every 10 weeks we check stations, traps and bait, and reapply repellent", "Free return visits if they come back"], "seeing": ["Mice", "Rats", "Moles or voles", "Squirrels", "Other"], "fix": {"title": "A week of trapping, on us", "body": "Daily trap checks for a week to get it out fast. No bill until it's done."}, "eco": {"title": "Traps, repellents and exclusion. No bait.", "body": "We'll switch to mechanical traps, essential-oil repellents and sealing entry points instead of rodent bait around your home. Same price.", "cta": "Switch to no-bait"}, "monthly": 49, "prepay": 499, "fee": 50, "feeThrough": "Jul 2027", "finalVisit": "required"}]};
+  var DEMO = {"ok": true, "demo": true, "firstName": "Sarah", "since": "March 2024", "visits": 9, "testMode": false, "holidays": ["2026-12-24", "2026-12-25", "2026-12-31", "2027-01-01", "2027-05-31", "2027-07-05", "2027-09-06", "2027-11-25", "2027-11-26", "2027-12-24", "2027-12-31"], "plans": [{"serviceId": "demo1", "key": "signature", "name": "HomeShield Signature Pest Control", "address": "42 Maple Ridge Dr, Asheville", "covers": ["Covers and treats 30+ pests: ants, spiders, roaches, wasps, hornets, carpenter bees, stink bugs, crickets, silverfish, fleas, ticks and more", "At least 5 visits a year, about every 10 weeks, inside and out", "Free return visits if pests come back between treatments"], "seeing": ["Ants", "Spiders", "Roaches", "Wasps", "Stink bugs", "Other"], "fix": {"title": "Two free treatments to fix it", "body": "Two visits, 1\u20132 weeks apart. No bill until it's fixed."}, "eco": {"title": "Switch to our plant-based line", "body": "Essential-oil and plant-based products plus mechanical traps. Same price, same coverage, same warranty. Kids and pets can go back in once it's dry.", "cta": "Switch to plant-based"}, "monthly": 59, "prepay": 599, "fee": 0, "feeThrough": null, "finalVisit": "optional", "loyalty": {"pct": 20, "was": 59, "price": 47, "unit": "month", "change": "4 visits a year instead of 5 (about every 13 weeks), same coverage and free return visits.", "legal": null}}, {"serviceId": "demo2", "key": "critter", "name": "HomeShield Critter Control", "address": "42 Maple Ridge Dr, Asheville", "covers": ["Covers mice, rats, moles, voles, squirrels and more", "Every 10 weeks we check stations, traps and bait, and reapply repellent", "Free return visits if they come back"], "seeing": ["Mice", "Rats", "Moles or voles", "Squirrels", "Other"], "fix": {"title": "A week of trapping, on us", "body": "Daily trap checks for a week to get it out fast. No bill until it's done."}, "eco": {"title": "Traps, repellents and exclusion. No bait.", "body": "We'll switch to mechanical traps, essential-oil repellents and sealing entry points instead of rodent bait around your home. Same price.", "cta": "Switch to no-bait"}, "monthly": 49, "prepay": 499, "fee": 50, "feeThrough": "Jul 2027", "finalVisit": "required", "loyalty": {"pct": 20, "was": 49, "price": 39, "unit": "month", "change": "4 visits a year instead of 5 (about every 13 weeks), same coverage and free return visits.", "legal": null}}]};
 
   // ---------- submit ----------
   function submit(accepted) {
     var p = svc();
     var offers = offersFor(st.reason, p).slice(0, st.offerIdx + 1);
-    var books = accepted === 'fix' || accepted === 'eco' || accepted === 'prepay';
-    var fixDate = books ? fixPick() : null;
+    var books = accepted === 'fix' || accepted === 'eco' || accepted === 'prepay' || accepted === 'loyalty';
+    var keepSchedule = books && accepted !== 'fix' && st.fixDay === 4;
+    var fixDate = books && !keepSchedule ? fixPick() : null;
     var finalDate = accepted ? null : finalPick();
-    if (books ? (!fixDate || badDay(fixDate) || tooSoon(fixDate)) : false) return set({ error: 'Please pick a weekday for your visit.' });
+    if (books && !keepSchedule ? (!fixDate || badDay(fixDate) || tooSoon(fixDate)) : false) return set({ error: 'Please pick a weekday for your visit.' });
     if (!accepted ? (p.finalVisit === 'required' ? (!finalDate || badDay(finalDate) || tooSoon(finalDate)) : false) : false) return set({ error: 'Please pick a weekday for the final visit.' });
     if (!accepted ? (finalDate ? (badDay(finalDate) || tooSoon(finalDate)) : false) : false) return set({ error: 'Please pick a weekday, or Skip.' });
     if (accepted === 'move' ? st.newAddress.trim().length < 6 : false) return set({ error: 'Please add your new address.' });
@@ -344,6 +355,7 @@
         restartMonth: accepted === 'freeze' ? monthName(st.freezeMonths) : null,
         visitDate: fixDate,
         techNotes: books ? st.techNotes : null,
+        keepSchedule: keepSchedule,
         seeing: accepted === 'fix' ? st.seeing : [],
         where: accepted === 'fix' ? st.where : null,
         newAddress: accepted === 'move' ? st.newAddress : null,
@@ -409,7 +421,7 @@
         if (kind === 'transfer') return set({ step: 'transferInfo', error: '' });
         return submit(kind);
       }
-      case 'decline': return st.offerIdx === 0 ? set({ offerIdx: 1, error: '' }) : set({ step: 'cancelInfo', error: '' });
+      case 'decline': return lastOffer() ? set({ step: 'cancelInfo', error: '' }) : set({ offerIdx: st.offerIdx + 1, error: '' });
       case 'sendSave': return submit(st.step === 'moveInfo' ? 'move' : 'transfer');
       case 'confirmCancel': return submit(null);
       case 'another': {
