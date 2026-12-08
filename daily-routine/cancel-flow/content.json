@@ -2,6 +2,7 @@
   "_about": "What the cancel page shows for each plan (Daniel, Dec 7, 2026). Product wording: plant-based / essential-oil based, kids and pets can go back in once it's dry. Never safe, non-toxic, harmless, chemical-free or all-natural (lead-followup/KNOWLEDGE_BASE.md).",
   "plans": {
     "signature": {
+      "loyalty": {"change": "4 visits a year instead of 5 (about every 13 weeks), same coverage and free return visits.", "office": "Change the service schedule to every 13 weeks (4 visits a year, was 5)."},
       "name": "HomeShield Signature Pest Control",
       "covers": [
         "Covers and treats 30+ pests: ants, spiders, roaches, wasps, hornets, carpenter bees, stink bugs, crickets, silverfish, fleas, ticks and more",
@@ -15,6 +16,7 @@
       "finalVisit": "optional"
     },
     "critter": {
+      "loyalty": {"change": "4 visits a year instead of 5 (about every 13 weeks), same coverage and free return visits.", "office": "Change the service schedule to every 13 weeks (4 visits a year, was 5)."},
       "name": "HomeShield Critter Control",
       "covers": [
         "Covers mice, rats, moles, voles, squirrels and more",
@@ -28,6 +30,7 @@
       "finalVisit": "required"
     },
     "termite": {
+      "loyalty": {"change": "Same visit every 6 months, and free retreatment if termites come back. The termite damage warranty is removed.", "office": "Schedule stays every 6 months. Damage warranty waived (retreatment warranty only).", "legal": "By accepting, you give up the termite damage warranty on this plan as of today. Free retreatment if termites come back stays in place, and the rest of your agreement is unchanged."},
       "name": "Carolina TermiteShield",
       "covers": [
         "Termite bait station system, monitored",
@@ -41,6 +44,7 @@
       "finalVisit": "required"
     },
     "club": {
+      "loyalty": {"change": "A visit every 2 months instead of every month. Everything else in your plan stays the same.", "office": "Change the visits from every month to every 2 months. Everything else in the plan stays."},
       "name": "Catchy Club",
       "covers": [
         "Pest, critter and termite protection in one plan",
@@ -54,6 +58,7 @@
       "finalVisit": "required"
     },
     "mosquito": {
+      "loyalty": {"change": "Yard treatments every 5 to 6 weeks instead of every 3 to 4.", "office": "Change the treatment interval to every 5-6 weeks (was 3-4)."},
       "name": "Mosquito Plus",
       "covers": [
         "Yard treatments about every 3 weeks in mosquito season",

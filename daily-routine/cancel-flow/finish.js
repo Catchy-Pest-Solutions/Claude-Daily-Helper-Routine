@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // Cancel form, part 2: the customer finished the form (the Apps Script
 // relay forwards { event: "cancel_form_submitted", token, answers }).
-// Creates the results task for Steve B, texts the customer a confirmation,
+// Creates the results task for Steve B (with the exact final bill on a cancel),
+// writes the damage warranty waiver into a TermiteShield service's instructions when
+// the customer takes the loyalty rate, texts the customer a confirmation,
 // logs the outcome on Communications, closes the Cancel Request task, and writes the account history the
 // routine summarizes into a task note (note.js).
 //
@@ -71,16 +73,37 @@ async function main() {
   const nowMs = Date.now();
   const customerId = String(snapshot.customerId);
   const customer = await brio.getCustomer(customerId);
-  const results = rules.formResults({ raw: parsed.answers, snapshot, customer, nowMs, config });
   const comms = await brio.listCommunications(customerId);
-  const base = { taskId: snapshot.taskId, customerId, serviceId: results.plan.serviceId, plan: results.plan.name, outcome: results.outcome, saved: results.saved, slack: results.slack };
+  const [services, appointments] = [await brio.getServices(customerId), await brio.getAppointments(customerId)];
+  // The plan's newest 6 invoices for the final bill (one quick call); null (bill says "check the
+  // invoices") if Briostack doesn't answer.
+  const serviceId = rules.normalizeSubmission(parsed.answers).serviceId;
+  const invoices = /^\d+$/.test(serviceId) ? await brio.listInvoices(`serviceId="${serviceId}"`, 6).catch(() => null) : null;
+  const results = rules.formResults({ raw: parsed.answers, snapshot, customer, nowMs, config, appointments, invoices });
+  const base = { taskId: snapshot.taskId, customerId, serviceId: results.plan.serviceId, plan: results.plan.name, outcome: results.outcome, saved: results.saved, bill: results.bill, slack: results.slack };
   if (comms.some((c) => String(c.subject || '').includes(results.communication.subject))) return out({ status: 'already_done', ...base });
 
-  const [services, appointments] = [await brio.getServices(customerId), await brio.getAppointments(customerId)];
   fs.writeFileSync(path.join(args.out, 'context.txt'), await accountContext(brio, customerId, comms, appointments, services, nowMs));
   fs.writeFileSync(path.join(args.out, 'task.txt'), `${results.task.title}\n\n${results.task.description}\n`);
   if (dry) return out({ status: 'done', ...base, resultsTaskId: null, task: results.task, confirmation: { text: results.confirmation, result: 'not sent (dry run)' } });
 
+  // TermiteShield loyalty rate: record the damage warranty waiver in the
+  // service's initial and regular instructions (Daniel, Dec 8, 2026).
+  let instructions = null;
+  if (results.waiverNote) {
+    try {
+      const service = await brio.getService(customerId, results.plan.serviceId);
+      const add = (old) => (String(old || '').includes(rules.WAIVER_MARK) ? String(old) : `${results.waiverNote}\n${String(old || '')}`.trim());
+      if ([service.initialServiceInstructions, service.regularServiceInstructions].every((x) => String(x || '').includes(rules.WAIVER_MARK))) instructions = 'already there';
+      else {
+        await brio.updateService(customerId, results.plan.serviceId, { initialServiceInstructions: add(service.initialServiceInstructions), regularServiceInstructions: add(service.regularServiceInstructions) });
+        instructions = 'added';
+      }
+    } catch (e) {
+      instructions = `failed: ${e.message}`.slice(0, 200);
+      results.task.description += `\n\nNOTE: Claude couldn't add the warranty line to the service instructions (${instructions}). Add it by hand.`;
+    }
+  }
   const created = await brio.createTask(results.task);
   const resultsTaskId = created?.taskId ? String(created.taskId) : null;
   // Confirmation text to the customer (test mode: to the test phone).
@@ -108,7 +131,7 @@ async function main() {
     await brio.updateTask(snapshot.taskId, { statusId: rules.DONE, description: `${task.description || task.title || ''}\n\n${note}`.trim() });
     original = 'closed';
   } else if (!task) original = 'not found';
-  return out({ status: 'done', ...base, resultsTaskId, original, confirmation });
+  return out({ status: 'done', ...base, resultsTaskId, original, confirmation, ...(instructions ? { instructions } : {}) });
 }
 
 main().catch((err) => {

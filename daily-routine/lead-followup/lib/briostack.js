@@ -128,6 +128,11 @@ function createBriostack({ apiKey = requireEnv(['BRIOSTACK_API_KEY']).BRIOSTACK_
     // daysPastDue (Dec 1, 2026).
     findCustomerById: async (id) => (await list(`customers?filter=${encodeURIComponent(`customerId="${id}"`)}`))[0] || null,
     // totalAmount, paidAmount, statusId (INVOICE_READY = unpaid).
+    // Up to 100 invoices matching a filter. Filter by serviceId="N" (fast);
+    // customerId="N" hung for 10+ minutes (Dec 8, 2026). The cancel form's
+    // final bill reads a plan's invoices this way.
+    // Newest first (sort-by=-invoiceDate).
+    listInvoices: (expr, limit = 100) => list(`invoices?limit=${limit}&sort-by=-invoiceDate&filter=${encodeURIComponent(expr)}`),
     findInvoice: async (id) => (await list(`invoices?filter=${encodeURIComponent(`invoiceId="${id}"`)}`))[0] || null,
     getServiceById: (id) => call('GET', `services/${id}`),
     // Used by the inspection findings routine (not by the follow-up).

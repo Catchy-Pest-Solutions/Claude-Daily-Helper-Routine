@@ -29,7 +29,8 @@ keep the customer, and hands the office a finished task either way
 5. **Apps Script** logs the answers in the "Cancel Form" Sheet and forwards
    them to the routine. Nothing happens unless the form is finished.
 6. **Routine, `finish.js`**: creates the results task for **Steve B** (next
-   steps and the protocol checklist), texts the customer a short
+   steps and the protocol checklist; on a cancel, the exact final bill
+   worked out from the plan's invoices and appointments), texts the customer a short
    confirmation from the office number (the office never has to), logs `[AI TASK] Cancel form completed
    (task N, service S)`, closes the Cancel Request task, and writes the last
    60 days of the account to `context.txt`. The routine writes a short
@@ -43,10 +44,32 @@ so it can't start the flow again.
 - **Offers by reason** (most saveable reasons first on the page):
   results: free fix visit → freeze · pesticides (Signature/Critter only):
   plant-based / no-bait at the same price → freeze · price: annual prepay
-  (monthly × 10 + $9) → manager finds a better price · don't need it now
-  (asks "is it mostly…" first): freeze → better price · moving: move the plan
-  (setup fee waived) → transfer to the buyer · other: better price → freeze.
+  (monthly × 10 + $9) → loyalty rate · don't need it now (asks "is it
+  mostly…" first): freeze → loyalty rate · moving: move the plan (setup fee
+  waived) → transfer to the buyer · other: loyalty rate → freeze. A plan
+  with no loyalty rate gets "a manager finds a better price" in its place.
+- **Loyalty rate** (Daniel, Dec 8, 2026; `loyaltyRate`, % in
+  `config.json` `loyaltyPercent`, wording in `content.json` `loyalty`):
+  "You've been with us since <Month Year>", a lower recurring price
+  (rounded down to the dollar) for less service. Signature and Critter 20%
+  off, 4 visits a year instead of 5; Catchy Club 25% off, a visit every 2
+  months; Mosquito 20% off, treatments every 5–6 weeks (per-treatment price
+  when it's billed per service; no offer when prepaid, i.e. no recurring
+  price); TermiteShield 20% off, same 6-month visits, damage warranty
+  waived (legal line on the page; `finish.js` adds a `DAMAGE WARRANTY
+  WAIVED <date>` line to the service's initial and regular instructions).
+  No minimum tenure. Prepay is offered before it and never at the lower
+  rate. The agreement and any $50 fee stay as they are.
 - **Freeze**: 2, 3 or 4 months, same price, no new initial fee.
+- **Visit on a save** (Daniel, Dec 8): every save but a freeze, transfer
+  or manager quote (fix, eco, prepay, loyalty, move) has the customer pick
+  a visit day (next 3 business days, tomorrow only before noon Eastern, or
+  "Other date"; a move only gets "Pick a day" at the new home) or "Keep my
+  schedule", the default everywhere but the free fix. Keep names the plan's
+  next booked visit from the link's snapshot (`nextVisit`). Optional notes
+  for the tech. Steve's task says SCHEDULE ... on that exact day with the note,
+  and lists any open appointment to move instead. Nothing is booked
+  automatically.
 - **Fix / final visit days**: weekdays, office holidays skipped. Fix: next
   3 business days (tomorrow only before noon Eastern). Final visit: business
   days 3–5. Either can be "Other date". Final visit is required for Critter,
@@ -58,8 +81,19 @@ so it can't start the flow again.
   a 12-month contract in Briostack that hasn't ended · signed on or after
   June 1, 2026 · the initial visit was the 12-month price (a discount of
   $50+, or a net price in `twelveMonthInitialPrices`). Always a flat $50.
-- **30-day notice**: always shown, with the monthly price ("a month",
-  never "every 4 weeks").
+- **30-day notice**: always shown, worded "if your monthly charge hasn't
+  processed since your last visit, one more month ($59) is added" (Daniel,
+  Dec 8; "a month", never "every 4 weeks").
+- **Final bill** (`finalBill`, Daniel Dec 8, 2026): one month's 30-day
+  notice only if no monthly charge (an invoice on the plan with an amount,
+  not the initial) has processed since the last completed visit, plus the
+  $50 fee when the page showed it. Steve's task gives the total, the
+  invoices it rests on, any unpaid invoice and the open appointments to
+  cancel, then "Delete the recurring invoice schedule". Declined final
+  visit (Signature): no appointment, one invoice for the bill. finish.js
+  reads the plan's newest 6 invoices in one call by `serviceId` (a
+  `customerId` filter hung for 10+ minutes); if they can't be read the
+  task says to check them. No pop-up alert (dropped Dec 8).
 - Wording: never "safe / non-toxic / harmless / chemical-free / all-natural"
   (knowledge base rule). The test suite checks `content.json`.
 

@@ -68,6 +68,32 @@ function earlyCancelFee(service, allServices, config, todayYmd) {
   return { fee: 0, reason: `paid ${money(paid)}, not a 12-month price` };
 }
 
+// The loyalty rate (Daniel, Dec 8, 2026): a set percent off the recurring
+// price, rounded down to the dollar, for less service (content.json
+// loyalty.change). The price is the invoice schedule amount (a month), else
+// the per-treatment price (mosquito billed per service). No recurring price
+// (prepaid for the year, or nothing set) = no offer: prepaid plans get no
+// discounts. No minimum tenure.
+function loyaltyRate(service, key, config, copy) {
+  const pct = Number((config.loyaltyPercent || {})[key]);
+  if (!pct || !copy?.loyalty) return null;
+  const scheduled = Number(service.invoiceScheduledAmount) || 0;
+  const perVisit = Number(service.regularAmount) || 0;
+  const was = scheduled > 0 ? scheduled : perVisit > 0 ? perVisit : 0;
+  if (!was) return null;
+  const price = Math.floor((was * (100 - pct)) / 100);
+  if (price <= 0 || price >= was) return null;
+  return { pct, was, price, unit: scheduled > 0 ? 'month' : 'treatment', change: copy.loyalty.change, legal: copy.loyalty.legal || null };
+}
+
+// The line added to a TermiteShield service's initial and regular
+// instructions when the customer takes the loyalty rate and gives up the
+// damage warranty (Daniel, Dec 8: the account's record of the waiver).
+const WAIVER_MARK = 'DAMAGE WARRANTY WAIVED';
+function warrantyNote(loyalty, dateText, taskId) {
+  return `** ${WAIVER_MARK} ${dateText}: customer accepted a ${loyalty.pct}% price reduction (${money(loyalty.was)} -> ${money(loyalty.price)} a ${loyalty.unit}) on the cancel form and agreed to give up the termite damage warranty. Retreatment warranty only. Cancel form task ${taskId}. **`;
+}
+
 // "Jul 2027" for the page.
 function monthYear(ymd) {
   const [y, m] = String(ymd).split('-').map(Number);
@@ -96,7 +122,9 @@ function buildSnapshot({ token, task, customer, services, appointments, signer, 
   const today = cal.toEastern(nowMs).date;
   const plans = cancellablePlans(services, config);
   const visits = (appointments || []).filter((a) => a.statusId === 'SVC_TICK_COMPLETED').length;
-  const since = String(customer.dateAcquired || '').slice(0, 4) || null;
+  // "May 2024" for the welcome card and the loyalty offer.
+  const acquired = String(customer.dateAcquired || '').slice(0, 10);
+  const since = /^\d{4}-\d{2}/.test(acquired) ? new Date(Date.UTC(Number(acquired.slice(0, 4)), Number(acquired.slice(5, 7)) - 1, 15)).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }) : null;
   const pagePlans = plans.map((s) => {
     const key = planKey(s.serviceCategoryName);
     const c = content.plans[key];
@@ -110,6 +138,9 @@ function buildSnapshot({ token, task, customer, services, appointments, signer, 
       covers: c.covers,
       seeing: c.seeing,
       fix: c.fix,
+      loyalty: loyaltyRate(s, key, config, c),
+      // The plan's next booked visit, for "Keep my schedule (next: Mar 2)".
+      nextVisit: openAppointments({ serviceId: s.serviceId }, appointments).find((a) => a.date >= today)?.date || null,
       eco: c.eco,
       monthly,
       prepay: c.prepay && monthly ? monthly * 10 + 9 : null,
@@ -117,6 +148,7 @@ function buildSnapshot({ token, task, customer, services, appointments, signer, 
       feeThrough: fee.fee ? monthYear(s.serviceContract.contractExpires) : null,
       finalVisit: c.finalVisit,
       _feeReason: fee.reason,
+      _loyaltyOffice: c.loyalty?.office || null,
       _categoryName: clean(s.serviceCategoryName),
     };
   });
@@ -136,7 +168,7 @@ function buildSnapshot({ token, task, customer, services, appointments, signer, 
       plans: pagePlans.map(({ _feeReason, _categoryName, ...p }) => p),
       holidays: holidayList(today),
     },
-    office: pagePlans.map((p) => ({ serviceId: p.serviceId, category: p._categoryName, feeReason: p._feeReason })),
+    office: pagePlans.map((p) => ({ serviceId: p.serviceId, category: p._categoryName, feeReason: p._feeReason, loyaltyOffice: p._loyaltyOffice })),
   };
 }
 
@@ -206,6 +238,10 @@ const REASONS = {
   moving: 'Moving',
   other: 'Something else',
 };
+// Saves where the customer picks their next visit, or keeps their schedule
+// (all but freeze, transfer and the manager quote).
+const BOOKS_VISIT = ['fix', 'eco', 'prepay', 'loyalty', 'move'];
+
 const OFFERS = {
   freeze: 'Service Freeze',
   fix: 'Aggressive Resolution (free visits)',
@@ -214,6 +250,7 @@ const OFFERS = {
   better: 'Better price (manager to quote)',
   move: 'Move plan to new home',
   transfer: 'Transfer plan to buyer',
+  loyalty: 'Loyalty rate (less service, lower price)',
 };
 
 const longDate = (ymd) => {
@@ -240,6 +277,8 @@ function normalizeSubmission(raw) {
       freezeMonths: [2, 3, 4].includes(Number(d.freezeMonths)) ? Number(d.freezeMonths) : null,
       restartMonth: text(d.restartMonth, 20) || null,
       visitDate: longDate(d.visitDate) ? d.visitDate : null,
+      techNotes: text(d.techNotes, 500) || null,
+      keepSchedule: !!d.keepSchedule && !longDate(d.visitDate),
       seeing: (Array.isArray(d.seeing) ? d.seeing : []).map((x) => text(x, 30)).slice(0, 8),
       where: text(d.where, 20) || null,
       newAddress: text(d.newAddress, 200) || null,
@@ -257,50 +296,150 @@ function normalizeSubmission(raw) {
 
 // What to do next, by outcome. Cancel steps follow the Cancellation Policy
 // Protocol (Aug 2026), section 5.
-function nextSteps(sub, plan, prepay) {
+// The visit the customer picked on a save (fix, eco, prepay): the office
+// books it on that exact day with the customer's notes for the tech. The
+// routine never books it. Open appointments are listed so the office moves
+// one instead of adding a second.
+function visitStep(d, label, open = []) {
+  const openList = open.map((a) => `${apptDay(a.date)} ${a.type} (#${a.id})`).join(', ');
+  if (d.keepSchedule) {
+    return [
+      `No extra visit: the customer chose to stay on the regular schedule.${openList ? ` On the schedule: ${openList}.` : ' Nothing is on the schedule yet: book the next regular visit.'}`,
+      `Tech note from the customer for the next visit: ${d.techNotes ? `"${d.techNotes}"` : '(none)'}`,
+    ];
+  }
+  return [
+    `SCHEDULE ${label} on ${longDate(d.visitDate) || '(no day picked: call the customer)'} (the customer picked this day).${openList ? ` Already on the schedule: ${openList}. Move it to that day rather than adding another.` : ''}`,
+    `Tech note from the customer: ${d.techNotes ? `"${d.techNotes}"` : '(none)'}`,
+  ];
+}
+
+function nextSteps(sub, plan, prepay, account = {}) {
   const d = sub.details;
+  const open = account.open || [];
   switch (sub.accepted) {
     case 'freeze':
       return [`Freeze the service for ${d.freezeMonths} months: no charges and no visits until ${d.restartMonth}. Push the invoice schedule and next appointment to ${d.restartMonth}.`];
     case 'fix':
       return [
-        `Schedule the free visit on ${longDate(d.visitDate) || 'a date the customer asked for (none given)'}${plan.key === 'signature' ? ', then a second free visit 1-2 weeks later' : plan.key === 'critter' ? ': a week of daily trapping' : ''}.`,
+        ...visitStep(d, `THE FREE VISIT${plan.key === 'signature' ? ' (then a second free visit 1-2 weeks later)' : plan.key === 'critter' ? ' (starts a week of daily trapping)' : ''}`, open),
         `Seeing: ${d.seeing.join(', ') || 'not said'}. Where: ${d.where || 'not said'}.`,
         'Push the invoice schedule out so they aren\'t billed until the round is done (protocol: Aggressive Resolution).',
       ];
     case 'eco':
-      return [`Switch the service to the eco-friendly approach${plan.key === 'critter' ? ' (mechanical traps, essential-oil repellents, exclusion; no rodent bait)' : ' (plant-based / essential-oil products, mechanical traps)'}: update the service instructions. Same price.`];
+      return [`Switch the service to the eco-friendly approach${plan.key === 'critter' ? ' (mechanical traps, essential-oil repellents, exclusion; no rodent bait)' : ' (plant-based / essential-oil products, mechanical traps)'}: update the service instructions. Same price.`, ...visitStep(d, 'THE NEXT VISIT', open)];
     case 'prepay':
-      return [`Convert to annual prepay: ${money(prepay)} for the year (monthly ${money(plan.monthly)} x 10 + $9). Take payment and update the invoice schedule.`];
+      return [`Convert to annual prepay: ${money(prepay)} for the year (monthly ${money(plan.monthly)} x 10 + $9). Take payment and update the invoice schedule.`, ...visitStep(d, 'THE NEXT VISIT', open)];
+    case 'loyalty': {
+      const l = plan.loyalty || {};
+      return [
+        `Loyalty rate: lower the recurring price to ${money(l.price)} a ${l.unit} (was ${money(l.was)}, ${l.pct}% off): update the ${l.unit === 'month' ? 'invoice schedule amount' : 'per-treatment price'}. Their agreement (and any early-cancel fee) stays as it is. No prepay at this rate.`,
+        plan.loyaltyOffice || `Reduce the service as the customer was told: ${l.change}`,
+        account.waiverNote ? `Damage warranty waived: the customer accepted this on the form. Claude adds this line to the service's initial and regular instructions (check it's there): "${account.waiverNote}"` : null,
+        ...visitStep(d, 'THE NEXT VISIT', open),
+      ].filter(Boolean);
+    }
     case 'better':
       return ['The customer asked for a better price. Pick a lower rate with a stated reason (protocol: tenure, home size, ...) and text it within 1 business day.'];
     case 'move':
       return [
-        `Move the plan to: ${d.newAddress || '(no address given)'}. Moving ${longDate(d.moveDate) || '(date not given)'}; start at the new home: ${d.startAtNewHome || 'not said'}.`,
+        `Move the plan to: ${d.newAddress || '(no address given)'}. Moving ${longDate(d.moveDate) || '(date not given)'}.${d.startAtNewHome ? ` Start at the new home: ${d.startAtNewHome}.` : ''}`,
         'Waive the setup fee at the new home. If the new address is outside western NC / upstate SC, text them and close it like a cancel.',
         plan.finalVisit === 'required' ? 'Stations at the old home: move them or pick them up before the move.' : null,
+        ...visitStep(d, 'THE FIRST VISIT AT THE NEW HOME', open),
       ].filter(Boolean);
     case 'transfer':
       return [`Transfer the plan to the buyer: ${d.buyerName || '(name not given)'}, ${d.buyerContact || '(no contact given)'}. Closing ${longDate(d.closingDate) || '(date not given)'}.`, 'The plan stays in the customer\'s name until closing.'];
     default:
-      return [
-        `1. Final reservice appointment: ${d.finalDate ? longDate(d.finalDate) + ' (customer\'s pick)' : d.finalSkipped ? 'customer skipped the optional final treatment; still create the closing appointment' : 'no date picked'}. Tech note: "FINAL VISIT - REMOVE ALL RODENT/TERMITE STATIONS - perform complimentary final service if customer would like."${d.access ? ` Access: ${d.access}.` : ''}`,
-        `2. Price it (protocol table): 30-day notice charge if the monthly fee hasn't processed since the last visit; ${plan.fee ? 'plus the $50 early-cancel fee (shown to the customer).' : 'no $50 fee (not shown to the customer: ' + plan.feeReason + ').'}`,
-        '3. Details tab > Service Contract: Contract Complete after the final visit; "After agreement is fulfilled" = Complete Service; Save.',
-        '4. Manually cancel the recurring invoice schedule.',
-        '5. Pop-up alert on the account: cancellation summary and reason.',
-        'Refunds need Daniel\'s approval.',
-      ];
+      return cancelSteps(d, plan, account);
   }
 }
 
-function outcomeLine(sub, d = sub.details) {
+// "Dec 8" and "Tue Dec 8" for the office checklist.
+const fmtYmd = (ymd, opts) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(ymd || ''))) return String(ymd || '');
+  const [y, m, d] = ymd.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d, 12)).toLocaleDateString('en-US', { ...opts, month: 'short', day: 'numeric', timeZone: 'UTC' }).replace(',', '');
+};
+const shortDay = (ymd) => fmtYmd(ymd, {});
+const apptDay = (ymd) => fmtYmd(ymd, { weekday: 'short' });
+const ymdOf = (v) => String(v || '').slice(0, 10);
+
+// This plan's open (not yet done) appointments, soonest first.
+function openAppointments(plan, appointments) {
+  return (appointments || []).filter((a) => String(a.serviceId) === String(plan.serviceId) && a.statusId === 'SVC_TICK_ACTIVE')
+    .sort((a, b) => ymdOf(a.appointmentDate).localeCompare(ymdOf(b.appointmentDate)))
+    .map((a) => ({ id: String(a.appointmentId), date: ymdOf(a.appointmentDate), type: clean(a.appointmentTypeName) || 'visit' }));
+}
+
+// The final bill for a cancel, worked out from the account so the office
+// doesn't have to (Daniel, Dec 8, 2026, protocol section 5):
+// - 30-day notice: one more monthly charge, but only if no monthly charge
+//   has processed since the last completed visit on this plan.
+// - plus the $50 early-cancel fee when the page showed it.
+// Monthly charges are this service's invoices with an amount that aren't
+// the initial charge (visit-day "Regular Service Charge" invoices are $0).
+// Only the newest few invoices are needed (finish.js reads 6): at 28-day
+// billing that reaches back past any normal gap between visits.
+// invoices null = couldn't read them: the bill says so instead of guessing.
+function finalBill({ plan, appointments, invoices, todayYmd }) {
+  const sid = String(plan.serviceId);
+  const mine = (appointments || []).filter((a) => String(a.serviceId) === sid);
+  const done = mine.filter((a) => a.statusId === 'SVC_TICK_COMPLETED' && ymdOf(a.appointmentDate) <= todayYmd).sort((a, b) => ymdOf(b.appointmentDate).localeCompare(ymdOf(a.appointmentDate)));
+  const lastVisit = done[0] ? { date: ymdOf(done[0].appointmentDate), type: clean(done[0].appointmentTypeName) || 'visit' } : null;
+  const open = openAppointments(plan, appointments);
+  const fee = Number(plan.fee) || 0;
+  const monthly = Number(plan.monthly) || 0;
+  if (!Array.isArray(invoices)) return { known: false, fee, monthly, lastVisit, open };
+  const ofPlan = invoices.filter((i) => String(i.serviceId) === sid);
+  const charges = ofPlan.filter((i) => Number(i.totalAmount) > 0 && !/initial/i.test(i.title || '')).map((i) => ({ date: ymdOf(i.invoiceDate), amount: Number(i.totalAmount), paid: Number(i.paidAmount) >= Number(i.totalAmount) - 0.005 })).sort((a, b) => a.date.localeCompare(b.date));
+  const unpaid = ofPlan.filter((i) => Number(i.totalAmount) - (Number(i.paidAmount) || 0) > 0.005).map((i) => ({ id: String(i.invoiceId), date: ymdOf(i.invoiceDate), due: Math.round((Number(i.totalAmount) - (Number(i.paidAmount) || 0)) * 100) / 100 }));
+  const since = lastVisit ? charges.filter((c) => c.date >= lastVisit.date) : charges;
+  const notice = since.length ? 0 : monthly;
+  return { known: true, fee, monthly, notice, total: notice + fee, lastVisit, chargesSince: since, open, unpaid };
+}
+
+// The cancel checklist for Steve: the final visit (or that there isn't
+// one), the exact final bill, the contract and the invoice schedule.
+function cancelSteps(d, plan, { bill } = {}) {
+  const b = bill || { known: false, fee: Number(plan.fee) || 0, monthly: Number(plan.monthly) || 0, open: [] };
+  const openList = (b.open || []).map((a) => `${apptDay(a.date)} ${a.type} (#${a.id})`).join(', ');
+  const steps = [];
+  // 1. Final visit.
+  if (d.finalDate) {
+    steps.push(`1. Final visit: ${longDate(d.finalDate)} (customer's pick). Create the appointment. Tech note: "FINAL VISIT - REMOVE ALL RODENT/TERMITE STATIONS - perform complimentary final service if customer would like."${d.access ? ` Access: ${d.access}.` : ''}${openList ? ` Cancel the other open appointments: ${openList}.` : ''}`);
+  } else if (plan.finalVisit === 'none' || d.finalSkipped) {
+    steps.push(`1. Final visit: ${plan.finalVisit === 'none' ? 'none for this plan' : 'DECLINED by the customer'}. No appointment, nobody goes out.${openList ? ` Cancel the open appointment${b.open.length > 1 ? 's' : ''}: ${openList}.` : ' No open appointments.'}`);
+  } else {
+    steps.push(`1. Final visit: REQUIRED (stations come out) but no date was picked. Call the customer to book it.${openList ? ` Open appointments: ${openList}.` : ''}`);
+  }
+  // 2. Final bill.
+  const feeLine = b.fee ? `${money(b.fee)} early-cancel fee (12-month agreement; shown to the customer on the form).` : `No early-cancel fee (not shown to the customer: ${plan.feeReason || 'rule did not apply'}).`;
+  if (b.known) {
+    const visit = b.lastVisit ? `last visit on ${shortDay(b.lastVisit.date)}` : 'start of the plan';
+    const charged = b.chargesSince.map((c) => `${shortDay(c.date)} ${money(c.amount)}${c.paid ? '' : ' UNPAID'}`).join(', ');
+    const noticeLine = b.notice
+      ? `${money(b.notice)} 30-day notice (one month): no monthly charge has processed since the ${visit}.`
+      : `No 30-day notice charge: the monthly charge already processed since the ${visit}: ${charged}.`;
+    const invoice = b.total ? (d.finalDate ? `Bill ${money(b.total)} with the final visit.` : `Create one invoice for ${money(b.total)}.`) : 'Nothing to bill.';
+    steps.push(`2. FINAL BILL: ${money(b.total)}. ${invoice}\n   - ${noticeLine}\n   - ${feeLine}${b.unpaid.length ? `\n   - Also open on this plan: ${b.unpaid.map((u) => `invoice #${u.id} (${shortDay(u.date)}) ${money(u.due)} unpaid`).join(', ')}. Collect it with the final bill.` : ''}`);
+  } else {
+    steps.push(`2. Final bill: couldn't read the invoices, so check them: the 30-day notice is one month (${money(b.monthly)}) only if no monthly charge has processed since the ${b.lastVisit ? `last visit (${shortDay(b.lastVisit.date)})` : 'last visit'}.\n   - ${feeLine}`);
+  }
+  steps.push(`3. Details tab > Service Contract: Contract Complete ${d.finalDate ? 'after the final visit' : 'now'}; "After agreement is fulfilled" = Complete Service; Save.`);
+  steps.push('4. Delete the recurring invoice schedule.');
+  steps.push('Refunds need Daniel\'s approval.');
+  return steps;
+}
+
+function outcomeLine(sub, plan = {}, d = sub.details) {
   switch (sub.accepted) {
     case 'freeze': return `KEPT: paused until ${d.restartMonth}`;
     case 'fix': return `KEPT: free visit ${longDate(d.visitDate) || '(date?)'}`;
     case 'eco': return 'KEPT: switching to eco-friendly';
     case 'prepay': return 'KEPT: annual prepay';
     case 'better': return 'KEPT for now: wants a better price';
+    case 'loyalty': return `KEPT: loyalty rate ${plan.loyalty ? `${money(plan.loyalty.price)}/${plan.loyalty.unit === 'month' ? 'mo' : 'treatment'}` : ''}`.trim();
     case 'move': return 'KEPT: moving the plan';
     case 'transfer': return 'KEPT: transfer to buyer';
     default: return 'CANCEL';
@@ -319,10 +458,11 @@ function confirmationText(sub, plan, firstName, signer) {
   switch (sub.accepted) {
     case 'freeze': body = `your ${plan.name} is paused until ${d.restartMonth}. No charges until then.`; break;
     case 'fix': body = `you're on the schedule for a free visit ${d.visitDate ? day(d.visitDate) : 'on the day you picked'}. You'll get your arrival window before the visit.`; break;
-    case 'eco': body = `we're switching your ${plan.name} to ${plan.key === 'critter' ? 'traps, repellents and exclusion, no bait,' : 'our plant-based line'} starting with your next visit. Same price.`; break;
-    case 'prepay': body = `we're switching your ${plan.name} to ${money(plan.prepay)} for the year. We'll be in touch to take the payment.`; break;
+    case 'eco': body = `we're switching your ${plan.name} to ${plan.key === 'critter' ? 'traps, repellents and exclusion, no bait,' : 'our plant-based line'} starting with your next visit${d.visitDate ? ` on ${day(d.visitDate)}` : ''}. Same price.`; break;
+    case 'prepay': body = `we're switching your ${plan.name} to ${money(plan.prepay)} for the year.${d.visitDate ? ` Your next visit: ${day(d.visitDate)}.` : ''} We'll be in touch to take the payment.`; break;
+    case 'loyalty': body = plan.loyalty ? `your ${plan.name} is now ${money(plan.loyalty.price)} a ${plan.loyalty.unit}, starting with your next ${plan.loyalty.unit === 'month' ? 'bill' : 'treatment'}.${d.visitDate ? ` Your next visit: ${day(d.visitDate)}.` : ''}` : 'your new rate is in.'; break;
     case 'better': body = 'a manager is looking over your plan and will text you a better price within 1 business day.'; break;
-    case 'move': body = `we'll move your ${plan.name} to your new home${d.newAddress ? ` at ${d.newAddress}` : ''} and be in touch to set up your first visit there.`; break;
+    case 'move': body = `we'll move your ${plan.name} to your new home${d.newAddress ? ` at ${d.newAddress}` : ''}${d.visitDate ? `. First visit there: ${day(d.visitDate)}` : ' and keep your regular schedule there'}.`; break;
     case 'transfer': body = `we'll reach out to the buyer about taking over your ${plan.name} before closing.`; break;
     default:
       body = `your ${plan.name} cancellation is in.${d.finalDate ? ` ${plan.finalVisit === 'required' ? 'Final visit' : 'Final treatment'}: ${day(d.finalDate)}.` : ''} Thanks for the honest feedback. We'd be glad to have you back anytime.`;
@@ -331,17 +471,19 @@ function confirmationText(sub, plan, firstName, signer) {
 }
 
 // Everything the finished form writes.
-function formResults({ raw, snapshot, customer, nowMs, config }) {
+function formResults({ raw, snapshot, customer, nowMs, config, appointments = null, invoices = null }) {
   const sub = normalizeSubmission(raw);
   const plan = snapshot.page.plans.find((p) => p.serviceId === sub.serviceId);
   if (!plan) throw new Error(`service ${sub.serviceId} is not on this link`);
   const office = snapshot.office.find((o) => o.serviceId === sub.serviceId) || {};
   const name = [clean(customer.firstName), clean(customer.lastName)].filter(Boolean).join(' ') || `Customer ${snapshot.customerId}`;
-  const outcome = outcomeLine(sub);
+  const outcome = outcomeLine(sub, plan);
   const test = config.testMode ? 'TEST ' : '';
   const reason = REASONS[sub.reason] + (sub.probe === 'notnow' ? ' (asked again: really just not needed right now)' : sub.probe ? ` (asked again: ${REASONS[sub.probe]})` : '');
   const shown = sub.offers.map((k) => `${OFFERS[k]}${k === sub.accepted ? ' - ACCEPTED' : ' - declined'}`);
-  const steps = nextSteps(sub, { ...plan, feeReason: office.feeReason }, plan.prepay);
+  const bill = sub.accepted ? null : finalBill({ plan, appointments, invoices, todayYmd: cal.toEastern(nowMs).date });
+  const waiverNote = sub.accepted === 'loyalty' && plan.key === 'termite' && plan.loyalty ? warrantyNote(plan.loyalty, longDate(cal.toEastern(nowMs).date).replace(/^\w+, /, ""), snapshot.taskId) : null;
+  const steps = nextSteps(sub, { ...plan, feeReason: office.feeReason, loyaltyOffice: office.loyaltyOffice }, plan.prepay, { bill, open: openAppointments(plan, appointments), waiverNote });
   const lines = [
     `${name} (#${snapshot.customerId}) finished the cancel form for ${plan.name} at ${plan.address || 'their address'}.`,
     `Outcome: ${outcome}`,
@@ -361,11 +503,14 @@ function formResults({ raw, snapshot, customer, nowMs, config }) {
     `*${outcome}*`,
     `Reason: ${reason}`,
     `Feedback: ${sub.feedback ? `"${sub.feedback}"` : '(none)'}`,
-  ].join('\n');
+    !bill && BOOKS_VISIT.includes(sub.accepted) ? (sub.details.visitDate ? `Visit to book: ${apptDay(sub.details.visitDate)}` : sub.details.keepSchedule ? 'No extra visit (regular schedule)' : 'Visit: no day picked') + (sub.details.techNotes ? ` (note: "${sub.details.techNotes}")` : '') : null,
+    bill ? `Final bill: ${bill.known ? money(bill.total) : 'check invoices'}${sub.details.finalDate ? `, final visit ${apptDay(sub.details.finalDate)}` : sub.details.finalSkipped ? ', final visit declined' : ''}` : null,
+  ].filter(Boolean).join('\n');
   return {
     submission: sub,
     plan,
     outcome,
+    bill,
     saved: !!sub.accepted,
     task: {
       title: `${test}Cancel form: ${outcome} (${plan.name})`.slice(0, 120),
@@ -378,6 +523,7 @@ function formResults({ raw, snapshot, customer, nowMs, config }) {
       dueDate: due,
     },
     communication: { subject: doneMarker(snapshot.taskId, sub.serviceId), content: description },
+    waiverNote,
     confirmation: confirmationText(sub, plan, snapshot.page.firstName, snapshot.signer),
     slack,
   };
@@ -417,7 +563,7 @@ function nextBusinessDayIso(nowMs) {
 }
 
 module.exports = {
-  OPEN, DONE, PREFIX, REASONS, OFFERS,
+  OPEN, DONE, PREFIX, REASONS, OFFERS, BOOKS_VISIT, WAIVER_MARK, loyaltyRate, warrantyNote,
   planKey, cancellablePlans, earlyCancelFee, buildSnapshot, isCancelTask, sentMarker, doneMarker,
-  linkUrl, linkText, linkEmail, emailOf, firstNameOf, contactMethodFor, normalizeSubmission, formResults, parsePayload, confirmationText, nextBusinessDayIso, holidayList, monthYear,
+  finalBill, linkUrl, linkText, linkEmail, emailOf, firstNameOf, contactMethodFor, normalizeSubmission, formResults, parsePayload, confirmationText, nextBusinessDayIso, holidayList, monthYear,
 };

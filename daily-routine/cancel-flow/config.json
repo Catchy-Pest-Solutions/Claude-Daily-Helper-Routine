@@ -18,6 +18,10 @@
   "contextDays": 60,
   "feeAmount": 50,
   "feeStartDate": "2026-06-01",
+  "loyaltyPercent": {
+    "_about": "Loyalty rate on the cancel form (Daniel, Dec 8, 2026): percent off the recurring price, rounded down to the dollar, for less service (content.json loyalty). No minimum tenure. Not for a plan with no recurring price (prepaid mosquito). Plans not listed get the manager-quote offer instead.",
+    "signature": 20, "critter": 20, "termite": 20, "club": 25, "mosquito": 20
+  },
   "companionCategories": ["wildlife / rodent trapping"],
   "notPlanCategories": ["quote -", "leads marketing", "one time"],
   "twelveMonthInitialPrices": {
