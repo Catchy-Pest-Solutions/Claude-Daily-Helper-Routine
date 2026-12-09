@@ -1,7 +1,7 @@
 // Remediation & Specialty Services visits (Daniel, Dec 8, 2026;
 // config.remediation). Findings with a remediation scope book one
 // "Inspection & Quote" visit per home instead of an office task:
-//   encapsulation  moisture over 20%, fungi/mold, standing water (an
+//   encapsulation  moisture over 20%, fungi/mold (standing water until Dec 9; an
 //                  "upsell" decision: nothing goes to the customer)
 //   exclusion      droppings, bats included (on a Critter Control or Bat
 //                  Remediation quote that went out; the quote itself only

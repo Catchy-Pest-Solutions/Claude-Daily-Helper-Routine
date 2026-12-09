@@ -117,7 +117,12 @@ action per post per plan:
   the customer; the tech still earns the bonus.
 - **upsell** (version 2.0, Daniel Dec 7): the encapsulation findings,
   `moisture_over_20` (a moisture reading over 20%, $4), `fungi_mold`
-  (signs of fungi or mold, $3) and `standing_water` ($3). There's no price
+  (signs of fungi or mold, $3). **`standing_water` is retired** (Daniel,
+  Dec 9): leave it out of `findings`; if the tech mentions water, put it
+  in `found` (it helps the remediation quote). A post with only standing
+  water: skip it ("Didn't count: standing water isn't a separate finding
+  now. Post the moisture reading or the mold and mention the water
+  there"). There's no price
   and nothing goes to the customer: `"action": "upsell"`,
   `"plan": "encapsulation"`, the `findings` and `found` (exactly what and
   where, with the moisture reading: the remediation tech reads it).
@@ -187,7 +192,7 @@ Findings keys (config.json `findings`; version 2.0 bonuses since Dec 7):
 `carpenter_bees` ($3, Dec 9), `rodent_droppings` (rodent, wildlife or bat
 droppings, $4), `yard_burrows` (mole, vole or groundhog, $4), `termites`
 ($10), `wood_to_ground` ($2), `moisture_over_20` ($4), `fungi_mold` ($3),
-`standing_water` ($3), `bats` ($4: bat droppings fall under
+`bats` ($4: bat droppings fall under
 the v2.0 droppings finding, Daniel Dec 7),
 `quote_request` ($2-$4 by what the customer asked for, above). Never type a bonus: the scripts compute it.
 **Every finding pays the same on every visit** (Daniel, Dec 8: the 1.5x

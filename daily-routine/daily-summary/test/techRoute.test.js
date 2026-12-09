@@ -27,13 +27,13 @@ test('trap counts: day X of Y, last day, setup day, unclosed past visits, cancel
 
 test('findings: a plan (active or pending) or today\'s visit hides its findings; Catchy Club hides all three plans, not encapsulation', () => {
   const sig = R.findingsFor({ services: [], stopAppointments: [appt()], sheetRows: [], customerId: '10', today, config });
-  assert.deepEqual(keys(sig), ['rodent_droppings', 'yard_burrows', 'termites', 'wood_to_ground', 'moisture_over_20', 'fungi_mold', 'standing_water']);
+  assert.deepEqual(keys(sig), ['rodent_droppings', 'yard_burrows', 'termites', 'wood_to_ground', 'moisture_over_20', 'fungi_mold']);
   const pending = R.findingsFor({ services: [{ statusId: 'CSC_PENDING', serviceCategoryId: 'TERMSRV' }, { statusId: 'CSC_CANCELLED', serviceCategoryId: 'RODENT' }], stopAppointments: [appt()], sheetRows: [], customerId: '10', today, config });
-  assert.deepEqual(keys(pending), ['rodent_droppings', 'yard_burrows', 'moisture_over_20', 'fungi_mold', 'standing_water']);
+  assert.deepEqual(keys(pending), ['rodent_droppings', 'yard_burrows', 'moisture_over_20', 'fungi_mold']);
   const trap = R.findingsFor({ services: [], stopAppointments: [appt({ serviceCategoryId: '11004' })], sheetRows: [], customerId: '10', today, config });
   assert.ok(!keys(trap).includes('rodent_droppings') && keys(trap).includes('stinging_nest'));
   const club = R.findingsFor({ services: [{ statusId: 'CSC_ACTIVE', serviceCategoryId: '11001' }], stopAppointments: [appt({ serviceCategoryId: '11001' })], sheetRows: [], customerId: '10', today, config });
-  assert.deepEqual(keys(club), ['moisture_over_20', 'fungi_mold', 'standing_water']);
+  assert.deepEqual(keys(club), ['moisture_over_20', 'fungi_mold']);
 });
 
 test('findings: an open inspection findings quote (90 days) and a recent encapsulation visit (180 days) hide those findings', () => {
@@ -46,14 +46,14 @@ test('findings: an open inspection findings quote (90 days) and a recent encapsu
   const f = R.findingsFor({ services: [], stopAppointments: [appt({ serviceCategoryId: '12505' })], sheetRows: rows, customerId: '10', today, config });
   assert.deepEqual(keys(f), ['stinging_nest', 'carpenter_bees', 'rodent_droppings', 'yard_burrows']);
   const old = rows.map((r) => (r['Post ID'] === '1.3:encapsulation' ? { ...r, 'Visit date': '2026-06-01' } : r));
-  assert.ok(keys(R.findingsFor({ services: [], stopAppointments: [appt({ serviceCategoryId: '12505' })], sheetRows: old, customerId: '10', today, config })).includes('standing_water'));
+  assert.ok(keys(R.findingsFor({ services: [], stopAppointments: [appt({ serviceCategoryId: '12505' })], sheetRows: old, customerId: '10', today, config })).includes('fungi_mold'));
 });
 
 test('findings: version 2.0 bonuses, the same on inspection and one-time visits (no 1.5x since Dec 8)', () => {
   const f = R.findingsFor({ services: [], stopAppointments: [appt({ serviceCategoryId: '12505' })], sheetRows: [], customerId: '10', today, config });
-  assert.deepEqual(f.list.map((x) => x.bonus), [2, 3, 4, 4, 10, 2, 4, 3, 3]);
+  assert.deepEqual(f.list.map((x) => x.bonus), [2, 3, 4, 4, 10, 2, 4, 3]);
   const insp = R.findingsFor({ services: [], stopAppointments: [appt({ serviceCategoryId: '12501' })], sheetRows: [], customerId: '10', today, config });
-  assert.deepEqual(insp.list.map((x) => x.bonus), [2, 3, 4, 4, 10, 2, 4, 3, 3]);
+  assert.deepEqual(insp.list.map((x) => x.bonus), [2, 3, 4, 4, 10, 2, 4, 3]);
 });
 
 test('stops: one per customer and address, in scheduled order; the DM shows trap days and LAST DAY', () => {

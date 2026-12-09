@@ -59,7 +59,7 @@ function checkDecision(decision, post, config, allPosts = [], { secondary = fals
     const f = config.findings.find((x) => x.key === k);
     if (!f) errs.push(`unknown finding "${k}"`);
     // Retired findings (exclusion_needed, Dec 8, 2026) no longer count.
-    else if (f.retired && !['skip', 'ask'].includes(decision.action)) errs.push(`"${k}" was retired on ${f.retired}: it doesn't count any more (skip it; exclusion is quoted at the remediation visit that droppings book)`);
+    else if (f.retired && !['skip', 'ask'].includes(decision.action)) errs.push(`"${k}" was retired on ${f.retired}: it doesn't count any more (leave it out of findings, or skip the post if it was the only finding${f.retiredNote ? `; ${f.retiredNote}` : ''})`);
   }
   if (['skip', 'ask'].includes(decision.action)) {
     if (!String(decision.techMessage || '').trim()) errs.push(`${decision.action} needs techMessage (the note to the tech)`);

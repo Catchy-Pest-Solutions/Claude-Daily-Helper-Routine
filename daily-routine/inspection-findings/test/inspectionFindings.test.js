@@ -72,7 +72,7 @@ test('bonus: every finding is paid, even on one quote; same on every visit (no 1
   assert.equal(pricing.bonusFor(['rodent_droppings'], { visitCategory: '12504' }, config).total, 4);
   assert.equal(pricing.bonusFor(['termites'], { visitCategory: '12501' }, config).total, 10);
   assert.equal(pricing.bonusFor(['termites', 'rodent_droppings'], { visitCategory: 'GPCONETIME' }, config).total, 14);
-  assert.deepEqual(pricing.bonusFor(['moisture_over_20', 'fungi_mold', 'standing_water'], {}, config).perPlan, { encapsulation: 10 });
+  assert.deepEqual(pricing.bonusFor(['moisture_over_20', 'fungi_mold'], {}, config).perPlan, { encapsulation: 7 });
 });
 
 test('parsePost reads both post formats', () => {
@@ -624,7 +624,7 @@ test("route check: each tech's customers today with an open quote, minus the pla
 // Version 2.0 (Daniel, Dec 7): encapsulation findings book an in-person
 // visit (action "upsell"), no plan covers them, 180 days between.
 test('encapsulation findings: action upsell, any plan or Catchy Club, not twice in 180 days', () => {
-  const up = { ts: '1.1', action: 'upsell', findings: ['moisture_over_20', 'standing_water'], plan: 'encapsulation', found: ['x'] };
+  const up = { ts: '1.1', action: 'upsell', findings: ['moisture_over_20', 'fungi_mold'], plan: 'encapsulation', found: ['x'] };
   assert.deepEqual(Q.checkDecision(up, post, config), []);
   const club = { ...post, checks: { covered: { signature: 'Catchy Club', critter: 'Catchy Club', termite: 'Catchy Club' }, catchyClub: true, priorOfferPlans: [] } };
   assert.deepEqual(Q.checkDecision(up, club, config), []);
@@ -675,7 +675,7 @@ test('ROI: a service in the quoted plan created after the visit is a sale (Dec 8
 
 test('remediation visits: which decisions book one, and which scope', () => {
   const Rem = require('../lib/remediation');
-  assert.deepEqual(Rem.scopesOf({ action: 'upsell', plan: 'encapsulation', findings: ['moisture_over_20', 'standing_water'] }, config), ['encapsulation']);
+  assert.deepEqual(Rem.scopesOf({ action: 'upsell', plan: 'encapsulation', findings: ['moisture_over_20', 'fungi_mold'] }, config), ['encapsulation']);
   assert.deepEqual(Rem.scopesOf({ action: 'quote', plan: 'critter', findings: ['rodent_droppings'] }, config), ['exclusion']);
   assert.deepEqual(Rem.scopesOf({ action: 'quote', plan: 'critter', findings: ['yard_burrows'], alsoPosts: [{ ts: '2', findings: ['rodent_droppings'] }] }, config), ['exclusion']);
   assert.deepEqual(Rem.scopesOf({ action: 'quote', plan: 'critter', findings: ['yard_burrows'] }, config), []);
@@ -806,4 +806,13 @@ test('ROI: remediation leads match a priced 12509 service, never the routine\'s 
   assert.equal(roi.matchSale(ex, [visit], [], config), null);
   assert.deepEqual([roi.matchSale(ex, [visit, job], [], config).serviceId, roi.matchSale(ex, [visit, job], [], config).initial], ['2', 3200]);
   assert.equal(roi.matchSale(leads.find((l) => l.plan === 'encapsulation'), [visit, job], [], config).serviceId, '2');
+});
+
+test('standing water is retired (Dec 9): refused on a decision, skip allowed, not on the route list', () => {
+  const up = { ts: '1.1', action: 'upsell', findings: ['moisture_over_20', 'standing_water'], plan: 'encapsulation', found: ['Reading 26% on the joists, water pooled under the barrier.'] };
+  assert.match(Q.checkDecision(up, post, config).join(), /"standing_water" was retired.*moisture reading or the mold/);
+  assert.deepEqual(Q.checkDecision({ ts: '1.1', action: 'skip', findings: ['standing_water'], techMessage: "Didn't count: standing water isn't a separate finding now." }, post, config), []);
+  assert.equal(config.findings.find((f) => f.key === 'standing_water').techList, false);
+  // Old sheet rows still read, and past bonuses stand.
+  assert.equal(pricing.bonusFor(['standing_water'], {}, config).total, 3);
 });

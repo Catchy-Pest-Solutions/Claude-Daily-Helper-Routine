@@ -107,7 +107,7 @@ together for a few days, aiming to go live the week of Nov 9, 2026.
 | Wood to ground | Carolina TermiteShield quote | $2 |
 | Moisture over 20% | Encapsulation: in-person upsell visit (office task) | $4 |
 | Signs of fungi or mold | Encapsulation: in-person upsell visit (office task) | $3 |
-| Standing water | Encapsulation: in-person upsell visit (office task) | $3 |
+| ~~Standing water~~ (retired Dec 9: water on top of a vapor barrier got confused with a wet crawl space, and a wet crawl space almost always reads over 20% or shows mold) | Mention it in the moisture or mold post | $0 (was $3) |
 | Exclusion needed (kept from v1, not on the v2.0 list) | HomeShield Critter Control quote | $2 |
 | Bats: bat droppings fall under droppings (Daniel, Dec 7); bats seen or heard count too | Bat Remediation quote (Daniel approves) | $4 |
 | Quote request: the customer asked or mentioned it, no photos needed (Nov 11); a photo of the home goes on the quote (Dec 9) | (whatever they asked for) | $4 Critter, TermiteShield, remediation, bats; $2 Signature, one-time, WDIR; $3 other (Dec 9; $2 flat before) |
