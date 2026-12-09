@@ -71,9 +71,10 @@ together for a few days, aiming to go live the week of Nov 9, 2026.
 4. **Post it to #inspection-findings before leaving the property**: start
    with `Customer: <name> #<ID>`, then the photos and the description, all
    in one post. Posting on site makes the photo timestamp on the customer's
-   quote match the visit. If the customer only asked for a quote and there's
-   nothing to photograph, start with "Quote request" ($2 bonus; a post
-   with no photos is treated as a quote request too, Nov 11).
+   quote match the visit. If the customer only asked for a quote, say so
+   in any words and add a photo of the home for the quote (Dec 9; $2-$4
+   by what they asked for; a post with no photos is treated as a quote
+   request too, Nov 11).
 
 ## Checks (in order)
 
@@ -99,17 +100,17 @@ together for a few days, aiming to go live the week of Nov 9, 2026.
 | Finding | Leads to | Bonus |
 |---|---|---|
 | Hornet nest (wasp and yellow jacket nests still count) | HomeShield Signature quote | $2 |
-| Carpenter bees | HomeShield Signature quote | $4 |
+| Carpenter bees | HomeShield Signature quote | $3 (Dec 9; $4 Dec 7-8) |
 | Droppings: rodent, wildlife or bats | HomeShield Critter Control quote (Daniel's plan: an in-person visit later to sell upgraded exclusion, not built yet) | $4 |
 | Mole, vole or groundhog burrows | HomeShield Critter Control quote (no exclusion) | $4 |
 | Signs of termites | Carolina TermiteShield quote | $10 |
 | Wood to ground | Carolina TermiteShield quote | $2 |
 | Moisture over 20% | Encapsulation: in-person upsell visit (office task) | $4 |
 | Signs of fungi or mold | Encapsulation: in-person upsell visit (office task) | $3 |
-| Standing water | Encapsulation: in-person upsell visit (office task) | $3 |
+| ~~Standing water~~ (retired Dec 9: water on top of a vapor barrier got confused with a wet crawl space, and a wet crawl space almost always reads over 20% or shows mold) | Mention it in the moisture or mold post | $0 (was $3) |
 | Exclusion needed (kept from v1, not on the v2.0 list) | HomeShield Critter Control quote | $2 |
 | Bats: bat droppings fall under droppings (Daniel, Dec 7); bats seen or heard count too | Bat Remediation quote (Daniel approves) | $4 |
-| Quote request: the customer asked or mentioned it, no photos needed (Nov 11) | (whatever they asked for) | $2 flat |
+| Quote request: the customer asked or mentioned it, no photos needed (Nov 11); a photo of the home goes on the quote (Dec 9) | (whatever they asked for) | $4 Critter, TermiteShield, remediation, bats; $2 Signature, one-time, WDIR; $3 other (Dec 9; $2 flat before) |
 
 Encapsulation is new in v2.0: no plan covers it (Catchy Club and plan
 customers still count), there's no price, and the same home can't be sent
@@ -121,6 +122,48 @@ findings they can still post at each one (`daily-summary/tech-route.js`).
 
 The v1 amounts (Nov 6 to Dec 6) were termites $4, droppings $3, carpenter
 bees $2, exclusion $2, wood to ground $2, stinging nest $1, burrows $1.
+
+### Version 2.0 changes (Daniel, Dec 8, 2026)
+
+- **No 1.5x**: every finding pays the same on every visit (Inspection and
+  One Time visits included).
+- **Exclusion needed is retired**: a gap on its own doesn't count.
+  **Critter Control quotes never include exclusion** (the no-exclusion
+  price; `plans.critter.quoteExclusion` false): the quote covers trapping,
+  daily visits and repellent, and doesn't mention sealing. Droppings at a
+  Critter Control customer: no bonus, no visit.
+- **Remediation visits instead of office tasks** (`config.remediation`,
+  `lib/remediation.js`): encapsulation findings (moisture, mold, standing
+  water) and droppings (bats too) on a quote that went out book one
+  Remediation & Specialty Services (12509) service, $0, with instructions
+  saying why and what to quote (encapsulation and exclusion together when
+  both were found), and an "Inspection & Quote" (13028) appointment under
+  Daniel W two business days after the visit. The office moves it and
+  books the customer. Nothing about it goes to the customer. Not again
+  for a home with a 12509 service in the last 180 days. Bats still get the
+  Bat Remediation quote (doors, the bats' entry points, sanitation); the
+  visit quotes whole-home exclusion. Tested on #19696 Dec 8.
+  Scheduling: on hold (Daniel, Dec 9). The office note only says to move
+  it to the right tech and day; nothing about an arrival window or the
+  homeowner being there yet (Claude's suggestion, not adopted: a window
+  and an optional 10-minute walk-through for $3k-$20k jobs).
+- **One photo still pays** (any action): the tech gets a reminder.
+- **Quote requests pay by what was asked for** (Dec 9,
+  `config.quoteRequestBonus`): $4 Critter Control, TermiteShield,
+  remediation, bats; $2 Signature, one-time, WDIR; $3 anything else. The
+  tech no longer has to write "Quote request" and adds a photo of the
+  home, which goes on the quote (no photo: still sent and paid, with a
+  reminder). An office-task quote request carries `requestKind`.
+- **Weekly minimum** (`config.weeklyMinimum`, `lib/minimum.js`, from the
+  week of Thu Dec 10): 3 counted findings (findings on Leads rows with a
+  bonus) per day worked (completed Briostack appointments), Thursday to
+  Wednesday. The route DM shows the count; a miss pays $0 that week (both
+  the Thursday summary and the 6 PM payroll) and the tech gets a DM that
+  tags Daniel for a write-up.
+- Tech training: `training/whats-new-v2.html` and the v2.0
+  `training/field-guide.html` (everything, WDIRs and Inspection /
+  Consultation results included, goes through #inspection-findings; photos
+  in Slack only, notes in both).
 
 d for) | $2 flat |
 

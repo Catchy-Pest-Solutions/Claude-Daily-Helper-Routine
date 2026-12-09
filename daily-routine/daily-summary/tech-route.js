@@ -23,8 +23,14 @@
 //     "quoted" row, 90-day "Credit good through" not passed);
 //   - encapsulation: the home was sent to the office for an in-person visit
 //     within config.upsells.encapsulation.repeatDays (180).
-// Encapsulation isn't covered by any plan. Inspection and One Time visits
-// show the 1.5x bonus.
+// Encapsulation isn't covered by any plan. Every finding pays the same on
+// every visit (the 1.5x on Inspection and One Time visits ended Dec 8).
+//
+// Weekly minimum (Daniel, Dec 8, 2026; from the week starting Thu Dec 10):
+// the DM's header says how many counted findings the tech has this pay
+// week (Thursday on, from the Leads sheet) and how many more they need to
+// stay at 3 a day for the days worked so far, today included
+// (inspection-findings/lib/minimum.js).
 //
 // tech-route.json also carries what the rest of the routine needs, so it
 // doesn't call Briostack again: trapJobs (Step 4 day counts, last-day and
@@ -38,6 +44,7 @@ const cal = require('../src/callReview/calendar');
 const sheet = require('../inspection-findings/lib/sheet');
 const pricing = require('../inspection-findings/lib/pricing');
 const { loadConfig } = require('../inspection-findings/lib/common');
+const M = require('../inspection-findings/lib/minimum');
 
 // Field technicians in briefing order (ROUTINE_PROMPT.md Part 1).
 const TECHS = [
@@ -149,12 +156,11 @@ function openFromSheet(rows, customerId, today, config) {
 function findingsFor({ services, stopAppointments, sheetRows, customerId, today, config }) {
   const blocked = blockedPlans(services, stopAppointments, config);
   const open = openFromSheet(sheetRows, customerId, today, config);
-  const mult = stopAppointments.some((a) => config.inspectionCategories.includes(cat(a))) ? config.bonusMultiplierInspection : 1;
   const list = config.findings
     .filter((f) => f.techList)
     .filter((f) => !(config.plans[f.plan] && blocked.has(f.plan)) && !open.has(f.plan))
-    .map((f) => ({ key: f.key, short: f.short || f.sheetLabel, plan: f.plan, bonus: Math.round(f.bonus * mult * 100) / 100 }));
-  return { list, multiplier: mult, blocked: [...blocked], open: Object.fromEntries(open) };
+    .map((f) => ({ key: f.key, short: f.short || f.sheetLabel, plan: f.plan, bonus: f.bonus }));
+  return { list, blocked: [...blocked], open: Object.fromEntries(open) };
 }
 
 // Group a tech's appointments into stops (customer + address), in route
@@ -194,7 +200,7 @@ function stopLines(stop, n, ctx) {
   }
   const f = ctx.findingsByStop.get(stop);
   if (f?.error) lines.push('🔍 Inspection findings: couldn\'t check this customer\'s plans today');
-  else if (f && f.list.length) lines.push(`🔍 ${f.list.map((x) => `${x.short} ${money(x.bonus)}`).join(' · ')}${f.multiplier !== 1 ? ` (${f.multiplier}x: inspection visit)` : ''}`);
+  else if (f && f.list.length) lines.push(`🔍 ${f.list.map((x) => `${x.short} ${money(x.bonus)}`).join(' · ')}`);
   else lines.push('🔍 No inspection findings at this stop');
   return lines.join('\n');
 }
@@ -211,6 +217,7 @@ function techTexts(tech, stops, ctx) {
     `🌅 Good morning, ${tech.first}! Your route for ${date}: ${stops.length} stop${stops.length === 1 ? '' : 's'}, ${appts.length} appointment${appts.length === 1 ? '' : 's'}`,
     byCat,
     '🔍 = inspection findings you can post at that stop, with your bonus',
+    ...(ctx.minimum?.get(tech.id) ? [ctx.minimum.get(tech.id)] : []),
   ].join('\n');
   const foot = '🔄 Please refresh Briostack before you leave the office each morning as we make final tweaks for your day.';
   const blocks = stops.map((st, i) => stopLines(st, i + 1, ctx));
@@ -316,7 +323,28 @@ async function main() {
     }
   }
 
-  const ctx = { today, trapJobs, findingsByStop: new Map() };
+  // Weekly minimum: counted findings so far this pay week and days worked
+  // before today (completed appointments), plus today for techs on the road.
+  const minimum = new Map();
+  const week = M.weekOf(today);
+  if (M.applies(week, config) && !args['no-sheet']) {
+    try {
+      const before = week.start < today ? await listAll((start) => raw(`appointments?${q(`appointmentDate>="${week.start}" and appointmentDate<="${cal.addDays(today, -1)}"`, start)}`)) : [];
+      const ifTechs = Object.values(config.technicians);
+      const worked = M.daysWorked(before, ifTechs);
+      const counts = M.countedFindings(sheetRows, week.start, today);
+      for (const tech of TECHS) {
+        const t = ifTechs.find((x) => x.employeeId === tech.id);
+        const onRoute = routeAppts.some((a) => techOf(a) === tech.id);
+        if (!t || !onRoute) continue;
+        minimum.set(tech.id, M.routeLine({ counted: counts[t.fullName] || 0, daysSoFar: (worked[t.employeeId] || 0) + 1, week }, config));
+      }
+    } catch (err) {
+      errors.push(`weekly findings minimum: ${err.message} (left off the route DMs)`);
+    }
+  }
+
+  const ctx = { today, trapJobs, findingsByStop: new Map(), minimum };
   const messages = [];
   for (const tech of TECHS) {
     const stops = stopsOf(routeAppts.filter((a) => techOf(a) === tech.id));

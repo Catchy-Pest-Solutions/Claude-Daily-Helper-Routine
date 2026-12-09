@@ -4,6 +4,7 @@
 //   node inspection-findings/training/build.js [--out DIR]
 //
 // field-guide.html   -> Inspection Findings - Field Guide.pdf (1 page, print)
+// whats-new-v2.html  -> Inspection Findings 2.0 - What's New.pdf (1 page, print)
 // tech-meeting.html  -> Inspection Findings - Tech Meeting.pdf (slides)
 // office-meeting.html -> Inspection Findings - Office Meeting.pdf (slides)
 const fs = require('node:fs');
@@ -12,6 +13,7 @@ const { launch, pdfPageCount } = require('../../lead-followup/lib/chrome');
 
 const DOCS = [
   { html: 'field-guide.html', pdf: 'Inspection Findings - Field Guide.pdf', width: 816, height: 1056, maxPages: 1 },
+  { html: 'whats-new-v2.html', pdf: "Inspection Findings 2.0 - What's New.pdf", width: 816, height: 1056, maxPages: 1 },
   { html: 'tech-meeting.html', pdf: 'Inspection Findings - Tech Meeting.pdf', width: 1280, height: 720 },
   { html: 'office-meeting.html', pdf: 'Inspection Findings - Office Meeting.pdf', width: 1280, height: 720 },
 ];

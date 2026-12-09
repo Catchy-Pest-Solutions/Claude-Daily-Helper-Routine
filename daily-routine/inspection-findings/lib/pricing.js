@@ -175,29 +175,39 @@ function allPrices(analysis, config) {
 
 // Rodent signs inside the home, crawl space or attic: exclusion unless the
 // tech says it isn't needed ("no entry points" counts). Yard burrows: never.
+// Since Dec 8, 2026 (Daniel) Critter Control quotes never include exclusion
+// (config.plans.critter.quoteExclusion false): sealing up the home is a
+// Remediation & Specialty Services job quoted at its own visit.
 function exclusionFor(findingKeys, { techSaysNoExclusion = false } = {}, config) {
   const defs = findingKeys.map((k) => config.findings.find((f) => f.key === k)).filter((f) => f && f.plan === 'critter');
   if (!defs.length) return null;
+  if (config.plans.critter?.quoteExclusion === false) return false;
   if (findingKeys.includes('exclusion_needed')) return true;
   if (defs.every((f) => f.exclusionDefault === false)) return false;
   return !techSaysNoExclusion;
 }
 
 // One quote per customer per plan, but every finding on it is paid (Daniel,
-// Nov 10: carpenter bees + a wasp nest = $2 + $1); 1.5x when the visit was
-// an Inspection or One Time Service. A quote request (the tech relaying
-// what the customer asked for) is a flat $2, no multiplier (Daniel, Nov 11).
-function bonusFor(findingKeys, { visitCategory } = {}, config) {
+// Nov 10: carpenter bees + a wasp nest = $3 + $2 since Dec 9). A quote request (the
+// tech relaying what the customer asked for) pays by what they asked for
+// (Daniel, Dec 9: config.quoteRequestBonus, opts.requestKind; $2 flat
+// before). The 1.5x on Inspection and One Time visits ended Dec 8, 2026
+// (Daniel): every finding pays the same on every visit.
+function quoteRequestBonus(kind, config) {
+  const by = config.quoteRequestBonus?.byKind;
+  if (!by) return config.findings.find((x) => x.key === 'quote_request')?.bonus ?? 0;
+  return by[kind] ?? by.other;
+}
+
+function bonusFor(findingKeys, opts, config) {
   const byPlan = {};
   for (const k of new Set(findingKeys)) {
     const f = config.findings.find((x) => x.key === k);
     if (!f) throw new Error(`unknown finding ${k}`);
     const p = f.plan || 'quote_request';
-    byPlan[p] = (byPlan[p] ?? 0) + f.bonus;
+    byPlan[p] = (byPlan[p] ?? 0) + (k === 'quote_request' ? quoteRequestBonus(opts?.requestKind, config) : f.bonus);
   }
-  const mult = config.inspectionCategories.includes(String(visitCategory || '')) ? config.bonusMultiplierInspection : 1;
-  const perPlan = Object.fromEntries(Object.entries(byPlan).map(([p, b]) => [p, p === 'quote_request' ? b : Math.round(b * mult * 100) / 100]));
-  return { perPlan, multiplier: mult, total: Object.values(perPlan).reduce((a, b) => a + b, 0) };
+  return { perPlan: byPlan, total: Object.values(byPlan).reduce((a, b) => a + b, 0) };
 }
 
 // "Feb 4" style expiry, creditDays after the quote date (YYYY-MM-DD).
@@ -205,4 +215,4 @@ function creditExpiry(quoteDate, config) {
   return cal.addDays(quoteDate, config.creditDays);
 }
 
-module.exports = { analyzeServices, sameProperty, normStreet, priceFor, allPrices, exclusionFor, bonusFor, creditExpiry, planOfCategory };
+module.exports = { analyzeServices, sameProperty, normStreet, priceFor, allPrices, exclusionFor, bonusFor, quoteRequestBonus, creditExpiry, planOfCategory };

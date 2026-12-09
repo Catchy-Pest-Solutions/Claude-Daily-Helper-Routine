@@ -34,6 +34,12 @@ approves) DMs each person their number in Slack.
   this matches the sheet's week-total rows. For Nov 12–18 those rows were
   $14 of the sheet's $137). Note: the inspection routine's own Thursday
   Slack summary and tech notes still count only Counted = yes.
+  **Weekly minimum (Daniel, Dec 8, 2026; from the sheet week starting Thu
+  Dec 10):** a tech with fewer than 3 counted findings (findings on rows
+  with a bonus) per day worked (days with a completed Briostack
+  appointment as primary tech) is paid $0 for the week, with a flag
+  (`inspection-findings/lib/minimum.js`). If Briostack can't be read the
+  bonus is paid in full and flagged.
 - **Google review pool (Dec 1, 2026; from the pay period starting Fri Nov
   27):** $10 × new Google reviews across all six Business Profiles, split
   among the techs by clock hours. New = this week's total − the highest

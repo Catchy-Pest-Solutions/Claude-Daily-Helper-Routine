@@ -85,6 +85,10 @@ function createBriostack({ apiKey = requireEnv(['BRIOSTACK_API_KEY']).BRIOSTACK_
     // PATCH customers/{id}/services/{sid}: only the fields sent change (204).
     updateService: (id, sid, body) => call('PATCH', `customers/${id}/services/${sid}`, { json: body }),
     getAppointments: (id) => list(`customers/${id}/appointments`),
+    // Used by the inspection findings remediation visits
+    // (inspection-findings/lib/remediation.js; tested Dec 8, 2026).
+    createService: (id, body) => call('POST', `customers/${id}/services`, { json: body }),
+    createServiceAppointment: (id, sid, body) => call('POST', `customers/${id}/services/${sid}/appointments`, { json: body }),
     // Pages of 100 (the API's maximum limit).
     listCommunications: async (id) => {
       const all = [];

@@ -1,0 +1,147 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<title>Inspection Findings 2.0: what's new</title>
+<!-- Printed 1-page handout for the tech meeting: the major changes from version 1.0 (Nov 7, 2026) to 2.0 (Dec 2026). Color, letter portrait. build.js renders it to PDF. -->
+<style>
+  @page { size: letter; margin: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root { --green: #11960B; --dark: #1d2b1c; --termite: #b5651d; --critter: #5b6770; --sig: #d4a017; --encap: #1f6fb2; --red: #c0392b; }
+  body { width: 8.5in; height: 11in; font-family: Arial, Helvetica, "Liberation Sans", sans-serif; color: #1a1a1a; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .heavy { font-family: "Arial Black", "Arial Bold", Arial, "Liberation Sans", sans-serif; font-weight: 900; }
+  .page { height: 11in; display: flex; flex-direction: column; }
+  .page > * { flex-shrink: 0; }
+
+  header { background: var(--green); color: #fff; padding: 22px 0.5in 18px; display: flex; align-items: center; justify-content: space-between; }
+  header .logo { background: #fff; border-radius: 10px; padding: 6px 10px; }
+  header img { height: 40px; display: block; }
+  header .title { text-align: right; }
+  header h1 { font-size: 34px; line-height: 1; letter-spacing: -0.5px; }
+  header p { font-size: 14px; margin-top: 5px; letter-spacing: 2.5px; text-transform: uppercase; opacity: 0.95; }
+
+  main { padding: 20px 0.5in 0; flex: 1; display: flex; flex-direction: column; gap: 22px; }
+  h2 { font-size: 15px; letter-spacing: 2px; text-transform: uppercase; color: var(--green); margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+  h2::before { content: ""; width: 6px; height: 18px; background: var(--green); border-radius: 3px; }
+
+  .top { display: flex; gap: 14px; }
+  .bonuses { flex: 1.25; }
+  .cats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .cat { border-radius: 10px; border: 2px solid var(--c); overflow: hidden; }
+  .cat .h { background: var(--c); color: #fff; font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; padding: 4px 10px; display: flex; justify-content: space-between; }
+  .cat .h span { background: #fff; color: var(--c); border-radius: 8px; padding: 0 6px; font-size: 10.5px; letter-spacing: 0.5px; }
+  .cat .r { display: flex; justify-content: space-between; align-items: baseline; padding: 4px 10px; font-size: 13px; border-top: 1px solid #e6e6e6; }
+  .cat .r:first-of-type { border-top: none; }
+  .cat .r b { font-size: 18px; }
+  .cat .r s { color: #999; font-size: 12px; margin-right: 5px; }
+  .termite { --c: var(--termite); } .critter { --c: var(--critter); } .sig { --c: var(--sig); } .encap { --c: var(--encap); } .qr { --c: var(--green); }
+  .gone { margin-top: 8px; font-size: 12px; color: #555; line-height: 1.35; }
+  .gone b { color: var(--red); }
+
+  .min { flex: 0.75; background: var(--dark); color: #fff; border-radius: 14px; padding: 16px 16px 14px; display: flex; flex-direction: column; }
+  .min .lbl { font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: #9fe39a; font-weight: 700; }
+  .min .big { font-size: 56px; line-height: 0.95; margin-top: 6px; }
+  .min .sub { font-size: 17px; font-weight: 700; }
+  .min ul { list-style: none; margin-top: 12px; font-size: 13.5px; line-height: 1.4; }
+  .min li { padding-left: 16px; position: relative; margin-top: 7px; }
+  .min li::before { content: ""; position: absolute; left: 0; top: 6px; width: 8px; height: 8px; border-radius: 50%; background: #9fe39a; }
+  .min .start { margin-top: 14px; background: var(--green); border-radius: 8px; padding: 7px 10px; font-weight: 700; font-size: 14px; text-align: center; }
+
+  .need { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  .card { border: 2px solid var(--green); border-radius: 12px; padding: 12px 14px; background: #f3faf2; }
+  .card .ic { width: 40px; height: 40px; border-radius: 50%; background: var(--green); display: flex; align-items: center; justify-content: center; margin-bottom: 6px; }
+  .card .ic svg { width: 22px; height: 22px; }
+  .card b.t { display: block; font-size: 16px; margin-bottom: 4px; }
+  .card p { font-size: 13.5px; line-height: 1.4; }
+  .card .ex { margin-top: 7px; font-size: 11.5px; line-height: 1.35; background: #fff; border-radius: 6px; padding: 5px 7px; border: 1px dashed var(--green); }
+
+  .channel { background: #f3faf2; border-left: 6px solid var(--green); border-radius: 8px; padding: 10px 14px; font-size: 13.5px; line-height: 1.45; }
+  .channel b.big { font-size: 15.5px; }
+
+  .also { display: grid; grid-template-columns: 1fr 1fr; gap: 9px 22px; list-style: none; }
+  .also li { font-size: 13.5px; line-height: 1.38; padding-left: 22px; position: relative; }
+  .also li::before { content: "✓"; position: absolute; left: 0; top: -1px; color: var(--green); font-weight: 900; font-size: 15px; }
+
+  footer { margin-top: auto; background: var(--green); color: #fff; text-align: center; font-size: 11.5px; padding: 8px; }
+</style></head>
+<body><div class="page">
+  <header>
+    <div class="logo"><img src="../../lead-followup/assets/logo-email.png" alt="Catchy Pest Solutions"></div>
+    <div class="title"><h1 class="heavy">INSPECTION FINDINGS 2.0</h1><p>What's new since launch</p></div>
+  </header>
+
+  <main>
+    <div class="top">
+      <section class="bonuses">
+        <h2>Bigger bonuses</h2>
+        <div class="cats">
+          <div class="cat critter"><div class="h">Critter Control</div>
+            <div class="r">Critter droppings <span><s>$3</s><b>$4</b></span></div>
+            <div class="r">Critter burrows <span><s>$1</s><b>$4</b></span></div></div>
+          <div class="cat termite"><div class="h">TermiteShield</div>
+            <div class="r">Signs of termites <span><s>$4</s><b>$10</b></span></div>
+            <div class="r">Wood to ground <span><b>$2</b></span></div></div>
+          <div class="cat sig"><div class="h">Signature Pest</div>
+            <div class="r">Carpenter bee holes <span><s>$2</s><b>$3</b></span></div>
+            <div class="r">Hornet nest <span><s>$1</s><b>$2</b></span></div></div>
+          <div class="cat encap"><div class="h">Remediation Services</div>
+            <div class="r">Moisture reading over 20% <span><b>$4</b></span></div>
+            <div class="r">Fungi / mold <span><b>$3</b></span></div></div>
+          <div class="cat qr" style="grid-column:1/-1"><div class="h">Quote request</div>
+            <div class="r">Customer asked <small style="color:#555;font-size:11.5px;margin-left:8px;margin-right:auto">add a photo of the home</small><span><s>$0</s><b>$2&ndash;4</b></span></div></div>
+        </div>
+        <p class="gone"><b>Gone:</b> "Exclusion needed" (now covered when you find droppings) and the 1.5x on inspections. Every finding pays the same on every visit.</p>
+      </section>
+
+      <section class="min">
+        <div class="lbl">New daily minimum</div>
+        <div class="big heavy">3</div>
+        <div class="sub">counted findings per day worked</div>
+        <ul>
+          <li>An average over the week, Thursday to Wednesday: <b>15 in a 5-day week</b></li>
+          <li>Your morning route DM shows how many you still need</li>
+          <li>Miss it: <b>no findings bonus</b> that week + a write-up</li>
+        </ul>
+        <div class="start">Starts Thursday, Dec 10</div>
+      </section>
+    </div>
+
+    <section>
+      <h2>What we need from you</h2>
+      <div class="need">
+        <div class="card">
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M8 7l2-3h4l2 3"/><circle cx="12" cy="14" r="4"/></svg></div>
+          <b class="t">2 photos, every time</b>
+          <p><b>Close-up</b> of the problem, then <b>step back</b> to show where it is on the house. Photos are what sell the job.</p>
+        </div>
+        <div class="card">
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><rect x="8" y="2" width="8" height="13" rx="4"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg></div>
+          <b class="t">Say exactly what &amp; where</b>
+          <p>What it is, which side or room, how much, active or old.</p>
+          <div class="ex"><b>Weak:</b> "carpenter bees"<br><b>Strong:</b> "6 active holes in the fascia over the back deck, left corner, fresh sawdust"</div>
+        </div>
+        <div class="card">
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"><path d="M3 4h18v12H10l-5 4v-4H3z"/></svg></div>
+          <b class="t">Answer the replies</b>
+          <p>The system replies in your post's thread. If it asks a question, <b>answer in the thread</b>. It reads replies every morning.</p>
+        </div>
+      </div>
+    </section>
+
+    <div class="channel">
+      <b class="big">Everything goes through #inspection-findings.</b> Findings, <b>WDIR appointments</b>, <b>Inspection / Consultation</b> results and quote requests. <b>Photos in Slack only</b> (never Briostack). <b>Notes in both</b>.
+    </div>
+
+    <section>
+      <h2>Also new</h2>
+      <ul class="also">
+        <li><b>Route DM shows open findings</b> at every stop, so you know what to look for</li>
+        <li><b>Messages come from the office</b>, not in your name</li>
+        <li><b>Knows each customer's plans</b>: no quotes for what they already have</li>
+        <li><b>Better quotes</b>: photo quote card, PDF, "Reply YES to schedule"</li>
+        <li><b>WDIR reports</b> filled and signed from your post</li>
+        <li><b>Lots of small fixes</b> behind the scenes</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>Inspection Findings 2.0 &middot; December 2026 &middot; Questions? Ask Daniel</footer>
+</div></body></html>

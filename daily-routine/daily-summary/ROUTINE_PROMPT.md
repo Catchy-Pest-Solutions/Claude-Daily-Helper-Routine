@@ -546,11 +546,12 @@ the words):
 🌅 Good morning, Steve! Your route for Monday, Dec 7: 14 stops, 15 appointments
 Wildlife/Rodent 7 · HomeShield Critter 5 · HomeShield Signature 3
 🔍 = inspection findings you can post at that stop, with your bonus
+📊 Findings this week (since Thu Dec 10): 4 counted. You need 9 through today (3 a day × 3 days): *5 more*. Miss the weekly minimum and there's no findings bonus that week.
 
 **1. Trevor Kerr**
 📍 147 Church Rd, Fairview            ← a Google Maps link
 HomeShield Critter
-🔍 Hornet nest $2 · Carpenter bees $4 · Signs of termites $10 · Wood to ground $2 · Moisture over 20% $4 · Fungi/mold $3 · Standing water $3
+🔍 Hornet nest $2 · Carpenter bees $3 · Signs of termites $10 · Wood to ground $2 · Moisture over 20% $4 · Fungi/mold $3
 
 **2. Kimbel Orr**
 📍 16 Chickadee Ln, Fairview
@@ -570,8 +571,8 @@ HomeShield Critter + Wildlife/Rodent · 🆕 Initial · ⏰ 1:00 PM – 3:00 PM
 - Stops are in Briostack's scheduled order, one per customer and address
   (two appointments at one house are one stop).
 - 🔍 lists the inspection findings version 2.0 (`inspection-findings/config.json`)
-  the tech can still post there, with the bonus (1.5x on Inspection and One
-  Time visits). A finding is left out when the customer has an active or
+  the tech can still post there, with the bonus (the same on every visit
+  since Dec 8). A finding is left out when the customer has an active or
   pending plan that covers it or today's visit is for that plan (Catchy Club
   covers Signature, Critter and Termite; trapping counts as Critter), when an
   inspection findings quote for that plan is still open (90 days, from the
@@ -579,6 +580,12 @@ HomeShield Critter + Wildlife/Rodent · 🆕 Initial · ⏰ 1:00 PM – 3:00 PM
   water), when the home was sent to the office for an encapsulation visit in
   the last 180 days. "No inspection findings at this stop" when nothing is
   left. The DM never says why.
+- 📊 (from the week starting Thu Dec 10; Daniel, Dec 8) is the weekly
+  inspection findings minimum: 3 counted findings per day worked,
+  Thursday-Wednesday. It counts the tech's findings with a bonus on the
+  Leads sheet this pay week (yesterday's posts count once the 9 AM
+  inspection findings run has reviewed them) against 3 × the days they
+  worked so far, today included. Only for techs with stops today.
 
 If a send fails, carry on with the others and tell Daniel in the Step 10
 note ("Couldn't DM [tech] their route: [error]").

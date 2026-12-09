@@ -55,12 +55,23 @@ function checkDecision(decision, post, config, allPosts = [], { secondary = fals
     else if (!(a.findings || []).length || a.findings.includes('quote_request')) errs.push(`alsoPosts ${a.ts} needs its findings`);
     else if (!other.photos?.length) errs.push(`alsoPosts ${a.ts} has no photos`);
   }
-  for (const k of findings) if (!config.findings.some((f) => f.key === k)) errs.push(`unknown finding "${k}"`);
+  for (const k of findings) {
+    const f = config.findings.find((x) => x.key === k);
+    if (!f) errs.push(`unknown finding "${k}"`);
+    // Retired findings (exclusion_needed, Dec 8, 2026) no longer count.
+    else if (f.retired && !['skip', 'ask'].includes(decision.action)) errs.push(`"${k}" was retired on ${f.retired}: it doesn't count any more (leave it out of findings, or skip the post if it was the only finding${f.retiredNote ? `; ${f.retiredNote}` : ''})`);
+  }
   if (['skip', 'ask'].includes(decision.action)) {
     if (!String(decision.techMessage || '').trim()) errs.push(`${decision.action} needs techMessage (the note to the tech)`);
     return errs;
   }
-  if (decision.action === 'quote_request') return errs;
+  // An office-task quote request says what the customer asked for, which
+  // sets the tech's pay (config.quoteRequestBonus, Dec 9).
+  if (decision.action === 'quote_request') {
+    const kinds = Object.keys(config.quoteRequestBonus?.byKind || {});
+    if (kinds.length && !kinds.includes(decision.requestKind)) errs.push(`a quote_request needs requestKind: one of ${kinds.join(', ')}`);
+    return errs;
+  }
   if (!findings.length) errs.push('needs findings');
   // A quote request ("Quote request", nothing to photograph) for one of our
   // plans is quoted like a finding, without photos: findings
@@ -265,12 +276,12 @@ function quoteModel(decision, post, config, { today }) {
   const request = isQuoteRequest(decision);
   const findings = allFindings(decision);
   const plan = decision.plan || config.findings.find((f) => f.key === findings[0]).plan;
-  const exclusion = plan !== 'critter' ? null : request ? !decision.techSaysNoExclusion : pricing.exclusionFor(findings, { techSaysNoExclusion: Boolean(decision.techSaysNoExclusion) }, config);
+  const exclusion = plan !== 'critter' ? null : request ? config.plans.critter.quoteExclusion !== false && !decision.techSaysNoExclusion : pricing.exclusionFor(findings, { techSaysNoExclusion: Boolean(decision.techSaysNoExclusion) }, config);
   const isBat = plan === 'bat';
   const batQuote = isBat ? bat.batPrice({ ...(decision.bat || {}), existingCustomer: isExistingCustomer(post) }, config, { approvedPrice: decision.bat?.approved ? decision.bat.approvedPrice ?? null : null }) : null;
   const price = isBat ? batPriceObject(batQuote, config) : pricing.priceFor(plan, post.plans, config, { exclusion: exclusion ?? true, largeHome: Boolean(decision.largeHome) });
   const creditExpires = pricing.creditExpiry(today, config);
-  const bonus = pricing.bonusFor(decision.findings, { visitCategory: post.visit?.category }, config);
+  const bonus = pricing.bonusFor(decision.findings, { visitCategory: post.visit?.category, requestKind: plan }, config);
   const visitDate = post.visit?.date || post.postDate;
   const covers = priceCovers(plan, findings, exclusion, money(price.monthly), config);
   const noCommitment = !isBat && price.commitment === 'none';
@@ -322,7 +333,6 @@ function quoteModel(decision, post, config, { today }) {
     noAnnualInitial: money(price.noAnnualInitial),
     fixLine: isBat ? `${money(price.initial)} covers ${covers.text}. One charge, no monthly fee.` : `${money(price.initial)} covers ${covers.text}. Then ${money(price.monthly)} a month, starting month 4, on ${price.planName}.`,
     bonus: request ? bonus.perPlan.quote_request ?? 0 : bonus.perPlan[plan] ?? 0,
-    bonusMultiplier: bonus.multiplier,
     // Every message comes from Catchy Pest Solutions; the tech is named in
     // the third person ("your technician, Joey"). Unsigned techs
     // (signMessages false): "our technician", "What we found".

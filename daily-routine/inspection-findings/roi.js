@@ -16,8 +16,12 @@
 // message) and prints a one-line summary.
 //
 // Attribution is "sold after we flagged it": a customer who would have
-// bought anyway still counts. Bat and encapsulation sales are matched by
-// category name (no fixed category IDs in config.json yet).
+// bought anyway still counts. Bat sales are matched by category name.
+// Remediation & Specialty Services (12509, config.remediation; Dec 8):
+// encapsulation findings and droppings quotes (since the remediation
+// visits started) are leads for a 12509 job; the routine's own $0
+// "Inspection & Quote" service doesn't count, only a 12509 service with a
+// price (the sold encapsulation, exclusion or insulation job).
 
 const fs = require('fs');
 const path = require('path');
@@ -29,12 +33,18 @@ const { createBriostack } = require('../lead-followup/lib/briostack');
 const DEAD = new Set(['CSC_SCRATCH', 'CSC_CANCELLED', 'CSC_CANCELED']);
 const TRACKED_STATUSES = new Set(['quoted', 'task for office', 'quote request']);
 const NAME_MATCH = { bat: /bat/i, encapsulation: /encapsul|crawl\s*space|vapor/i };
-const PLAN_LABEL = { signature: 'Signature', critter: 'Critter Control', termite: 'TermiteShield', bat: 'Bat Remediation', encapsulation: 'Encapsulation' };
+const PLAN_LABEL = { signature: 'Signature', critter: 'Critter Control', termite: 'TermiteShield', bat: 'Bat Remediation', encapsulation: 'Encapsulation (remediation)', exclusion: 'Exclusion (remediation)' };
 
 const money = (n) => `$${Math.round(n).toLocaleString('en-US')}`;
 const ymd = (iso) => String(iso || '').slice(0, 10);
 
+const priced = (s) => (Number(s.initialAmount) || 0) > 0 || (Number(s.regularAmount) || 0) > 0 || (Number(s.serviceContract?.contractValue) || 0) > 0;
+
 function planMatcher(planKey, config) {
+  const rem = config.remediation?.categoryId;
+  if (rem && ['encapsulation', 'exclusion'].includes(planKey)) {
+    return (s) => priced(s) && (String(s.serviceCategoryId || '').trim() === rem || (planKey === 'encapsulation' && NAME_MATCH.encapsulation.test(String(s.serviceCategoryName || ''))));
+  }
   const cats = config.plans?.[planKey]?.categories;
   if (cats) return (s) => cats.includes(String(s.serviceCategoryId || '').trim());
   if (NAME_MATCH[planKey]) return (s) => NAME_MATCH[planKey].test(String(s.serviceCategoryName || ''));
@@ -42,17 +52,26 @@ function planMatcher(planKey, config) {
 }
 
 // The leads the routine created: one per customer + plan, at its first visit.
-function leadsFrom(rows) {
+// A quoted droppings finding since the remediation visits began is also an
+// "exclusion" lead (the whole-home exclusion is quoted at that visit).
+function leadsFrom(rows, config = null) {
   const leads = new Map();
+  const since = config?.remediation?.since;
+  const droppings = new Set((config?.findings || []).filter((f) => f.remediation === 'exclusion').map((f) => f.sheetLabel));
+  const add = (r, plan, visit, id) => {
+    const key = `${id}:${plan}`;
+    const prev = leads.get(key);
+    if (!prev) leads.set(key, { customerId: id, customer: r.Customer, plan, visit, tech: r.Tech, status: r.Status, quote: plan === 'exclusion' ? '' : r.Quote });
+    else if (visit && (!prev.visit || visit < prev.visit)) Object.assign(prev, { visit, tech: r.Tech, quote: plan === 'exclusion' ? '' : r.Quote || prev.quote });
+  };
   for (const r of rows) {
     const plan = String(r['Post ID'] || '').split(':')[1];
     const id = String(r['Customer ID'] || '').trim();
     if (!id || !plan || plan === 'none' || !TRACKED_STATUSES.has(r.Status)) continue;
-    const key = `${id}:${plan}`;
     const visit = sheet.toYmd(r['Visit date']) || null;
-    const prev = leads.get(key);
-    if (!prev) leads.set(key, { customerId: id, customer: r.Customer, plan, visit, tech: r.Tech, status: r.Status, quote: r.Quote });
-    else if (visit && (!prev.visit || visit < prev.visit)) Object.assign(prev, { visit, tech: r.Tech, quote: r.Quote || prev.quote });
+    add(r, plan, visit, id);
+    const found = String(r.Finding || '').split(';').map((x) => x.trim());
+    if (since && visit && visit >= since && r.Status === 'quoted' && found.some((f) => droppings.has(f))) add(r, 'exclusion', visit, id);
   }
   return [...leads.values()];
 }
@@ -163,7 +182,7 @@ async function main() {
   const today = args.today || cal.toEastern(Date.now()).date;
   const { items } = await sheet.readSheet(sheetId);
   const rows = items.filter((r) => r['Post ID']);
-  const leads = leadsFrom(rows);
+  const leads = leadsFrom(rows, config);
   const brio = createBriostack({ pauseMs: 600 });
   const byCustomer = new Map();
   for (const l of leads) byCustomer.set(l.customerId, [...(byCustomer.get(l.customerId) || []), l]);

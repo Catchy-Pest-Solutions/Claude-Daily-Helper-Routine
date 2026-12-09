@@ -20,11 +20,20 @@
 //   custom_quote   same, for a custom job on a customer we'd otherwise
 //                  skip (bats on a Critter Control customer: bats aren't
 //                  covered); the tech earns the bonus.
-//   upsell         encapsulation findings (config.upsells): task for the
-//                  office to book an in-person visit, nothing to the
-//                  customer, sheet row "task for office" (the tech earns
-//                  the bonus; the row blocks the same upsell for 180 days).
-//   quote_request  task for the office to quote it, sheet row ($2 bonus).
+//   upsell         encapsulation findings (config.upsells): a remediation
+//                  visit (below), nothing to the customer, no office task,
+//                  sheet row "task for office" (the tech earns the bonus;
+//                  the row blocks the same upsell for 180 days).
+// Remediation visits (config.remediation, Daniel Dec 8, 2026): every home
+// with an encapsulation upsell, or a Critter Control / Bat Remediation quote
+// that went out with droppings, gets one Remediation & Specialty Services
+// "Inspection & Quote" service and appointment under Daniel W, two business
+// days after the visit (lib/remediation.js). None when the home had one in
+// the last 180 days. Test mode and --preview create nothing (the payloads
+// go to remediation-visits.json). The routine posts each booked visit's
+// officeMessage to #office-only.
+//   quote_request  task for the office to quote it, sheet row (bonus by
+//                  requestKind: config.quoteRequestBonus).
 //   skip / ask     sheet row only ("didn't count" / "waiting"); the routine
 //                  sends the tech's note in Slack itself.
 // Re-running is safe: a lead whose key ("Lead: <ts>:<plan>") is already on
@@ -54,6 +63,7 @@ const { loadConfig, LOG_PREFIX, TEST_LOG_PREFIX } = require('./lib/common');
 const Q = require('./lib/quote');
 const sheet = require('./lib/sheet');
 const W = require('../wdir/lib/report');
+const Rem = require('./lib/remediation');
 
 const LOGO = path.join(__dirname, '..', 'lead-followup', 'assets', 'logo-email.png');
 const TEXTABLE = 'https://atscall-txb.textable.app/api/send';
@@ -181,7 +191,7 @@ function logBody({ prefix, kind, key, model, post, status, recipient, whenMs, se
 // The Briostack task the office reads before calling: short lines, the
 // customer ID first (to paste into Briostack search), only what the call
 // needs.
-function taskBlocks({ decision, post, model, results, action, sentAtMs }) {
+function taskBlocks({ decision, post, model, results, action, sentAtMs, visit }) {
   const name = [post.customer?.firstName, post.customer?.lastName].filter(Boolean).join(' ');
   const phones = (post.customer?.phones || []).map((p) => formatPhone(normalizePhone(p.number))).filter(Boolean);
   const sentences = (decision.found || [post.text]).join(' ').split(/(?<=[.!?])\s+/).map((x) => x.trim()).filter(Boolean);
@@ -208,6 +218,7 @@ function taskBlocks({ decision, post, model, results, action, sentAtMs }) {
       ],
       ['Next:', '1. Check for a YES reply first.', '2. Call to close it.', '3. Note what happened here and close the task.'],
     );
+    if (visit) blocks.splice(blocks.length - 1, 0, ['Remediation visit:', visit]);
   } else if (action === 'custom_quote') {
     blocks.push(['Custom quote: no automatic price.', 'Nothing was sent to the customer.'], ['Next:', '1. Price it (see the Slack post and photos).', '2. Call the customer.', '3. Note what happened here and close the task.']);
   } else if (action === 'upsell') {
@@ -331,8 +342,9 @@ function sheetRow({ decision, post, model, status, counted, reason, bonus, confi
 
 // Missing photo steps (Daniel, Dec 4): a quote that went out to the
 // customer always pays the tech's bonus; what was missing is noted on the
-// sheet and sent to the tech as a tip for next time. Other actions (an
-// office task) still pay nothing when steps are missing.
+// sheet and sent to the tech as a tip for next time. Since Dec 8 (Daniel:
+// "one photo still gets the quote out and the bonus, just send a
+// reminder") every action pays: an upsell or office task too.
 function missingNote(missing, paid) {
   if (!missing.length) return '';
   return paid ? `bonus paid; tip for next time: ${missing.join(', ')}` : `no bonus: missing ${missing.join(', ')}`;
@@ -347,7 +359,7 @@ function mergedRows({ decision: d, model, posts, config }) {
     const missing = (a.missingSteps || []).filter(Boolean);
     const plan = model?.plan || d.plan || config.findings.find((f) => f.key === a.findings[0])?.plan;
     const bonus = require('./lib/pricing').bonusFor(a.findings, { visitCategory: other.visit?.category }, config).perPlan[plan] ?? 0;
-    const paid = d.action === 'quote' || !missing.length;
+    const paid = true; // missing steps are a tip, never a lost bonus (Daniel, Dec 8)
     const row = sheetRow({
       decision: { ...d, ts: a.ts, findings: a.findings, plan },
       post: other,
@@ -497,6 +509,18 @@ async function main() {
   const rows = [];
   const taskItems = new Map(); // customer ID|property -> [task items]
   const batDrafts = [];
+  // Remediation visits to book (config.remediation): property -> items.
+  const visitQueue = new Map();
+  function queueVisit({ d, post, model, r }) {
+    const scopes = Rem.scopesOf(d, config);
+    if (!scopes.length || !post.visit) return null;
+    const pk = Q.propertyKey(post, d.ts);
+    if (!visitQueue.has(pk)) visitQueue.set(pk, []);
+    const links = [post.link, ...(d.alsoPosts || []).map((a) => collected.posts.find((x) => x.ts === a.ts)?.link)].filter(Boolean);
+    const item = { decision: d, post, scopes, r, links, quote: model ? `${model.planName} (${model.initial})` : null };
+    visitQueue.get(pk).push(item);
+    return item;
+  }
   for (const d of decisions) {
     const post = collected.posts.find((p) => p.ts === d.ts);
     const key = Q.leadKey(d);
@@ -578,6 +602,7 @@ async function main() {
         const pc = Q.propertyKey(post, d.ts);
         if (!taskItems.has(pc)) taskItems.set(pc, []);
         taskItems.get(pc).push({ decision: d, post, model, results: { ...r, text: 'sent', email: 'sent' }, action: d.action, sentAtMs: nowMs, previewOf: r });
+        queueVisit({ d, post, model, r });
         continue;
       }
 
@@ -655,28 +680,74 @@ async function main() {
       }
     }
 
-    // Task: one per customer and property, created after the loop.
+    // Task: one per customer and property, created after the loop. An
+    // encapsulation upsell has no task: its remediation visit is the
+    // office's to-do (Daniel, Dec 8).
     const cid = Q.propertyKey(post, d.ts);
     if (!taskItems.has(cid)) taskItems.set(cid, []);
-    taskItems.get(cid).push({ decision: d, post, model, results: r, action: d.action, sentAtMs: nowMs });
+    if (d.action !== 'upsell') taskItems.get(cid).push({ decision: d, post, model, results: r, action: d.action, sentAtMs: nowMs });
+    else r.task = 'none (remediation visit)';
+    const visitItem = queueVisit({ d, post, model, r });
 
-    const bonus = d.action === 'quote' ? model.bonus : require('./lib/pricing').bonusFor(d.action === 'quote_request' ? ['quote_request'] : d.findings, { visitCategory: post.visit?.category }, config).total;
+    const bonus = d.action === 'quote' ? model.bonus : require('./lib/pricing').bonusFor(d.action === 'quote_request' ? ['quote_request'] : d.findings, { visitCategory: post.visit?.category, requestKind: d.requestKind }, config).total;
     const missing = (d.missingSteps || []).filter(Boolean);
-    const paid = d.action === 'quote' || !missing.length;
-    rows.push(sheetRow({
+    const paid = true; // missing steps are a tip, never a lost bonus (Daniel, Dec 8)
+    const row = sheetRow({
       decision: d, post, model,
       status: d.action === 'quote' ? 'quoted' : ['commercial', 'custom_quote', 'upsell'].includes(d.action) ? 'task for office' : 'quote request',
       counted: paid,
       reason: missingNote(missing, paid) || d.reason || (model?.request || d.action === 'quote_request' ? 'quote request' : ''),
       bonus: paid ? bonus : 0,
       config,
-    }));
+    });
+    rows.push(row);
+    if (visitItem) visitItem.row = row;
 
     rows.push(...mergedRows({ decision: d, model, posts: collected.posts, config }));
   }
 
+  // Remediation visits: one per customer and property, booked before the
+  // tasks so Steve's task can say when it is.
+  const visitOut = [];
+  for (const [pk, items] of visitQueue) {
+    const first = items[0];
+    const date = Rem.visitDate(first.post.visit?.date || first.post.postDate, today, config);
+    const text = Rem.instructions(items, config, { today });
+    const scopes = [...new Set(items.flatMap((it) => it.scopes))];
+    const customerName = [first.post.customer?.firstName, first.post.customer?.lastName].filter(Boolean).join(' ');
+    const address = first.post.visit?.serviceAddress || null;
+    const out = { property: pk, customerId: String(first.post.customer?.id || ''), customer: customerName, address: [address?.address, address?.city].filter(Boolean).join(', '), date, scopes, instructions: text };
+    let res;
+    if (args.preview || test) {
+      res = { status: args.preview ? 'preview' : 'skipped (test mode)', payloads: address ? Rem.payloads({ customerId: out.customerId, address, date, text }, config) : null };
+    } else {
+      try {
+        res = await Rem.book(brio, { customerId: out.customerId, address, date, text, today }, config);
+      } catch (err) {
+        res = { status: 'failed', error: err.message };
+      }
+    }
+    Object.assign(out, res);
+    const when = new Date(`${date}T12:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' });
+    const scopeNames = scopes.map((x) => config.remediation.scopes[x].name.toLowerCase()).join(' + ');
+    const summary = {
+      booked: `Inspection & Quote booked for ${when} under ${config.remediation.technician.name} (${scopeNames}; service ${res.serviceId}, appointment ${res.appointmentId}). The office moves it and calls the customer.`,
+      exists: `No new visit: this home already has a Remediation & Specialty Services service from ${res.created} (service ${res.serviceId}).`,
+    }[res.status] || `Remediation visit ${res.status}${res.error ? `: ${res.error}` : ''} (${scopeNames}, would be ${when}).`;
+    out.summary = summary;
+    if (res.status === 'booked') out.officeMessage = `${test ? '[TEST] ' : ''}Remediation Inspection & Quote booked for ${customerName} #${out.customerId} (${out.address}): ${scopeNames}, found by ${first.post.tech?.name || 'the tech'}. It's on ${config.remediation.technician.name}'s schedule for ${when}: please move it to the right tech and day.`;
+    visitOut.push(out);
+    for (const it of items) {
+      it.r.visit = res.status === 'booked' ? `booked ${date} (service ${res.serviceId}, appointment ${res.appointmentId})` : res.status === 'exists' ? `exists (service ${res.serviceId}, ${res.created})` : `${res.status}${res.error ? `: ${res.error}` : ''}`;
+      if (it.row) it.row.Notes = [it.row.Notes, `remediation visit: ${it.r.visit}`].filter(Boolean).join('; ');
+    }
+    for (const t of taskItems.get(pk) || []) t.visit = summary;
+  }
+  if (visitOut.length || fs.existsSync(path.join(outDir, 'remediation-visits.json'))) fs.writeFileSync(path.join(outDir, 'remediation-visits.json'), JSON.stringify({ visits: visitOut }, null, 2));
+
   // One Briostack task per customer and property for Steve, covering all their quotes there.
   for (const items of taskItems.values()) {
+    if (!items.length) continue;
     // --no-task: the customer already has an open task from an earlier
     // run; the routine updates that one by hand instead (Daniel, Nov 23).
     if (args['no-task']) {
