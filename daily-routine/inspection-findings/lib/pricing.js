@@ -188,7 +188,7 @@ function exclusionFor(findingKeys, { techSaysNoExclusion = false } = {}, config)
 }
 
 // One quote per customer per plan, but every finding on it is paid (Daniel,
-// Nov 10: carpenter bees + a wasp nest = $4 + $2). A quote request (the
+// Nov 10: carpenter bees + a wasp nest = $3 + $2 since Dec 9). A quote request (the
 // tech relaying what the customer asked for) pays by what they asked for
 // (Daniel, Dec 9: config.quoteRequestBonus, opts.requestKind; $2 flat
 // before). The 1.5x on Inspection and One Time visits ended Dec 8, 2026

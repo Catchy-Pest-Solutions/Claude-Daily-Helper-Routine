@@ -735,7 +735,7 @@ async function main() {
       exists: `No new visit: this home already has a Remediation & Specialty Services service from ${res.created} (service ${res.serviceId}).`,
     }[res.status] || `Remediation visit ${res.status}${res.error ? `: ${res.error}` : ''} (${scopeNames}, would be ${when}).`;
     out.summary = summary;
-    if (res.status === 'booked') out.officeMessage = `${test ? '[TEST] ' : ''}Remediation Inspection & Quote booked for ${customerName} #${out.customerId} (${out.address}): ${scopeNames}, found by ${first.post.tech?.name || 'the tech'}. It's on ${config.remediation.technician.name}'s schedule for ${when}: please move it to the right tech and day and call to book an arrival window.`;
+    if (res.status === 'booked') out.officeMessage = `${test ? '[TEST] ' : ''}Remediation Inspection & Quote booked for ${customerName} #${out.customerId} (${out.address}): ${scopeNames}, found by ${first.post.tech?.name || 'the tech'}. It's on ${config.remediation.technician.name}'s schedule for ${when}: please move it to the right tech and day.`;
     visitOut.push(out);
     for (const it of items) {
       it.r.visit = res.status === 'booked' ? `booked ${date} (service ${res.serviceId}, appointment ${res.appointmentId})` : res.status === 'exists' ? `exists (service ${res.serviceId}, ${res.created})` : `${res.status}${res.error ? `: ${res.error}` : ''}`;

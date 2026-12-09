@@ -66,8 +66,8 @@ test('exclusion: never on a Critter Control quote since Dec 8 (remediation visit
 });
 
 test('bonus: every finding is paid, even on one quote; same on every visit (no 1.5x since Dec 8)', () => {
-  // Version 2.0 bonuses (Daniel, Dec 7).
-  assert.deepEqual(pricing.bonusFor(['carpenter_bees', 'stinging_nest'], {}, config).perPlan, { signature: 6 });
+  // Version 2.0 bonuses (Daniel, Dec 7; carpenter bees $3 since Dec 9).
+  assert.deepEqual(pricing.bonusFor(['carpenter_bees', 'stinging_nest'], {}, config).perPlan, { signature: 5 });
   assert.deepEqual(pricing.bonusFor(['rodent_droppings', 'yard_burrows'], {}, config).perPlan, { critter: 8 });
   assert.equal(pricing.bonusFor(['rodent_droppings'], { visitCategory: '12504' }, config).total, 4);
   assert.equal(pricing.bonusFor(['termites'], { visitCategory: '12501' }, config).total, 10);

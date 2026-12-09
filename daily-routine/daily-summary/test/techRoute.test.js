@@ -51,9 +51,9 @@ test('findings: an open inspection findings quote (90 days) and a recent encapsu
 
 test('findings: version 2.0 bonuses, the same on inspection and one-time visits (no 1.5x since Dec 8)', () => {
   const f = R.findingsFor({ services: [], stopAppointments: [appt({ serviceCategoryId: '12505' })], sheetRows: [], customerId: '10', today, config });
-  assert.deepEqual(f.list.map((x) => x.bonus), [2, 4, 4, 4, 10, 2, 4, 3, 3]);
+  assert.deepEqual(f.list.map((x) => x.bonus), [2, 3, 4, 4, 10, 2, 4, 3, 3]);
   const insp = R.findingsFor({ services: [], stopAppointments: [appt({ serviceCategoryId: '12501' })], sheetRows: [], customerId: '10', today, config });
-  assert.deepEqual(insp.list.map((x) => x.bonus), [2, 4, 4, 4, 10, 2, 4, 3, 3]);
+  assert.deepEqual(insp.list.map((x) => x.bonus), [2, 3, 4, 4, 10, 2, 4, 3, 3]);
 });
 
 test('stops: one per customer and address, in scheduled order; the DM shows trap days and LAST DAY', () => {

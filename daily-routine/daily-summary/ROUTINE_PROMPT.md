@@ -551,7 +551,7 @@ Wildlife/Rodent 7 · HomeShield Critter 5 · HomeShield Signature 3
 **1. Trevor Kerr**
 📍 147 Church Rd, Fairview            ← a Google Maps link
 HomeShield Critter
-🔍 Hornet nest $2 · Carpenter bees $4 · Signs of termites $10 · Wood to ground $2 · Moisture over 20% $4 · Fungi/mold $3 · Standing water $3
+🔍 Hornet nest $2 · Carpenter bees $3 · Signs of termites $10 · Wood to ground $2 · Moisture over 20% $4 · Fungi/mold $3 · Standing water $3
 
 **2. Kimbel Orr**
 📍 16 Chickadee Ln, Fairview

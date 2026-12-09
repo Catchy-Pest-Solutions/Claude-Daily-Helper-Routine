@@ -100,7 +100,7 @@ together for a few days, aiming to go live the week of Nov 9, 2026.
 | Finding | Leads to | Bonus |
 |---|---|---|
 | Hornet nest (wasp and yellow jacket nests still count) | HomeShield Signature quote | $2 |
-| Carpenter bees | HomeShield Signature quote | $4 |
+| Carpenter bees | HomeShield Signature quote | $3 (Dec 9; $4 Dec 7-8) |
 | Droppings: rodent, wildlife or bats | HomeShield Critter Control quote (Daniel's plan: an in-person visit later to sell upgraded exclusion, not built yet) | $4 |
 | Mole, vole or groundhog burrows | HomeShield Critter Control quote (no exclusion) | $4 |
 | Signs of termites | Carolina TermiteShield quote | $10 |
@@ -143,10 +143,10 @@ bees $2, exclusion $2, wood to ground $2, stinging nest $1, burrows $1.
   for a home with a 12509 service in the last 180 days. Bats still get the
   Bat Remediation quote (doors, the bats' entry points, sanitation); the
   visit quotes whole-home exclusion. Tested on #19696 Dec 8.
-  Scheduling (Claude's recommendation, pending Daniel's OK): book an
-  arrival window and invite the homeowner for a 10-minute walk-through
-  (high-ticket jobs, $3k-$20k), don't require them, don't try to close on
-  site; send the quote the same day and follow up by phone.
+  Scheduling: on hold (Daniel, Dec 9). The office note only says to move
+  it to the right tech and day; nothing about an arrival window or the
+  homeowner being there yet (Claude's suggestion, not adopted: a window
+  and an optional 10-minute walk-through for $3k-$20k jobs).
 - **One photo still pays** (any action): the tech gets a reminder.
 - **Quote requests pay by what was asked for** (Dec 9,
   `config.quoteRequestBonus`): $4 Critter Control, TermiteShield,

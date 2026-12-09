@@ -184,7 +184,7 @@ action per post per plan:
 
 Findings keys (config.json `findings`; version 2.0 bonuses since Dec 7):
 `stinging_nest` (hornet nest, also wasp or yellow jacket, $2),
-`carpenter_bees` ($4), `rodent_droppings` (rodent, wildlife or bat
+`carpenter_bees` ($3, Dec 9), `rodent_droppings` (rodent, wildlife or bat
 droppings, $4), `yard_burrows` (mole, vole or groundhog, $4), `termites`
 ($10), `wood_to_ground` ($2), `moisture_over_20` ($4), `fungi_mold` ($3),
 `standing_water` ($3), `bats` ($4: bat droppings fall under
