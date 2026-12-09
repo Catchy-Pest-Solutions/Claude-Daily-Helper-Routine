@@ -6,9 +6,13 @@
 //   node daily-routine/cancel-flow/start.js --payload $S/payload.json --out $S [--dry-run]
 //
 // Writes $S/start.json: { status, text, email, ... } and prints it. status:
-//   sent           the text and/or the email went out (test mode: to the test phone/email)
+//   sent           the text and/or the email went out (test mode: to the test phone/email);
+//                  the Cancel Request task is closed with a note (Daniel, Dec 9, 2026: once the
+//                  link is sent it's the customer's move, the office doesn't follow up)
 //   skipped        not a cancel task (wrong group/assignee, or not open)
-//   already_sent   this task's link went out before (Communications entry)
+//   already_sent   this task's link went out before (Communications entry); closes the task
+//                  if it's still open
+// start.json `closed`: 'closed' / 'failed: ...' (on sent and already_sent).
 //   no_customer    no customer on the task: noted on the task, nothing sent
 //   no_plans       customer has no active plan to cancel: noted on the task
 //   no_contact     no textable number and no email: link written on the task
@@ -62,6 +66,15 @@ async function main() {
     if (!dry) await brio.updateTask(taskId, { description: `${task.description || ''}\n\n${marker} ${message}`.trim() });
     return 'noted on the task';
   };
+  // Link sent: close the Cancel Request task with a note. The relay only forwards open tasks,
+  // so the close doesn't start the flow again. finish.js copes with an already-closed task.
+  const closeTask = async (how) => {
+    if (dry) return 'not closed (dry run)';
+    const note = `${rules.PREFIX} Cancel link sent ${how}. Nothing more for the office unless the customer finishes the form (then a results task comes to Steve B). Closing this task.`;
+    return brio
+      .updateTask(taskId, { statusId: rules.DONE, description: `${task.description || task.title || ''}\n\n${note}`.trim() })
+      .then(() => 'closed', (e) => `failed: ${e.message}`.slice(0, 200));
+  };
 
   if (!task.partyId || String(task.partyRoleTypeId || 'CUSTOMER').toUpperCase() !== 'CUSTOMER') {
     const note = await noteOnTask(`${rules.PREFIX} No customer on this task.`, 'Pick the customer in "For Customer or Lead" and save, and the cancel link goes out.');
@@ -70,7 +83,11 @@ async function main() {
   const customerId = String(task.partyId);
   const customer = await brio.getCustomer(customerId);
   const comms = await brio.listCommunications(customerId);
-  if (comms.some((c) => String(c.subject || '').includes(rules.sentMarker(taskId)))) return out({ status: 'already_sent', taskId, customerId });
+  const sentBefore = comms.some((c) => String(c.subject || '').includes(rules.sentMarker(taskId)));
+  if (sentBefore) {
+    const closed = await closeTask('earlier (see the Communications tab)');
+    return out({ status: 'already_sent', taskId, customerId, closed });
+  }
 
   const [services, appointments, employees] = [await brio.getServices(customerId), await brio.getAppointments(customerId), await brio.listEmployees()];
   const creator = employees.find((e) => String(e.userName || '').toLowerCase() === String(task.createdBy || '').toLowerCase());
@@ -147,7 +164,9 @@ async function main() {
     date: cal.easternIso(nowMs),
     ...(cmId ? { contactMethods: [{ contactMethodId: cmId }] } : {}),
   });
-  return out({ status: 'sent', ...base, ...sent });
+  const how = [text.result === 'sent' ? 'by text' : null, mail.result === 'sent' ? 'by email' : null].filter(Boolean).join(' and ');
+  const closed = await closeTask(`${cal.formatDay(nowMs)} ${cal.formatTime(nowMs)} ${how}${config.testMode ? ' (TEST MODE: to the test phone/email)' : ''}`);
+  return out({ status: 'sent', ...base, ...sent, closed });
 }
 
 main().catch((err) => {

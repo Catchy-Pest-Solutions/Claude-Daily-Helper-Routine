@@ -50,13 +50,20 @@ It prints one status (also in `$S/start.json`):
 | Status | Do this |
 |---|---|
 | `skipped` | Not a cancel task (other group, closed, or not found). Stop. No Slack. |
-| `already_sent` | The link for this task already went out. Stop. No Slack. |
-| `sent` | Done (the text, the email, or both went out; `text.result` / `email.result` say which). No Slack. |
+| `already_sent` | The link for this task already went out (the script closes the task if it was still open). Stop. No Slack, unless `closed` starts with `failed` (see below). |
+| `sent` | Done (the text, the email, or both went out; `text.result` / `email.result` say which), and the script closed the Cancel Request task with a note. No Slack, unless `closed` starts with `failed` (see below). |
 | `no_customer` | The task has no customer. The script asked the office on the task to pick one; the link goes out when they do. Stop. No Slack. |
 | `no_plans` | The customer has no active plan to cancel (noted on the task). Slack Daniel one line: name, customer ID, task ID. |
 | `no_contact` | No textable number and no email. The link is written on the task for the office. Slack Daniel one line. |
 | `send_failed` | The text and the email both failed (`text.result`, `email.result` say why; `opted_out` means they texted STOP). The link is on the task. Slack Daniel one line with the reasons. |
 | error (non-zero exit) | Slack Daniel the first line of the error, stop. Don't retry by hand. |
+
+Once the link is sent, the office is done with the cancel (Daniel, Dec 9,
+2026): the task is closed on `sent` only, never on the other statuses,
+where the office still has something to do. If the customer never finishes
+the form, nothing follows up. If `closed` starts with `failed`, Slack Daniel
+one line: name, customer ID, task ID, "link sent but the task didn't close:
+<reason>" so he can close it by hand.
 
 ## Part B: `cancel_form_submitted` — results to the office
 
@@ -76,7 +83,8 @@ assigned to Steve B, due 5 PM the next business day, with the outcome,
 reason, offers, the customer's feedback and the next steps), texted the
 customer a short confirmation from the office number (`confirmation`),
 logged both on the customer's Communications tab, and closed the Cancel
-Request task. When a TermiteShield customer took the loyalty rate, it also
+Request task if it was somehow still open (normally `start.js` closed it
+when the link went out; `original` says `already closed`). When a TermiteShield customer took the loyalty rate, it also
 added the damage warranty waiver line to the service's initial and regular
 instructions (`instructions`: `added` / `already there` / `failed: ...`).
 Never text the customer yourself.

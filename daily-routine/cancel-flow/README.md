@@ -19,8 +19,12 @@ keep the customer, and hands the office a finished task either way
    customer `catchypestsolutions.com/cancel/?t=<token>` from the office
    number and emails it from office@ (whichever they have, both usually),
    signed by whoever created the task, and logs it on the
-   Communications tab (`[AI TASK] Cancel form sent (task N)`). The link
-   works for 24 hours.
+   Communications tab (`[AI TASK] Cancel form sent (task N)`), then closes
+   the Cancel Request task with a note (Daniel, Dec 9, 2026: once the link
+   is sent it's the customer's move; if they never finish, nothing follows
+   up). It closes only when the text or email went out: no customer, no
+   plan, no contact or a failed send leave the task open for the office.
+   The link works for 24 hours.
 4. **Customer** opens the WordPress page (`wordpress/cancel-page.html`),
    which loads its data from Apps Script: picks a service, a reason, leaves
    optional feedback for the owners, sees up to two offers, and either
@@ -32,7 +36,7 @@ keep the customer, and hands the office a finished task either way
    steps and the protocol checklist; on a cancel, the exact final bill
    worked out from the plan's invoices and appointments), texts the customer a short
    confirmation from the office number (the office never has to), logs `[AI TASK] Cancel form completed
-   (task N, service S)`, closes the Cancel Request task, and writes the last
+   (task N, service S)`, closes the Cancel Request task if it's still open, and writes the last
    60 days of the account to `context.txt`. The routine writes a short
    internal summary, adds it to Steve's task (`note.js`) and DMs Daniel.
 

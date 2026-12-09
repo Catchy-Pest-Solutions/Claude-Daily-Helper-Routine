@@ -22,6 +22,10 @@
   "automaticEmployeeIds": [
     "18677"
   ],
+  "_skipCategories": "Service categories that never get a follow-up: a run triggered by one stops with skipped_category and sends nothing (Daniel, Dec 8, 2026: Remediation & Specialty Services). Matched by Briostack category ID, or by name ignoring case, spacing and & vs and.",
+  "skipCategories": [
+    { "id": "12509", "name": "Remediation & Specialty Services" }
+  ],
   "notBookedCategories": [
     "Leads Marketing",
     "Quote - Critter Control",

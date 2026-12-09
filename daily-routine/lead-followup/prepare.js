@@ -9,7 +9,7 @@
 // by 9 minutes) until the customer's call transcript is in and a service is
 // on the record. Writes $S/lead.json (and $S/transcript.txt) and prints
 // exactly one status line:
-//   already_sent | service_removed | no_call | no_contact | waiting | ready | error: ...
+//   skipped_category | already_sent | service_removed | no_call | no_contact | waiting | ready | error: ...
 // A service-create run is about the triggering service and any created with
 // it (lead.BATCH_MS); the rest of the account is listed as otherServices.
 //
@@ -41,6 +41,11 @@ const MIN = 60000;
 const OTHER_CALL_WAIT_MS = 20 * MIN;
 // Briostack's copy of an ATS call is dated at the call start.
 const COMM_MATCH_MS = 3 * MIN;
+// An existing customer's account holds years of texts: only the last 14
+// days of Communications entries go in the history (enough to include, say,
+// the inspection-findings quote that led to the new service). A new
+// customer's history uses the normal window.
+const EXISTING_NOTES_DAYS = 14;
 // Before giving up with no_contact, give the office time to finish typing.
 const NO_CONTACT_AFTER_MS = 5 * MIN;
 
@@ -76,6 +81,14 @@ async function main() {
   const triggerServiceId = lead.serviceIdFromPayload(rawPayload);
   const event = lead.eventFromPayload(rawPayload);
   const initiatorId = lead.initiatorFromPayload(rawPayload);
+
+  // Categories that never get a follow-up (config.skipCategories, e.g.
+  // Remediation & Specialty Services): stop before any API call.
+  if (lead.skippedCategory(rawPayload, config.skipCategories)) {
+    fs.writeFileSync(path.join(out, 'lead.json'), `${JSON.stringify({ status: 'skipped_category', category: lead.skippedCategory(rawPayload, config.skipCategories), customer: { id: lead.customerIdFromPayload(rawPayload) } }, null, 2)}\n`);
+    finish('skipped_category');
+    return;
+  }
 
   const statePath = path.join(out, 'prepare-state.json');
   const state = readJson(statePath, { runs: 0, feedCursor: null, feedStartMs: null, comms: {}, feed: {} });
@@ -133,6 +146,7 @@ async function main() {
     const trigger = triggerServiceId ? services.find((x) => String(x.serviceId) === triggerServiceId) || null : null;
     const triggerMs = trigger ? Date.parse(trigger.createdDate) : NaN;
     if (trigger && (lead.SCRATCHED.has(trigger.statusId) || trigger.cancelDate)) return { status: 'service_removed', info };
+    if (trigger && lead.skippedCategory(trigger, config.skipCategories)) return { status: 'skipped_category', info };
 
     const comms = await brio.listCommunications(customerId);
     if (lead.alreadySent(comms, Number.isFinite(triggerMs) ? triggerMs : null)) return { status: 'already_sent', info };
@@ -230,7 +244,9 @@ async function main() {
       .filter((v) => !v.none && info.phones10.includes(v.phone10) && v.at >= windowStart - 10 * MIN && v.at <= nowMs)
       .sort((a, b) => a.at - b.at);
 
+    const notesStart = account.existingCustomer ? createdMs - EXISTING_NOTES_DAYS * 24 * 60 * MIN : windowStart - 10 * MIN;
     for (const m of comms) {
+      if (Date.parse(m.date) < notesStart) continue;
       const inbound = /receiv/i.test(String(m.status || m.statusId || ''));
       const byOffice = m.createdBy && m.createdBy !== 'system';
       if (!(inbound || byOffice) || lead.alreadySent([m]) || state.notes[m.communicationId]) continue;
@@ -244,7 +260,7 @@ async function main() {
         text: lead.noteText(d?.content),
       };
     }
-    const notes = Object.values(state.notes).sort((a, b) => a.at - b.at);
+    const notes = Object.values(state.notes).filter((n) => !(n.at < notesStart)).sort((a, b) => a.at - b.at);
 
     // The list is re-read each check (a task can be added after the record);
     // each task's description is fetched once.

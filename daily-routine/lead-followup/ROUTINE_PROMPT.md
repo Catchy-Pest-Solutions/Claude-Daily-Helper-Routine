@@ -35,6 +35,7 @@ It works for up to 9 minutes (checking every 2 minutes), writes `$S/lead.json`, 
 
 | Status | Do this |
 |---|---|
+| `skipped_category` | The new service is in a category that never gets a follow-up (`config.json` `skipCategories`: Remediation & Specialty Services, Daniel, Dec 8). Stop. Do nothing else: no text, email, log or Slack. |
 | `already_sent` | A follow-up was already logged for this customer (for a service-create run: since this service was created). Stop. Do nothing else. |
 | `service_removed` | The service that triggered the run was scratched or cancelled. Stop. Do nothing else. |
 | `no_call` | No conversation with the customer's phone yet (lead.json may still list missed calls, callbacks or voicemails). Continue: in Step 2 this is a NOTE unless a hard stop applies. |
