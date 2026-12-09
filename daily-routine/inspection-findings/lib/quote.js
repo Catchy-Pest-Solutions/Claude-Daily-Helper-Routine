@@ -65,7 +65,13 @@ function checkDecision(decision, post, config, allPosts = [], { secondary = fals
     if (!String(decision.techMessage || '').trim()) errs.push(`${decision.action} needs techMessage (the note to the tech)`);
     return errs;
   }
-  if (decision.action === 'quote_request') return errs;
+  // An office-task quote request says what the customer asked for, which
+  // sets the tech's pay (config.quoteRequestBonus, Dec 9).
+  if (decision.action === 'quote_request') {
+    const kinds = Object.keys(config.quoteRequestBonus?.byKind || {});
+    if (kinds.length && !kinds.includes(decision.requestKind)) errs.push(`a quote_request needs requestKind: one of ${kinds.join(', ')}`);
+    return errs;
+  }
   if (!findings.length) errs.push('needs findings');
   // A quote request ("Quote request", nothing to photograph) for one of our
   // plans is quoted like a finding, without photos: findings
@@ -275,7 +281,7 @@ function quoteModel(decision, post, config, { today }) {
   const batQuote = isBat ? bat.batPrice({ ...(decision.bat || {}), existingCustomer: isExistingCustomer(post) }, config, { approvedPrice: decision.bat?.approved ? decision.bat.approvedPrice ?? null : null }) : null;
   const price = isBat ? batPriceObject(batQuote, config) : pricing.priceFor(plan, post.plans, config, { exclusion: exclusion ?? true, largeHome: Boolean(decision.largeHome) });
   const creditExpires = pricing.creditExpiry(today, config);
-  const bonus = pricing.bonusFor(decision.findings, { visitCategory: post.visit?.category }, config);
+  const bonus = pricing.bonusFor(decision.findings, { visitCategory: post.visit?.category, requestKind: plan }, config);
   const visitDate = post.visit?.date || post.postDate;
   const covers = priceCovers(plan, findings, exclusion, money(price.monthly), config);
   const noCommitment = !isBat && price.commitment === 'none';

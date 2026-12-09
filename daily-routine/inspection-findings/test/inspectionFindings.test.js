@@ -230,7 +230,7 @@ test('office task: customer ID first, customer notes and custom-quote alert when
   assert.doesNotMatch(taskDescription({ decision, post, model: m, results: { email: 'sent', text: 'sent' }, action: 'quote', sentAtMs: Date.now() }), /Customer notes/);
 });
 
-test('quote request for one of our plans is priced like a finding, without photos, $2 bonus', () => {
+test('quote request for one of our plans is priced like a finding, without photos, $4 for TermiteShield', () => {
   const req = {
     ts: '1.1', action: 'quote', findings: ['quote_request'], plan: 'termite', headline: 'Termite protection',
     found: ['Asked about termite protection.'], email: { intro: ['Hi Pat,'] },
@@ -239,7 +239,7 @@ test('quote request for one of our plans is priced like a finding, without photo
   const noPhotos = { ...post, photos: [] };
   assert.deepEqual(Q.checkDecision(req, noPhotos, config), []);
   const m = Q.quoteModel(req, noPhotos, config, { today: '2026-11-06' });
-  assert.deepEqual([m.request, m.plan, m.initial, m.bonus], [true, 'termite', '$550', 2]);
+  assert.deepEqual([m.request, m.plan, m.initial, m.bonus], [true, 'termite', '$550', 4]);
   assert.equal(Q.checkTextPrice(req.text.body, m), null);
   // Critter requests never include exclusion since Dec 8 (a remediation visit quotes it).
   assert.equal(Q.quoteModel({ ...req, plan: 'critter' }, noPhotos, config, { today: '2026-11-06' }).exclusion, false);
@@ -403,13 +403,24 @@ test('task titles fit Briostack\'s 100-character limit and keep the customer nam
   assert.match(long, /… — Jimmy & Angel Brown$/);
 });
 
-test('quote requests pay a flat $2 (no 1.5x), on the quote and as an office task', () => {
-  assert.equal(pricing.bonusFor(['quote_request'], { visitCategory: '12501' }, config).total, 2);
+test('quote requests pay by what the customer asked for (Dec 9), no 1.5x', () => {
+  const pay = (kind) => pricing.bonusFor(['quote_request'], { visitCategory: '12501', requestKind: kind }, config).total;
+  assert.deepEqual(['critter', 'termite', 'remediation', 'bat'].map(pay), [4, 4, 4, 4]);
+  assert.deepEqual(['signature', 'one_time', 'wdir'].map(pay), [2, 2, 2]);
+  assert.deepEqual(['other', 'mosquito', undefined].map(pay), [3, 3, 3]);
+  // On a quote: the plan they asked about sets the pay.
   const request = { ...decision, findings: ['quote_request'], plan: 'critter', techSaysNoExclusion: false };
   const m = Q.quoteModel(request, { ...post, photos: [] }, config, { today: '2026-11-06' });
   assert.equal(m.request, true);
-  assert.equal(m.bonus, 2);
+  assert.equal(m.bonus, 4);
   assert.equal(m.exclusion, false);
+  assert.equal(Q.quoteModel({ ...request, plan: 'signature' }, { ...post, photos: [] }, config, { today: '2026-11-06' }).bonus, 2);
+  // An office-task quote request must say what they asked for.
+  const task = { ts: '1.1', action: 'quote_request', findings: ['quote_request'], reason: 'wants a mosquito quote' };
+  assert.match(Q.checkDecision(task, post, config).join(), /requestKind/);
+  assert.deepEqual(Q.checkDecision({ ...task, requestKind: 'other' }, post, config), []);
+  // A photo of the home on a quote request is fine (it goes on the card).
+  assert.deepEqual(Q.checkDecision({ ...request, text: undefined }, post, config).filter((e) => /photo/.test(e)), []);
 });
 
 test('bat remediation price: base by stories, size, activity, access, $1,000-$2,500, credit, ends in 95', () => {

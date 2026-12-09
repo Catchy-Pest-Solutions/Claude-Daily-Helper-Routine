@@ -189,16 +189,23 @@ function exclusionFor(findingKeys, { techSaysNoExclusion = false } = {}, config)
 
 // One quote per customer per plan, but every finding on it is paid (Daniel,
 // Nov 10: carpenter bees + a wasp nest = $4 + $2). A quote request (the
-// tech relaying what the customer asked for) is a flat $2 (Daniel, Nov 11).
-// The 1.5x on Inspection and One Time visits ended Dec 8, 2026 (Daniel):
-// every finding pays the same on every visit.
-function bonusFor(findingKeys, _opts, config) {
+// tech relaying what the customer asked for) pays by what they asked for
+// (Daniel, Dec 9: config.quoteRequestBonus, opts.requestKind; $2 flat
+// before). The 1.5x on Inspection and One Time visits ended Dec 8, 2026
+// (Daniel): every finding pays the same on every visit.
+function quoteRequestBonus(kind, config) {
+  const by = config.quoteRequestBonus?.byKind;
+  if (!by) return config.findings.find((x) => x.key === 'quote_request')?.bonus ?? 0;
+  return by[kind] ?? by.other;
+}
+
+function bonusFor(findingKeys, opts, config) {
   const byPlan = {};
   for (const k of new Set(findingKeys)) {
     const f = config.findings.find((x) => x.key === k);
     if (!f) throw new Error(`unknown finding ${k}`);
     const p = f.plan || 'quote_request';
-    byPlan[p] = (byPlan[p] ?? 0) + f.bonus;
+    byPlan[p] = (byPlan[p] ?? 0) + (k === 'quote_request' ? quoteRequestBonus(opts?.requestKind, config) : f.bonus);
   }
   return { perPlan: byPlan, total: Object.values(byPlan).reduce((a, b) => a + b, 0) };
 }
@@ -208,4 +215,4 @@ function creditExpiry(quoteDate, config) {
   return cal.addDays(quoteDate, config.creditDays);
 }
 
-module.exports = { analyzeServices, sameProperty, normStreet, priceFor, allPrices, exclusionFor, bonusFor, creditExpiry, planOfCategory };
+module.exports = { analyzeServices, sameProperty, normStreet, priceFor, allPrices, exclusionFor, bonusFor, quoteRequestBonus, creditExpiry, planOfCategory };

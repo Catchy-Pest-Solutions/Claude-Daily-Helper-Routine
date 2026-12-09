@@ -71,9 +71,10 @@ together for a few days, aiming to go live the week of Nov 9, 2026.
 4. **Post it to #inspection-findings before leaving the property**: start
    with `Customer: <name> #<ID>`, then the photos and the description, all
    in one post. Posting on site makes the photo timestamp on the customer's
-   quote match the visit. If the customer only asked for a quote and there's
-   nothing to photograph, start with "Quote request" ($2 bonus; a post
-   with no photos is treated as a quote request too, Nov 11).
+   quote match the visit. If the customer only asked for a quote, say so
+   in any words and add a photo of the home for the quote (Dec 9; $2-$4
+   by what they asked for; a post with no photos is treated as a quote
+   request too, Nov 11).
 
 ## Checks (in order)
 
@@ -109,7 +110,7 @@ together for a few days, aiming to go live the week of Nov 9, 2026.
 | Standing water | Encapsulation: in-person upsell visit (office task) | $3 |
 | Exclusion needed (kept from v1, not on the v2.0 list) | HomeShield Critter Control quote | $2 |
 | Bats: bat droppings fall under droppings (Daniel, Dec 7); bats seen or heard count too | Bat Remediation quote (Daniel approves) | $4 |
-| Quote request: the customer asked or mentioned it, no photos needed (Nov 11) | (whatever they asked for) | $2 flat |
+| Quote request: the customer asked or mentioned it, no photos needed (Nov 11); a photo of the home goes on the quote (Dec 9) | (whatever they asked for) | $4 Critter, TermiteShield, remediation, bats; $2 Signature, one-time, WDIR; $3 other (Dec 9; $2 flat before) |
 
 Encapsulation is new in v2.0: no plan covers it (Catchy Club and plan
 customers still count), there's no price, and the same home can't be sent
@@ -147,6 +148,12 @@ bees $2, exclusion $2, wood to ground $2, stinging nest $1, burrows $1.
   (high-ticket jobs, $3k-$20k), don't require them, don't try to close on
   site; send the quote the same day and follow up by phone.
 - **One photo still pays** (any action): the tech gets a reminder.
+- **Quote requests pay by what was asked for** (Dec 9,
+  `config.quoteRequestBonus`): $4 Critter Control, TermiteShield,
+  remediation, bats; $2 Signature, one-time, WDIR; $3 anything else. The
+  tech no longer has to write "Quote request" and adds a photo of the
+  home, which goes on the quote (no photo: still sent and paid, with a
+  reminder). An office-task quote request carries `requestKind`.
 - **Weekly minimum** (`config.weeklyMinimum`, `lib/minimum.js`, from the
   week of Thu Dec 10): 3 counted findings (findings on Leads rows with a
   bonus) per day worked (completed Briostack appointments), Thursday to

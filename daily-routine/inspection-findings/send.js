@@ -32,7 +32,8 @@
 // the last 180 days. Test mode and --preview create nothing (the payloads
 // go to remediation-visits.json). The routine posts each booked visit's
 // officeMessage to #office-only.
-//   quote_request  task for the office to quote it, sheet row ($2 bonus).
+//   quote_request  task for the office to quote it, sheet row (bonus by
+//                  requestKind: config.quoteRequestBonus).
 //   skip / ask     sheet row only ("didn't count" / "waiting"); the routine
 //                  sends the tech's note in Slack itself.
 // Re-running is safe: a lead whose key ("Lead: <ts>:<plan>") is already on
@@ -688,7 +689,7 @@ async function main() {
     else r.task = 'none (remediation visit)';
     const visitItem = queueVisit({ d, post, model, r });
 
-    const bonus = d.action === 'quote' ? model.bonus : require('./lib/pricing').bonusFor(d.action === 'quote_request' ? ['quote_request'] : d.findings, { visitCategory: post.visit?.category }, config).total;
+    const bonus = d.action === 'quote' ? model.bonus : require('./lib/pricing').bonusFor(d.action === 'quote_request' ? ['quote_request'] : d.findings, { visitCategory: post.visit?.category, requestKind: d.requestKind }, config).total;
     const missing = (d.missingSteps || []).filter(Boolean);
     const paid = true; // missing steps are a tip, never a lost bonus (Daniel, Dec 8)
     const row = sheetRow({

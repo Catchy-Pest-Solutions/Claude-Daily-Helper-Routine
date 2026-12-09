@@ -131,11 +131,23 @@ action per post per plan:
   finding and, say, termites gets two decisions (one `upsell`, one
   `quote`). Missing photo steps zero the bonus here, as on any office
   task.
-- **Quote request** (the post says "Quote request", **or has no photos**:
-  Daniel, Nov 11, a post with no photos is the tech relaying what the
-  customer told them or asked for, even when the tech found nothing, e.g.
-  "customer keeps finding dead mice in his crawl space; I saw no
-  droppings"). Flat **$2 bonus** for the tech, no `missingSteps`.
+- **Quote request**: the tech says the customer asked for or wants a
+  quote, in any words ("customer wants a quote for termites", "asked
+  about mosquito service"; they don't have to write "Quote request",
+  Daniel Dec 9), **or the post has no photos** (Daniel, Nov 11: the tech
+  relaying what the customer told them or asked for, even when the tech
+  found nothing, e.g. "customer keeps finding dead mice in his crawl
+  space; I saw no droppings"). Techs are asked to add **a photo of the
+  home** (Dec 9): use it as the `cardPhoto` so the quote shows their
+  house. A photo of the home doesn't make it a finding, and there are no
+  `missingSteps`: with no photo the quote still goes out and the bonus is
+  paid; add a short `techMessage` reminder ("Next time add a photo of the
+  home so it goes on the quote"). **The bonus depends on what the
+  customer asked for** (Daniel, Dec 9; `config.quoteRequestBonus`, the
+  scripts compute it): $4 Critter Control, TermiteShield, remediation
+  (encapsulation, exclusion, insulation), bats; $2 Signature, a one-time
+  treatment, a WDIR; $3 anything else (mosquito, other recurring
+  services).
   Skip it only when there's nothing the customer wants or worries about
   (the tech just mentions something), or for the usual reasons (covered,
   open offer, Catchy Club, no visit, wrong name):
@@ -149,9 +161,13 @@ action per post per plan:
     plan from what the customer said: mice, rats, dead mice, critters ->
     Critter Control; termites -> TermiteShield; bugs, spiders, wasps ->
     Signature.
-  - For anything else (mosquito, bed bugs, a one-time treatment):
-    `"action": "quote_request"`, a task for the office to quote it, nothing
-    to the customer. Also $2.
+  - For anything else (mosquito, bed bugs, a one-time treatment,
+    encapsulation, a WDIR): `"action": "quote_request"`, a task for the
+    office to quote it, nothing to the customer. Add `"requestKind"`, what
+    they asked for: `remediation` (encapsulation, exclusion, insulation,
+    crawl space work), `bat`, `one_time` (a one-time treatment: bed bugs,
+    a single wasp or flea job), `wdir`, or `other` (mosquito and anything
+    else). The check refuses a `quote_request` without it.
 - **quote**: everything else. One decision per plan (carpenter bees + a
   wasp nest are one Signature quote; termites + droppings are two).
 - **One quote per customer per plan, even across posts** (Daniel, Nov 10):
@@ -173,7 +189,7 @@ droppings, $4), `yard_burrows` (mole, vole or groundhog, $4), `termites`
 ($10), `wood_to_ground` ($2), `moisture_over_20` ($4), `fungi_mold` ($3),
 `standing_water` ($3), `bats` ($4: bat droppings fall under
 the v2.0 droppings finding, Daniel Dec 7),
-`quote_request` ($2 flat). Never type a bonus: the scripts compute it.
+`quote_request` ($2-$4 by what the customer asked for, above). Never type a bonus: the scripts compute it.
 **Every finding pays the same on every visit** (Daniel, Dec 8: the 1.5x
 on Inspection / One Time visits is gone). **`exclusion_needed` is
 retired** (Dec 8): a gap or entry point on its own doesn't count (skip:

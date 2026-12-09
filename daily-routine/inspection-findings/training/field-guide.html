@@ -11,14 +11,14 @@
   .page { height: 11in; display: flex; flex-direction: column; }
   .page > * { flex-shrink: 0; }
 
-  header { background: var(--green); color: #fff; padding: 14px 0.45in; display: flex; align-items: center; justify-content: space-between; }
+  header { background: var(--green); color: #fff; padding: 9px 0.45in; display: flex; align-items: center; justify-content: space-between; }
   header .logo { background: #fff; border-radius: 12px; padding: 6px 12px; }
-  header img { height: 66px; display: block; }
+  header img { height: 62px; display: block; }
   header .title { text-align: right; }
   header h1 { font-size: 36px; line-height: 1; letter-spacing: -0.5px; }
   header p { font-size: 14px; margin-top: 6px; letter-spacing: 3px; text-transform: uppercase; }
 
-  main { padding: 14px 0.45in 10px; flex: 1; display: flex; flex-direction: column; justify-content: space-between; }
+  main { padding: 12px 0.45in 10px; flex: 1; display: flex; flex-direction: column; justify-content: space-between; }
   h2 { font-size: 15px; letter-spacing: 2px; text-transform: uppercase; color: var(--green); margin-bottom: 7px; display: flex; align-items: center; gap: 8px; }
   h2::before { content: ""; width: 6px; height: 18px; background: var(--green); border-radius: 3px; }
   h2 span { margin-left: auto; color: #555; letter-spacing: 0; text-transform: none; font-size: 12.5px; font-weight: 400; }
@@ -30,14 +30,15 @@
   .cat .h { background: var(--c); color: #fff; font-size: 13px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; padding: 5px 10px; }
   .cat .r { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-top: 1px solid #e6e6e6; flex: 1; }
   .cat .h + .r { border-top: none; }
-  .cat .pay { font-size: 26px; min-width: 52px; color: var(--c); }
+  .cat .pay { font-size: 26px; min-width: 52px; color: var(--c); flex-shrink: 0; }
   .cat .name { font-size: 14px; font-weight: 700; line-height: 1.15; }
   .cat .what { font-size: 11px; color: #555; line-height: 1.25; margin-top: 1px; }
   .cat.wide { grid-column: span 2; }
   .cat.wide .rows { display: flex; flex: 1; }
   .cat.wide .r { flex: 1; border-top: none; border-left: 1px solid #e6e6e6; }
   .cat.wide .r:first-child { border-left: none; }
-  .cat.wide .pay { min-width: 0; }
+  .cat.wide .pay { min-width: 0; font-size: 24px; }
+  .cat.wide .r { padding: 6px 8px; gap: 7px; }
   .cat.wide .name { font-size: 13px; }
   .cat.qr .r { gap: 12px; }
   .cat.qr .pay { font-size: 24px; min-width: 0; white-space: nowrap; flex-shrink: 0; }
@@ -45,11 +46,11 @@
 
   /* the three rules */
   .rules3 { display: flex; gap: 9px; }
-  .min { flex: 1.3; background: var(--dark); color: #fff; border-radius: 12px; padding: 10px 14px; display: flex; gap: 14px; align-items: center; }
-  .min .big { font-size: 58px; line-height: 0.9; color: #9fe39a; }
+  .min { flex: 1.5; background: var(--dark); color: #fff; border-radius: 12px; padding: 10px 14px; display: flex; gap: 14px; align-items: center; }
+  .min .big { font-size: 54px; line-height: 0.9; color: #9fe39a; }
   .min .lbl { font-size: 15px; letter-spacing: 1.5px; text-transform: uppercase; color: #9fe39a; font-weight: 700; }
   .min .sub { font-size: 13px; font-weight: 700; margin-top: 1px; }
-  .box { flex: 1; border-radius: 12px; padding: 10px 13px; }
+  .box { flex: 1; border-radius: 12px; padding: 9px 12px; }
   .box b.t { display: block; font-size: 15px; margin-bottom: 4px; }
   .box.pays { background: var(--tint); border: 2.5px solid var(--green); }
   .box.pays b.t { color: var(--green); }
@@ -58,15 +59,15 @@
   ul.ticks { list-style: none; font-size: 12.5px; line-height: 1.4; }
   ul.ticks li { padding-left: 15px; position: relative; }
   ul.ticks li::before { content: ""; position: absolute; left: 2px; top: 6px; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: 0.55; }
-  .min ul.ticks { margin-top: 4px; }
+  .min ul.ticks { margin-top: 3px; font-size: 12px; line-height: 1.3; }
   .min ul.ticks li::before { background: #9fe39a; opacity: 1; }
-  .big2 { font-size: 15px; font-weight: 700; line-height: 1.3; }
+  .big2 { font-size: 14px; font-weight: 700; line-height: 1.3; }
   .big2 small { display: block; font-size: 12.5px; font-weight: 400; color: #444; margin-top: 3px; }
 
   /* how to post */
   .steps { display: flex; gap: 8px; }
-  .step { flex: 1; border: 2.5px solid var(--green); border-radius: 12px; padding: 8px 6px 9px; text-align: center; }
-  .step .n { width: 32px; height: 32px; border-radius: 50%; background: var(--green); color: #fff; font-size: 16px; line-height: 32px; margin: 0 auto 5px; }
+  .step { flex: 1; border: 2.5px solid var(--green); border-radius: 12px; padding: 6px 6px 7px; text-align: center; }
+  .step .n { width: 30px; height: 30px; border-radius: 50%; background: var(--green); color: #fff; font-size: 15px; line-height: 30px; margin: 0 auto 4px; }
   .step p { font-size: 14px; font-weight: 700; line-height: 1.15; }
   .step p.small { font-size: 11px; font-weight: 400; color: #555; margin-top: 3px; }
   .step.key { border-color: var(--red); }
@@ -74,7 +75,7 @@
   .step.key p.small { color: var(--red); font-weight: 700; }
 
   /* example post */
-  .ex { border: 2.5px dashed var(--dark); border-radius: 12px; padding: 10px 13px 11px; position: relative; }
+  .ex { border: 2.5px dashed var(--dark); border-radius: 12px; padding: 9px 13px 10px; position: relative; }
   .ex .tag { position: absolute; top: -11px; left: 14px; background: var(--dark); color: #fff; font-size: 11.5px; font-weight: 700; letter-spacing: 2px; padding: 3px 10px; border-radius: 5px; }
   .ex .msg { background: #f6f6f6; border-left: 5px solid var(--green); border-radius: 6px; padding: 8px 12px; margin-top: 4px; }
   .ex .first { font-family: "Courier New", monospace; font-size: 16px; font-weight: 700; }
@@ -85,16 +86,19 @@
   .ex .detail b { font-size: 13px; color: var(--green); margin-right: 2px; white-space: nowrap; }
   .ex .detail span { background: var(--tint); border: 1.5px solid var(--green); border-radius: 14px; font-size: 11.5px; font-weight: 700; padding: 3px 8px; white-space: nowrap; }
 
-  /* special appointments */
-  .special { display: flex; gap: 9px; }
-  .special .card { flex: 1; background: var(--tint); border: 2.5px solid var(--green); border-radius: 12px; padding: 9px 13px; }
-  .special .card b.t { display: block; font-size: 15px; color: var(--green); margin-bottom: 3px; }
-  .special .card p { font-size: 12.5px; line-height: 1.35; }
-  .special .rules { flex: 1.1; display: flex; flex-direction: column; gap: 7px; }
-  .special .rules div { flex: 1; border-radius: 10px; padding: 6px 12px; color: #fff; font-size: 12.5px; line-height: 1.3; display: flex; flex-direction: column; justify-content: center; }
-  .special .rules div b { font-size: 14.5px; }
-  .special .rules .no { background: var(--red); }
-  .special .rules .yes { background: var(--green); }
+  /* special appointments: its own color, a different workflow */
+  .special { background: #4b2c7a; border-radius: 14px; padding: 8px 11px 11px; color: #fff; }
+  .special .sh { display: flex; align-items: baseline; justify-content: space-between; margin: 0 3px 6px; }
+  .special .sh span { font-size: 17px; letter-spacing: 1.5px; text-transform: uppercase; }
+  .special .sh em { font-style: normal; font-size: 12.5px; font-weight: 700; color: #e2d4f7; }
+  .special .cards { display: flex; gap: 10px; }
+  .special .card { flex: 1; background: #fff; color: #1a1a1a; border-radius: 10px; padding: 7px 12px 9px; }
+  .special .card b.t { display: block; font-size: 16px; color: #4b2c7a; margin-bottom: 4px; }
+  .special .card ul.ticks { font-size: 12px; line-height: 1.35; }
+  .special .pn { display: flex; gap: 6px; margin-top: 7px; }
+  .special .pn span { flex: 1; text-align: center; border-radius: 6px; color: #fff; font-size: 11.5px; font-weight: 700; padding: 4px 4px; }
+  .special .pn .no { background: var(--red); }
+  .special .pn .yes { background: var(--green); }
 
   footer { background: var(--green); color: #fff; text-align: center; font-size: 12px; padding: 8px; }
 </style></head>
@@ -107,29 +111,28 @@
   <main>
     <!-- 1. BONUSES (the main section) -->
     <section>
-      <h2>Your bonus for each finding</h2>
       <div class="cats">
         <div class="cat termite"><div class="h">TermiteShield</div>
-          <div class="r"><div class="pay heavy">$10</div><div><div class="name">Signs of termites</div><div class="what">Mud tubes, damage, swarmers</div></div></div>
+          <div class="r"><div class="pay heavy">$10</div><div><div class="name">Signs of termites</div><div class="what">Damage, mud tubes, swarmers, live termites</div></div></div>
           <div class="r"><div class="pay heavy">$2</div><div><div class="name">Wood to ground</div><div class="what">Wood or siding touching soil</div></div></div>
         </div>
         <div class="cat critter"><div class="h">Critter Control</div>
-          <div class="r"><div class="pay heavy">$4</div><div><div class="name">Droppings</div><div class="what">Rodent, wildlife or bats</div></div></div>
-          <div class="r"><div class="pay heavy">$4</div><div><div class="name">Burrows</div><div class="what">Moles, voles, groundhogs</div></div></div>
+          <div class="r"><div class="pay heavy">$4</div><div><div class="name">Critter Droppings</div><div class="what">Rodent, wildlife or bats: attic, crawl space, home</div></div></div>
+          <div class="r"><div class="pay heavy">$4</div><div><div class="name">Critter Burrows</div><div class="what">Mole, vole or groundhog burrows in the yard</div></div></div>
         </div>
         <div class="cat sig"><div class="h">Signature Pest</div>
-          <div class="r"><div class="pay heavy">$4</div><div><div class="name">Carpenter bees</div><div class="what">Round holes, sawdust below</div></div></div>
-          <div class="r"><div class="pay heavy">$2</div><div><div class="name">Hornet nest</div><div class="what">Wasps, yellow jackets too</div></div></div>
+          <div class="r"><div class="pay heavy">$4</div><div><div class="name">Carpenter Bee Holes</div><div class="what">Round 1/2" holes, sawdust below</div></div></div>
+          <div class="r"><div class="pay heavy">$2</div><div><div class="name">Hornet nest</div><div class="what">Wasp and yellow jacket nests too</div></div></div>
         </div>
         <div class="cat encap wide"><div class="h">Remediation Services</div>
           <div class="rows">
-            <div class="r"><div class="pay heavy">$4</div><div><div class="name">Moisture over 20%</div><div class="what">Meter reading in the photo</div></div></div>
-            <div class="r"><div class="pay heavy">$3</div><div><div class="name">Fungi / mold</div><div class="what">Joists, subfloor, sill plate</div></div></div>
-            <div class="r"><div class="pay heavy">$3</div><div><div class="name">Standing water</div><div class="what">Crawl space floor</div></div></div>
+            <div class="r"><div class="pay heavy">$4</div><div><div class="name">Moisture over 20%</div><div class="what">Meter on the crawl space wood in the photo</div></div></div>
+            <div class="r"><div class="pay heavy">$3</div><div><div class="name">Fungi / mold</div><div class="what">On joists, subfloor or sill plate</div></div></div>
+            <div class="r"><div class="pay heavy">$3</div><div><div class="name">Standing water</div><div class="what">Pooled water on the crawl space floor</div></div></div>
           </div>
         </div>
         <div class="cat qr"><div class="h">Quote Request</div>
-          <div class="r"><div class="pay heavy">$2&ndash;4</div><div><div class="name">Customer asks</div><div class="what">Nothing to photograph? Start the post with "Quote request"</div></div></div>
+          <div class="r"><div class="pay heavy">$2&ndash;4</div><div><div class="name">Customer asked for a quote</div><div class="what">For anything. Snap a photo of the home, post it here, get paid like normal</div></div></div>
         </div>
       </div>
     </section>
@@ -142,12 +145,13 @@
           <div class="lbl">Daily minimum</div>
           <div class="sub">findings per day worked</div>
           <ul class="ticks">
+            <li>An average over the week (15 in a 5-day week)</li>
             <li>Your route DM shows your count</li>
             <li>Miss it: no bonus that week + write-up</li>
           </ul>
         </div>
       </div>
-      <div class="box pays"><b class="t">Every finding pays</b><div class="big2">Bees + hornet nest<br>= 2 bonuses<small>Same pay on every visit</small></div></div>
+      <div class="box pays"><b class="t">Every finding pays</b><div class="big2">2 findings in the same category? Send both, get paid for both.<small>Same pay on every visit</small></div></div>
       <div class="box not"><b class="t">Doesn't count</b>
         <ul class="ticks">
           <li>Apartments, mobile homes</li>
@@ -175,20 +179,32 @@
       <div class="msg">
         <div class="first">Customer: Jane Smith #12345</div>
         <div class="pics"><span>photo 1: close-up</span><span>photo 2: step back</span></div>
-        <div class="desc">About 6 active carpenter bee holes in the fascia above the back deck, left corner by the downspout. Fresh sawdust on the rails, bees flying in and out. Front fascia looks fine.</div>
+        <div class="desc">About 6 active carpenter bee holes in the fascia above the back deck, left corner. Fresh sawdust on the rails, bees flying in and out.</div>
       </div>
       <div class="detail"><b>The more detail, the better:</b><span>What</span><span>Exactly where</span><span>How much</span><span>Active or old</span><span>What the customer said</span></div>
     </div>
 
-    <!-- 5. SPECIAL APPOINTMENTS -->
-    <section>
-      <h2>Special appointments <span>also posted in <b>#inspection-findings</b></span></h2>
-      <div class="special">
-        <div class="card"><b class="t">WDIR</b><p>Post your photos and notes. The WDIR report is made from your post.</p></div>
-        <div class="card"><b class="t">Inspection / Consultation</b><p>Post your photos and notes: what you found and where.</p></div>
-        <div class="rules">
-          <div class="no"><b>Photos: Slack only</b>Never in Briostack</div>
-          <div class="yes"><b>Notes: Slack + Briostack</b>Copy and paste</div>
+    <!-- 5. SPECIAL APPOINTMENTS: a different workflow, same channel -->
+    <section class="special">
+      <div class="sh"><span class="heavy">Special appointments</span><em>Also posted in #inspection-findings</em></div>
+      <div class="cards">
+        <div class="card"><b class="t">WDIR</b>
+          <ul class="ticks">
+            <li>Start with "WDIR" + customer name and ID</li>
+            <li>Photo + note for everything you find, and where</li>
+            <li>Say which areas you checked (crawl space, attic)</li>
+            <li>We fill out, sign and send the report</li>
+          </ul>
+          <div class="pn"><span class="no">Photos: Slack only</span><span class="yes">Notes: Slack + Briostack</span></div>
+        </div>
+        <div class="card"><b class="t">Inspection / Consultation</b>
+          <ul class="ticks">
+            <li>Customer name and ID first</li>
+            <li>Photos + notes: what you found, where, how bad</li>
+            <li>What the customer wants quoted</li>
+            <li>Findings pay like normal</li>
+          </ul>
+          <div class="pn"><span class="no">Photos: Slack only</span><span class="yes">Notes: Slack + Briostack</span></div>
         </div>
       </div>
     </section>

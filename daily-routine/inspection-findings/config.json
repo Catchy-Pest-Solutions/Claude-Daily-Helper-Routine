@@ -95,11 +95,15 @@
     { "key": "standing_water", "sheetLabel": "Standing water", "label": "Standing water (crawl space)", "short": "Standing water", "techList": true, "plan": "encapsulation", "bonus": 3, "remediation": "encapsulation" },
     { "key": "exclusion_needed", "sheetLabel": "Exclusion needed", "label": "Exclusion needed (a specific gap a mouse could fit through that our exclusion work can fix)", "plan": "critter", "bonus": 2, "infographic": "exclusion-needed", "exclusionDefault": true, "retired": "2026-12-08" },
     { "key": "bats", "sheetLabel": "Droppings (bats)", "label": "Bats (droppings piled under a roof edge or porch ceiling, or bats seen or heard): part of the v2.0 droppings finding, same $4 bonus, still a Bat Remediation quote", "plan": "bat", "bonus": 4, "remediation": "exclusion" },
-    { "key": "quote_request", "sheetLabel": "Quote request", "label": "Quote request (the customer asked; no photos needed)", "plan": null, "bonus": 2 }
+    { "key": "quote_request", "sheetLabel": "Quote request", "label": "Quote request (the customer asked for a quote; a photo of the home goes on the quote; pay by what they asked for: quoteRequestBonus)", "plan": null, "bonus": 2 }
   ],
   "upsells": {
     "_doc": "Findings that book an in-person upsell visit instead of a price (action \"upsell\"): a remediation visit (config.remediation; an office task until Dec 8), nothing sent to the customer, the tech earns the bonus. repeatDays: the same customer and home can't get the same upsell again for this many days (Daniel, Dec 7: 180 for encapsulation). No plan covers these, so Catchy Club and plan customers still count.",
     "encapsulation": { "name": "Crawl space encapsulation (in-person visit)", "short": "Encapsulation", "repeatDays": 180 }
+  },
+  "quoteRequestBonus": {
+    "_doc": "Daniel, Dec 9, 2026: a quote request pays by what the customer asked for (the requestKind: the plan on a quote decision, the decision's requestKind on an office task). $4 Critter Control, TermiteShield, remediation (encapsulation, exclusion, insulation), bats; $2 Signature, one-time treatments, WDIR; $3 anything else (mosquito, other recurring services). Before Dec 9 every quote request paid $2 (the finding's bonus).",
+    "byKind": { "critter": 4, "termite": 4, "remediation": 4, "bat": 4, "signature": 2, "one_time": 2, "wdir": 2, "other": 3 }
   },
   "weeklyMinimum": {
     "_doc": "Daniel, Dec 8, 2026: each tech must average perDay counted findings per day worked, measured over the pay week (Thursday-Wednesday by visit date). A counted finding is one finding on a Leads sheet row with a bonus (a quote request is one). Days worked: days the tech was primary on a completed Briostack appointment. Miss it: no findings bonus that week (payroll pays $0, the Thursday summary shows it) and the tech gets a DM that tags Daniel for a write-up. The route DM shows how many are still needed. Applies from the week starting since.",
