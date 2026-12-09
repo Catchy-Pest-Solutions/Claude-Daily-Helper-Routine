@@ -11,12 +11,11 @@
   .page { height: 11in; display: flex; flex-direction: column; }
   .page > * { flex-shrink: 0; }
 
-  header { background: var(--green); color: #fff; padding: 9px 0.45in; display: flex; align-items: center; justify-content: space-between; }
-  header .logo { background: #fff; border-radius: 12px; padding: 6px 12px; }
-  header img { height: 62px; display: block; }
+  header { padding: 10px 0.45in 8px; margin: 0 0.45in; padding-left: 0; padding-right: 0; border-bottom: 3px solid var(--green); display: flex; align-items: center; justify-content: space-between; }
+  header img { height: 46px; display: block; }
   header .title { text-align: right; }
-  header h1 { font-size: 36px; line-height: 1; letter-spacing: -0.5px; }
-  header p { font-size: 14px; margin-top: 6px; letter-spacing: 3px; text-transform: uppercase; }
+  header h1 { font-size: 30px; line-height: 1; letter-spacing: -0.5px; color: var(--green); }
+  header p { font-size: 12px; margin-top: 4px; letter-spacing: 3px; text-transform: uppercase; color: var(--dark); font-weight: 700; }
 
   main { padding: 12px 0.45in 10px; flex: 1; display: flex; flex-direction: column; justify-content: space-between; }
   h2 { font-size: 15px; letter-spacing: 2px; text-transform: uppercase; color: var(--green); margin-bottom: 7px; display: flex; align-items: center; gap: 8px; }
@@ -33,7 +32,7 @@
   .cat .pay { font-size: 26px; min-width: 52px; color: var(--c); flex-shrink: 0; }
   .cat .name { font-size: 14px; font-weight: 700; line-height: 1.15; }
   .cat .what { font-size: 11px; color: #555; line-height: 1.25; margin-top: 1px; }
-  .cat.wide { grid-column: span 2; }
+  .cats.row2 { grid-template-columns: 2.35fr 1fr; margin-top: 9px; }
   .cat.wide .rows { display: flex; flex: 1; }
   .cat.wide .r { flex: 1; border-top: none; border-left: 1px solid #e6e6e6; }
   .cat.wide .r:first-child { border-left: none; }
@@ -90,7 +89,7 @@
   .special { background: #4b2c7a; border-radius: 14px; padding: 8px 11px 11px; color: #fff; }
   .special .sh { display: flex; align-items: baseline; justify-content: space-between; margin: 0 3px 6px; }
   .special .sh span { font-size: 17px; letter-spacing: 1.5px; text-transform: uppercase; }
-  .special .sh em { font-style: normal; font-size: 12.5px; font-weight: 700; color: #e2d4f7; }
+  .special .sh em { font-style: normal; font-size: 17px; font-weight: 700; color: #fff; }
   .special .cards { display: flex; gap: 10px; }
   .special .card { flex: 1; background: #fff; color: #1a1a1a; border-radius: 10px; padding: 7px 12px 9px; }
   .special .card b.t { display: block; font-size: 16px; color: #4b2c7a; margin-bottom: 4px; }
@@ -104,7 +103,7 @@
 </style></head>
 <body><div class="page">
   <header>
-    <div class="logo"><img src="../../lead-followup/assets/logo-email.png" alt="Catchy Pest Solutions"></div>
+    <img src="../../lead-followup/assets/logo-email.png" alt="Catchy Pest Solutions">
     <div class="title"><h1 class="heavy">#inspection-findings 2.0</h1><p>Technician field guide</p></div>
   </header>
 
@@ -117,22 +116,24 @@
           <div class="r"><div class="pay heavy">$2</div><div><div class="name">Wood to ground</div><div class="what">Wood or siding touching soil</div></div></div>
         </div>
         <div class="cat critter"><div class="h">Critter Control</div>
-          <div class="r"><div class="pay heavy">$4</div><div><div class="name">Critter Droppings</div><div class="what">Rodent, wildlife or bats: attic, crawl space, home</div></div></div>
+          <div class="r"><div class="pay heavy">$4</div><div><div class="name">Critter Droppings</div><div class="what">Rodent, wildlife or bat droppings: attic, crawl space or anywhere else</div></div></div>
           <div class="r"><div class="pay heavy">$4</div><div><div class="name">Critter Burrows</div><div class="what">Mole, vole or groundhog burrows in the yard</div></div></div>
         </div>
         <div class="cat sig"><div class="h">Signature Pest</div>
-          <div class="r"><div class="pay heavy">$3</div><div><div class="name">Carpenter Bee Holes</div><div class="what">Round 1/2" holes, sawdust below</div></div></div>
-          <div class="r"><div class="pay heavy">$2</div><div><div class="name">Hornet nest</div><div class="what">Wasp and yellow jacket nests too</div></div></div>
+          <div class="r"><div class="pay heavy">$3</div><div><div class="name">Carpenter Bee Holes</div><div class="what">Round 1/4" holes, sawdust and droppings splatter below</div></div></div>
+          <div class="r"><div class="pay heavy">$2</div><div><div class="name">Hornet nest</div><div class="what">Any wasp, hornet or yellow jacket nest on the home</div></div></div>
         </div>
+      </div>
+      <div class="cats row2">
         <div class="cat encap wide"><div class="h">Remediation Services</div>
           <div class="rows">
-            <div class="r"><div class="pay heavy">$4</div><div><div class="name">Moisture over 20%</div><div class="what">Meter on the crawl space wood in the photo</div></div></div>
+            <div class="r"><div class="pay heavy">$4</div><div><div class="name">Moisture Reading</div><div class="what">Any crawl space wood reading over 20%</div></div></div>
             <div class="r"><div class="pay heavy">$3</div><div><div class="name">Fungi / mold</div><div class="what">On joists, subfloor or sill plate</div></div></div>
             <div class="r"><div class="pay heavy">$3</div><div><div class="name">Standing water</div><div class="what">Pooled water on the crawl space floor</div></div></div>
           </div>
         </div>
         <div class="cat qr"><div class="h">Quote Request</div>
-          <div class="r"><div class="pay heavy">$2&ndash;4</div><div><div class="name">Customer asked for a quote</div><div class="what">For anything. Snap a photo of the home, post it here, get paid like normal</div></div></div>
+          <div class="r"><div class="pay heavy">$2&ndash;4</div><div><div class="name">Customer asked</div><div class="what">For anything. Snap a photo of the home, post it here, get paid like normal</div></div></div>
         </div>
       </div>
     </section>
