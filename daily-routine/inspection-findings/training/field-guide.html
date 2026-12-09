@@ -32,7 +32,7 @@
   .cat .pay { font-size: 26px; min-width: 52px; color: var(--c); flex-shrink: 0; }
   .cat .name { font-size: 14px; font-weight: 700; line-height: 1.15; }
   .cat .what { font-size: 11px; color: #555; line-height: 1.25; margin-top: 1px; }
-  .cats.row2 { grid-template-columns: 2.35fr 1fr; margin-top: 9px; }
+  .cat.wide { grid-column: span 2; }
   .cat.wide .rows { display: flex; flex: 1; }
   .cat.wide .r { flex: 1; border-top: none; border-left: 1px solid #e6e6e6; }
   .cat.wide .r:first-child { border-left: none; }
@@ -107,20 +107,18 @@
     <!-- 1. BONUSES (the main section) -->
     <section>
       <div class="cats">
-        <div class="cat termite"><div class="h">TermiteShield</div>
-          <div class="r"><div class="pay heavy">$10</div><div><div class="name">Signs of termites</div><div class="what">Damage, mud tubes, swarmers, live termites</div></div></div>
-          <div class="r"><div class="pay heavy">$2</div><div><div class="name">Wood to ground</div><div class="what">Wood or siding touching soil</div></div></div>
-        </div>
         <div class="cat critter"><div class="h">Critter Control</div>
           <div class="r"><div class="pay heavy">$4</div><div><div class="name">Critter Droppings</div><div class="what">Rodent, wildlife or bat droppings: attic, crawl space or anywhere else</div></div></div>
           <div class="r"><div class="pay heavy">$4</div><div><div class="name">Critter Burrows</div><div class="what">Mole, vole or groundhog burrows in the yard</div></div></div>
+        </div>
+        <div class="cat termite"><div class="h">TermiteShield</div>
+          <div class="r"><div class="pay heavy">$10</div><div><div class="name">Signs of termites</div><div class="what">Damage, mud tubes, swarmers, live termites</div></div></div>
+          <div class="r"><div class="pay heavy">$2</div><div><div class="name">Wood to ground</div><div class="what">Wood or siding touching soil</div></div></div>
         </div>
         <div class="cat sig"><div class="h">Signature Pest</div>
           <div class="r"><div class="pay heavy">$3</div><div><div class="name">Carpenter Bee Holes</div><div class="what">Round 1/4" holes, sawdust and droppings splatter below</div></div></div>
           <div class="r"><div class="pay heavy">$2</div><div><div class="name">Hornet nest</div><div class="what">Any wasp, hornet or yellow jacket nest on the home</div></div></div>
         </div>
-      </div>
-      <div class="cats row2">
         <div class="cat encap wide"><div class="h">Remediation Services</div>
           <div class="rows">
             <div class="r"><div class="pay heavy">$4</div><div><div class="name">Moisture Reading</div><div class="what">Any crawl space wood reading over 20%</div></div></div>
