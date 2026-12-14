@@ -5,6 +5,10 @@ instead of pointing every review request at one profile and switching it
 around, which brought reviews in batches that Google flagged and removed
 (Daniel, Dec 14, 2026).
 
+**Live since Dec 14, 2026.** All 15 review notifications updated by Daniel;
+first confirmed send that afternoon (General Pest Regular, text and email,
+`?s=gp-regular&c=17583`, so `${customerId}` fills in).
+
 ## How it works
 
 1. After every completed appointment (all but daily wildlife trapping),
