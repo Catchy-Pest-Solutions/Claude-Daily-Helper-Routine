@@ -30,6 +30,11 @@ Reference docs, read the relevant one before touching an integration:
 - `daily-routine/cancel-flow/README.md`: the cancel form (Cancel Request
   task -> texted link -> WordPress form with rules-based retention offers ->
   results task for Steve B). Routine instructions: `cancel-flow/ROUTINE_PROMPT.md`.
+- `daily-routine/review-rotation/README.md`: Google review rotation. The
+  Briostack "Review - ..." notifications link to
+  catchypestsolutions.com/review/, which spreads customers evenly over the
+  active Business Profiles (no customer twice on one profile, same profile
+  for one visit; Waynesville paused) from the "Review Rotation" Sheet.
 - `daily-routine/daily-summary/ROUTINE_PROMPT.md`: the daily technician
   route DMs (`daily-summary/tech-route.js`: stops in order, trap counts and
   the inspection findings each tech can post at each stop), office

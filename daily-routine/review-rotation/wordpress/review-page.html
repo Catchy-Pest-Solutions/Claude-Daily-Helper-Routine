@@ -1,0 +1,95 @@
+<!--
+  Google review rotation page: catchypestsolutions.com/review/
+  Paste into one Custom HTML block on a WordPress page with the slug "review".
+  Set APPS_SCRIPT_URL to the Apps Script web app's /exec URL.
+
+  Link format (Briostack "Review - ..." notifications):
+    https://catchypestsolutions.com/review/?s=<template>&c=<customer ID merge field>
+  The page asks the Apps Script which Business Profile to open and goes
+  there. If the Apps Script doesn't answer in 5 seconds, it picks from
+  FALLBACK itself (same profile as this phone's last visit if within 21
+  days, else one this phone hasn't been sent to). Keep FALLBACK to the
+  active profiles in the Sheet.
+-->
+<div id="cps-review" style="max-width:520px;margin:48px auto;padding:0 20px;text-align:center;font-family:inherit;">
+  <h2 style="margin:0 0 12px;">Thank you for choosing Catchy Pest Solutions!</h2>
+  <p id="cps-review-msg" style="font-size:18px;margin:0 0 24px;">Opening Google so you can leave a quick review&hellip;</p>
+  <a id="cps-review-btn" href="https://catchypestsolutions.com/" style="display:none;padding:14px 28px;background:#2e7d32;color:#fff;border-radius:6px;text-decoration:none;font-size:18px;">Leave a review on Google</a>
+</div>
+<script>
+(function () {
+  var APPS_SCRIPT_URL = 'PASTE_THE_APPS_SCRIPT_EXEC_URL_HERE';
+  var REVIEW_URL = 'https://search.google.com/local/writereview?placeid=';
+  var FALLBACK = [
+    { name: 'Arden', placeId: 'ChIJ6RhzYyztWYgRhj284RQefhw' },
+    { name: 'Asheville', placeId: 'ChIJ0ddq3ybmcEIRBxt0WSFQzok' },
+    { name: 'Black Mountain', placeId: 'ChIJW2-eXru8bEkRmL-K5OGauEQ' },
+    { name: 'Hendersonville', placeId: 'ChIJY2qJ9UnDWYgR67cIUDZpqwg' },
+    { name: 'Morganton', placeId: 'ChIJ32QwiY7CYQ8R6KXUMMlWo_E' }
+  ];
+  var STORE = 'cpsReview';
+  var STICKY_DAYS = 21;
+
+  var q = new URLSearchParams(window.location.search);
+  var c = (q.get('c') || '').replace(/\D/g, '').slice(0, 12);
+  var s = (q.get('s') || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40);
+
+  function load() {
+    try { return JSON.parse(window.localStorage.getItem(STORE) || '{}') || {}; } catch (e) { return {}; }
+  }
+  function save(v) {
+    try { window.localStorage.setItem(STORE, JSON.stringify(v)); } catch (e) {}
+  }
+  var mem = load();
+  if (!/^[A-Za-z0-9]{10,40}$/.test(mem.device || '')) {
+    mem.device = '';
+    var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+    for (var i = 0; i < 20; i++) mem.device += chars.charAt(Math.floor(Math.random() * chars.length));
+    save(mem);
+  }
+  var today = new Date().toISOString().slice(0, 10);
+  var days = function (a, b) { return Math.round((Date.parse(b) - Date.parse(a)) / 86400000); };
+
+  var done = false;
+  function go(url, name) {
+    if (done) return;
+    done = true;
+    if (name && (!mem.last || mem.last.name !== name)) {
+      mem.used = (mem.used || []).filter(function (n) { return n !== name; }).concat([name]);
+      mem.last = { name: name, date: today };
+      save(mem);
+    }
+    var btn = document.getElementById('cps-review-btn');
+    btn.href = url;
+    btn.style.display = 'inline-block';
+    document.getElementById('cps-review-msg').textContent = 'If Google doesn’t open by itself, tap the button below.';
+    window.location.replace(url);
+  }
+
+  function fallback() {
+    if (done) return;
+    var names = FALLBACK.map(function (p) { return p.name; });
+    var pickName = null;
+    if (mem.last && names.indexOf(mem.last.name) >= 0 && days(mem.last.date, today) < STICKY_DAYS) pickName = mem.last.name;
+    if (!pickName) {
+      var used = mem.used || [];
+      var fresh = names.filter(function (n) { return used.indexOf(n) < 0; });
+      if (!fresh.length) { fresh = names.filter(function (n) { return n !== (mem.last && mem.last.name); }); mem.used = []; }
+      pickName = fresh[Math.floor(Math.random() * fresh.length)];
+    }
+    var p = FALLBACK.filter(function (x) { return x.name === pickName; })[0];
+    go(REVIEW_URL + p.placeId, p.name);
+  }
+
+  var timer = setTimeout(fallback, 5000);
+  var url = APPS_SCRIPT_URL + '?action=pick&s=' + encodeURIComponent(s) + '&c=' + encodeURIComponent(c) + '&d=' + encodeURIComponent(mem.device);
+  fetch(url)
+    .then(function (r) { return r.json(); })
+    .then(function (j) {
+      clearTimeout(timer);
+      if (j && typeof j.url === 'string' && j.url.indexOf(REVIEW_URL) === 0) go(j.url, j.profile);
+      else fallback();
+    })
+    .catch(function () { clearTimeout(timer); fallback(); });
+})();
+</script>
