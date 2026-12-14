@@ -67,6 +67,7 @@ const ACTIVE5 = ['Arden', 'Asheville', 'Black Mountain', 'Hendersonville', 'Morg
 
 test('setup: six profiles, Waynesville paused; health lists the five active', () => {
   const { sandbox, tabs } = load();
+  assert.strictEqual(tabs.Profiles.rows[6][3], '2027-01-01');
   assert.deepStrictEqual(tabs.Profiles.rows.slice(1).map((r) => [r[0], r[2]]), [
     ['Arden', 'Active'], ['Asheville', 'Active'], ['Black Mountain', 'Active'],
     ['Hendersonville', 'Active'], ['Morganton', 'Active'], ['Waynesville', 'Paused'],
@@ -102,9 +103,9 @@ test('same visit: text, email and a second service on the visit all go to one pr
 });
 
 test('regular customer every 10 weeks: all five profiles once before any repeat, then the oldest', () => {
-  const ctx = load({ today: '2026-01-05' });
+  const ctx = load({ today: '2025-01-06' });
   const seen = [];
-  const day = (n) => new Date(Date.UTC(2026, 0, 5) + n * 86400000).toISOString().slice(0, 10);
+  const day = (n) => new Date(Date.UTC(2025, 0, 6) + n * 86400000).toISOString().slice(0, 10);
   for (let visit = 0; visit < 7; visit++) {
     ctx.sandbox.TODAY = day(visit * 70);
     seen.push(ctx.pick({ c: '555', s: 'gp-regular' }).profile);
@@ -182,10 +183,28 @@ test('no lock: still picks, writes nothing; no active profiles: error for the pa
   assert.deepStrictEqual(off.pick({ c: '1' }), { error: 'No active profiles' });
 });
 
-test('page fallback list matches the active profiles in Code.gs', () => {
+test('page fallback list matches the profiles and resume dates in Code.gs', () => {
   const page = fs.readFileSync(path.join(__dirname, '..', 'wordpress', 'review-page.html'), 'utf8');
   const code = fs.readFileSync(path.join(__dirname, '..', 'relay', 'Code.gs'), 'utf8');
-  const pagePairs = [...page.matchAll(/name: '([^']+)', placeId: '([^']+)'/g)].map((m) => `${m[1]} ${m[2]}`);
-  const codePairs = [...code.matchAll(/\['([^']+)', '(ChIJ[^']+)', 'Active'/g)].map((m) => `${m[1]} ${m[2]}`);
+  const pagePairs = [...page.matchAll(/name: '([^']+)', placeId: '([^']+)'(?:, from: '([^']+)')?/g)].map((m) => `${m[1]} ${m[2]}${m[3] ? ` from ${m[3]}` : ''}`);
+  const codePairs = [...code.matchAll(/\['([^']+)', '(ChIJ[^']+)', '(?:Active|Paused)', '([^']*)'/g)].map((m) => `${m[1]} ${m[2]}${m[3] ? ` from ${m[3]}` : ''}`);
   assert.deepStrictEqual(pagePairs, codePairs);
+});
+
+test('Waynesville comes back Jan 1, 2027 into the rotation, without catching up on the week it missed', () => {
+  const ctx = load({ today: '2027-01-01' });
+  // The other five had 20 each a day all week.
+  const week = {};
+  for (let d = 25; d <= 31; d++) week[`2026-12-${d}`] = { Arden: 20, Asheville: 20, 'Black Mountain': 20, Hendersonville: 20, Morganton: 20 };
+  ctx.props.counts = JSON.stringify(week);
+  const seq = [];
+  for (let i = 0; i < 30; i++) seq.push(ctx.pick({ c: String(3000 + i) }).profile);
+  const n = {};
+  seq.forEach((p) => { n[p] = (n[p] || 0) + 1; });
+  for (const p of [...ACTIVE5, 'Waynesville']) assert.strictEqual(n[p], 5, p);
+  // Never twice in a row: one per round, first in each round (fewest this week).
+  for (let r = 0; r < 5; r++) assert.strictEqual(seq[r * 6], 'Waynesville');
+  // Still paused on Dec 31.
+  const before = load({ today: '2026-12-31' });
+  for (let i = 0; i < 12; i++) assert.notStrictEqual(before.pick({ c: String(i + 1) }).profile, 'Waynesville');
 });

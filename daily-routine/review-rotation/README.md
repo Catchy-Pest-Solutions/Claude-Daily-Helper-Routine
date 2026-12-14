@@ -27,8 +27,11 @@ around, which brought reviews in batches that Google flagged and removed
      Google keeps only one review per person per profile, so a repeat
      would just overwrite their old review.
    - **Even, steady growth.** Among those, the profile sent the fewest
-     customers in the last 7 days (per its Weight). Every active profile
-     gets about the same number every day, so nothing arrives in a batch.
+     customers today (per its Weight; a tie goes to the fewest in the last
+     7 days). Every active profile gets the same number every day, so
+     nothing arrives in a batch, and a profile coming back from a pause
+     just rejoins the rotation instead of catching up on the days it
+     missed.
 4. If the Apps Script doesn't answer within 5 seconds, the page picks by
    itself from its own list (`FALLBACK`). It uses the same rules, but it
    only remembers that phone or computer, not the customer.
@@ -47,14 +50,16 @@ same phone still rotates.
 | **Log** | Every click: time, customer, template, profile, why |
 
 Starting setup (Dec 14, 2026): Arden, Asheville, Black Mountain,
-Hendersonville and Morganton are Active with Weight 1. **Waynesville is Paused**
-to cool off: it kept losing reviews. Asheville, the main profile (954
-reviews), gets an equal share rather than all the initials.
+Hendersonville and Morganton are Active with Weight 1. **Waynesville is Paused
+with Resume on 2027-01-01** (Daniel: let it cool off, it kept losing
+reviews). It rejoins the rotation by itself on Jan 1, 2027, with an equal
+share. Asheville, the main profile (954 reviews), gets an equal share
+rather than all the initials.
 
-To bring Waynesville back slowly, set Status `Active` and Weight `0.5` for a
-few weeks, then `1`. Or put a date in Resume on. The page's `FALLBACK` list
-only covers the rare times the script doesn't answer. Update it when a
-profile is added or removed for good, not for a pause.
+The page's `FALLBACK` list only covers the rare times the script doesn't
+answer. It has the same profiles, with Waynesville marked
+`from: '2027-01-01'`. Update it when a profile is added or removed for good,
+not for a pause.
 
 Review counts per profile are already tracked weekly in the payroll "Google
 Reviews (payroll)" sheet, which shows whether each profile is growing
@@ -88,13 +93,12 @@ there with:
 | 10533 | Review - Termite Regular | `https://catchypestsolutions.com/review/?s=termite-regular&c=${customerId}` |
 | 10511 | Review WDIR - Initial | `https://catchypestsolutions.com/review/?s=wdir&c=${customerId}` |
 
-`${customerId}` is a guess at Briostack's token name. The templates use
-`${customerFirstName}` for the name. Click **Replaceable Tokens** (above
-the Body and above the Message) for the customer ID / account number token
-and use its exact name. If there is none, leave `&c=...` off and the device ID takes over.
-After the first sends, the Communications tab (or
-`GET customers/{id}/communications/{communicationId}`) shows whether the
-number filled in.
+`${customerId}` is Briostack's customer ID token (in the Replaceable
+Tokens list, confirmed by Daniel Dec 14, 2026). After the first sends, the
+Communications tab (or `GET customers/{id}/communications/{communicationId}`)
+shows the link with the number filled in. Only the links change: the
+wording (including the lunch/tip line) and the email footer (1854
+Hendersonville Rd is the mailing PO box) stay as they are.
 
 ## Setup
 

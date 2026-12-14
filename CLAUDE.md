@@ -34,7 +34,8 @@ Reference docs, read the relevant one before touching an integration:
   Briostack "Review - ..." notifications link to
   catchypestsolutions.com/review/, which spreads customers evenly over the
   active Business Profiles (no customer twice on one profile, same profile
-  for one visit; Waynesville paused) from the "Review Rotation" Sheet.
+  for one visit; Waynesville paused until Jan 1, 2027) from the "Review
+  Rotation" Sheet.
 - `daily-routine/daily-summary/ROUTINE_PROMPT.md`: the daily technician
   route DMs (`daily-summary/tech-route.js`: stops in order, trap counts and
   the inspection findings each tech can post at each stop), office

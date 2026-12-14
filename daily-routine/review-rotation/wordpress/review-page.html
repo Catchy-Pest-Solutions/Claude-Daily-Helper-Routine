@@ -9,7 +9,8 @@
   there. If the Apps Script doesn't answer in 5 seconds, it picks from
   FALLBACK itself (same profile as this phone's last visit if within 21
   days, else one this phone hasn't been sent to). Keep FALLBACK to the
-  active profiles in the Sheet.
+  active profiles in the Sheet; "from" leaves a profile out before that
+  date (Waynesville is paused until Jan 1, 2027).
 -->
 <div id="cps-review" style="max-width:520px;margin:48px auto;padding:0 20px;text-align:center;font-family:inherit;">
   <h2 style="margin:0 0 12px;">Thank you for choosing Catchy Pest Solutions!</h2>
@@ -25,7 +26,8 @@
     { name: 'Asheville', placeId: 'ChIJ0ddq3ybmcEIRBxt0WSFQzok' },
     { name: 'Black Mountain', placeId: 'ChIJW2-eXru8bEkRmL-K5OGauEQ' },
     { name: 'Hendersonville', placeId: 'ChIJY2qJ9UnDWYgR67cIUDZpqwg' },
-    { name: 'Morganton', placeId: 'ChIJ32QwiY7CYQ8R6KXUMMlWo_E' }
+    { name: 'Morganton', placeId: 'ChIJ32QwiY7CYQ8R6KXUMMlWo_E' },
+    { name: 'Waynesville', placeId: 'ChIJ-5DPFHntWYgRPjc9x5kXISY', from: '2027-01-01' }
   ];
   var STORE = 'cpsReview';
   var STICKY_DAYS = 21;
@@ -47,7 +49,8 @@
     for (var i = 0; i < 20; i++) mem.device += chars.charAt(Math.floor(Math.random() * chars.length));
     save(mem);
   }
-  var today = new Date().toISOString().slice(0, 10);
+  var today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+  FALLBACK = FALLBACK.filter(function (p) { return !p.from || p.from <= today; });
   var days = function (a, b) { return Math.round((Date.parse(b) - Date.parse(a)) / 86400000); };
 
   var done = false;

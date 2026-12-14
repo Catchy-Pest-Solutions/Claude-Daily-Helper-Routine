@@ -17,9 +17,11 @@
  *     customer (a visit every 10 weeks) gets each active profile once
  *     before any repeats, since Google counts only one review per person
  *     per profile.
- *  3. Among those, the profile sent the fewest customers in the last
- *     BALANCE_DAYS, per its Weight, so every profile grows a little every
- *     day.
+ *  3. Among those, the profile sent the fewest customers today, per its
+ *     Weight, so every profile grows a little every day; a tie goes to the
+ *     one with the fewest in the last BALANCE_DAYS. Balancing by the day
+ *     means a profile coming back from a pause just rejoins the rotation:
+ *     it doesn't catch up on the days it missed, which would be a batch.
  * Paused profiles (Profiles tab, Status) get nobody; "Resume on" turns one
  * back on by itself on that date.
  *
@@ -48,7 +50,7 @@ var START_PROFILES = [
   ['Black Mountain', 'ChIJW2-eXru8bEkRmL-K5OGauEQ', 'Active', '', 1, 0, '105 W State St Suite 2, Black Mountain'],
   ['Hendersonville', 'ChIJY2qJ9UnDWYgR67cIUDZpqwg', 'Active', '', 1, 0, '1620 Asheville Hwy Ste 212, Hendersonville'],
   ['Morganton', 'ChIJ32QwiY7CYQ8R6KXUMMlWo_E', 'Active', '', 1, 0, '301 W Meeting St Suite F, Morganton'],
-  ['Waynesville', 'ChIJ-5DPFHntWYgRPjc9x5kXISY', 'Paused', '', 1, 0, '491 Allens Creek Rd Suite 2, Waynesville. Cooling off (Daniel, Dec 14, 2026)'],
+  ['Waynesville', 'ChIJ-5DPFHntWYgRPjc9x5kXISY', 'Paused', '2027-01-01', 1, 0, '491 Allens Creek Rd Suite 2, Waynesville. Cooling off until Jan 1, 2027 (Daniel, Dec 14, 2026)'],
 ];
 
 // ---------- entry points ----------
@@ -87,7 +89,7 @@ function pick_(p) {
     if (!active.length) return { error: 'No active profiles' };
     var cust = key ? findCustomer_(key) : null;
     var counts = recentCounts_(today);
-    var choice = choose_(active, cust ? cust.history : [], counts, today, Math.random);
+    var choice = choose_(active, cust ? cust.history : [], dayCounts_(today), counts, today, Math.random);
     if (locked) {
       if (!choice.repeat) {
         if (key) saveCustomer_(key, cust, [{ name: choice.name, date: today }].concat(cust ? cust.history : []), today);
@@ -108,8 +110,9 @@ function pick_(p) {
 
 // Pure: which profile this customer goes to.
 // active: [{name, weight}]; history: [{name, date}] newest first;
-// counts: {name: customers sent in the last BALANCE_DAYS}; today 'YYYY-MM-DD'.
-function choose_(active, history, counts, today, rand) {
+// todayCounts / weekCounts: {name: customers sent today / in the last
+// BALANCE_DAYS}; today 'YYYY-MM-DD'.
+function choose_(active, history, todayCounts, weekCounts, today, rand) {
   var names = active.map(function (a) { return a.name; });
   var last = history[0];
   if (last && daysBetween_(last.date, today) < STICKY_DAYS && names.indexOf(last.name) >= 0) {
@@ -129,11 +132,11 @@ function choose_(active, history, counts, today, rand) {
   }
   var best = null;
   candidates.forEach(function (a) {
-    var score = (counts[a.name] || 0) / (a.weight > 0 ? a.weight : 1);
-    var tie = rand();
-    if (!best || score < best.score || (score === best.score && tie < best.tie)) best = { name: a.name, score: score, tie: tie };
+    var w = a.weight > 0 ? a.weight : 1;
+    var c = { name: a.name, day: (todayCounts[a.name] || 0) / w, week: (weekCounts[a.name] || 0) / w, tie: rand() };
+    if (!best || c.day < best.day || (c.day === best.day && (c.week < best.week || (c.week === best.week && c.tie < best.tie)))) best = c;
   });
-  return { name: best.name, why: why + ', fewest this week', repeat: false };
+  return { name: best.name, why: why + ', fewest today', repeat: false };
 }
 
 // ---------- the Sheet ----------
@@ -191,6 +194,11 @@ function recentCounts_(today) {
     Object.keys(byDay[day]).forEach(function (n) { out[n] = (out[n] || 0) + byDay[day][n]; });
   });
   return out;
+}
+
+function dayCounts_(today) {
+  var byDay = JSON.parse(PropertiesService.getScriptProperties().getProperty('counts') || '{}');
+  return byDay[today] || {};
 }
 
 function bumpCount_(today, name) {
