@@ -118,7 +118,21 @@ function holidayList(todayYmd) {
 
 // Everything the page needs, saved to Drive under the token. Only what the
 // customer may see goes in "page"; the rest is for the routine.
-function buildSnapshot({ token, task, customer, services, appointments, signer, nowMs, config, content }) {
+// What the office wrote on the Cancel Request task, minus the [AI TASK]
+// notes the routine appends (Daniel, Dec 14, 2026: the office puts
+// instructions there, e.g. how to sign, no fees, a refund already settled).
+function officeNote(task) {
+  return String(task?.description || '')
+    .split(/\n\s*\n/)
+    .filter((para) => !para.trim().startsWith(PREFIX))
+    .join('\n\n')
+    .trim()
+    .slice(0, 2000);
+}
+
+// noFee: the office said on the task not to charge a cancel fee, so the page
+// shows none and the final bill leaves it out.
+function buildSnapshot({ token, task, customer, services, appointments, signer, nowMs, config, content, noFee = false }) {
   const today = cal.toEastern(nowMs).date;
   const plans = cancellablePlans(services, config);
   const visits = (appointments || []).filter((a) => a.statusId === 'SVC_TICK_COMPLETED').length;
@@ -129,7 +143,7 @@ function buildSnapshot({ token, task, customer, services, appointments, signer, 
     const key = planKey(s.serviceCategoryName);
     const c = content.plans[key];
     const monthly = monthlyOf(s);
-    const fee = earlyCancelFee(s, services, config, today);
+    const fee = noFee ? { fee: 0, reason: 'waived by the office on the Cancel Request task' } : earlyCancelFee(s, services, config, today);
     return {
       serviceId: String(s.serviceId),
       key,
@@ -160,6 +174,7 @@ function buildSnapshot({ token, task, customer, services, appointments, signer, 
     taskId: String(task.taskId),
     customerId: String(customer.customerId),
     signer,
+    officeNote: officeNote(task) || null,
     testMode: !!config.testMode,
     page: {
       firstName: firstNameOf(customer),
@@ -494,6 +509,7 @@ function formResults({ raw, snapshot, customer, nowMs, config, appointments = nu
     'Next steps:',
     ...steps.map((s) => (/^\d\./.test(s) ? s : `- ${s}`)),
     '',
+    ...(snapshot.officeNote ? [`Office note on the Cancel Request task: "${snapshot.officeNote}"`, ''] : []),
     `From the Cancel Request task ${snapshot.taskId}${snapshot.signer ? ` created by ${snapshot.signer}` : ''}.`,
   ];
   const description = lines.join('\n');
@@ -505,6 +521,7 @@ function formResults({ raw, snapshot, customer, nowMs, config, appointments = nu
     `Feedback: ${sub.feedback ? `"${sub.feedback}"` : '(none)'}`,
     !bill && BOOKS_VISIT.includes(sub.accepted) ? (sub.details.visitDate ? `Visit to book: ${apptDay(sub.details.visitDate)}` : sub.details.keepSchedule ? 'No extra visit (regular schedule)' : 'Visit: no day picked') + (sub.details.techNotes ? ` (note: "${sub.details.techNotes}")` : '') : null,
     bill ? `Final bill: ${bill.known ? money(bill.total) : 'check invoices'}${sub.details.finalDate ? `, final visit ${apptDay(sub.details.finalDate)}` : sub.details.finalSkipped ? ', final visit declined' : ''}` : null,
+    snapshot.officeNote ? `Office note on the task: "${snapshot.officeNote.replace(/\s+/g, ' ')}"` : null,
   ].filter(Boolean).join('\n');
   return {
     submission: sub,
@@ -564,6 +581,6 @@ function nextBusinessDayIso(nowMs) {
 
 module.exports = {
   OPEN, DONE, PREFIX, REASONS, OFFERS, BOOKS_VISIT, WAIVER_MARK, loyaltyRate, warrantyNote,
-  planKey, cancellablePlans, earlyCancelFee, buildSnapshot, isCancelTask, sentMarker, doneMarker,
+  planKey, cancellablePlans, earlyCancelFee, officeNote, buildSnapshot, isCancelTask, sentMarker, doneMarker,
   finalBill, linkUrl, linkText, linkEmail, emailOf, firstNameOf, contactMethodFor, normalizeSubmission, formResults, parsePayload, confirmationText, nextBusinessDayIso, holidayList, monthYear,
 };

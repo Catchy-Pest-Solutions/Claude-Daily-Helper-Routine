@@ -41,8 +41,36 @@ exactly as received) before Part A or B.
 
 ## Part A: `cancel_task` — send the link
 
+### 1. Read the task first (dry run)
+
+Always read what the office wrote on the task before anything goes out
+(Daniel, Dec 14, 2026: the office puts instructions in the description).
+
 ```
-node daily-routine/cancel-flow/start.js --payload $S/payload.json --out $S
+node daily-routine/cancel-flow/start.js --payload $S/payload.json --out $S --dry-run
+```
+
+This sends and saves nothing. Read `title` and `officeNote` (the task
+description without the `[AI TASK]` notes) in its output.
+
+- Status `skipped`: stop. No Slack.
+- Any other status: decide from the note, then go on to step 2.
+
+| The note says | Do this |
+|---|---|
+| Nothing, or nothing about how to send the link or what the page shows (background info such as "refund already settled", "wants a final visit") | Send normally. The note reaches Steve B's results task and your Slack on its own. |
+| Sign as the company / not as the person (for example "don't sign as Daniel") | Add `--sign-company`. The text, the email and the later confirmation text are signed "Catchy Pest Solutions". |
+| No cancel fee / fee waived / don't charge a fee | Add `--no-fee`. The page shows no $50 fee and the final bill leaves it out. |
+| Anything else the flags can't do (don't send yet, send to a different number, a special price or offer, only text or only email, a different message) | **Don't send.** Slack Daniel one line: name, customer ID, task ID, "held: the task asks for <what>, which the cancel form can't do", and quote the note. Stop. The task stays open. |
+
+When unsure whether a note is an instruction about sending, hold and ask
+Daniel rather than sending the default. Never write your own message to
+the customer.
+
+### 2. Send
+
+```
+node daily-routine/cancel-flow/start.js --payload $S/payload.json --out $S [--sign-company] [--no-fee]
 ```
 
 It prints one status (also in `$S/start.json`):
@@ -88,6 +116,8 @@ when the link went out; `original` says `already closed`). When a TermiteShield 
 added the damage warranty waiver line to the service's initial and regular
 instructions (`instructions`: `added` / `already there` / `failed: ...`).
 Never text the customer yourself.
+The office's note from the Cancel Request task (captured when the link
+went out) is already on the results task and in the `slack` text.
 
 ### 1. The back-office summary (internal only)
 

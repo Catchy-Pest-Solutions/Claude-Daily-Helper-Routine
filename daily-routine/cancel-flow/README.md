@@ -13,7 +13,14 @@ keep the customer, and hands the office a finished task either way
    web app (`relay/Code.gs`). It looks the task up and forwards only open
    cancel tasks to the routine (dedupes on task + customer, so picking a
    customer later re-fires it).
-3. **Routine, `start.js`**: builds the page data (plans, address, coverage,
+3. **Routine, `start.js`**: first a dry run, so the routine reads what the
+   office wrote in the task description (`officeNote` in `start.json`,
+   `[AI TASK]` notes left out; Daniel, Dec 14, 2026). It sends with
+   `--sign-company` (signed "Catchy Pest Solutions" instead of the task
+   creator's first name) or `--no-fee` (no $50 fee on the page or the final
+   bill) when the note asks, and holds and Slacks Daniel when the note asks
+   for something else. The note is saved with the link and shows on Steve
+   B's results task and in Daniel's Slack. Then for real: builds the page data (plans, address, coverage,
    monthly price, prepay price, $50 fee yes/no), saves it in office@'s
    Drive folder **AI Cancel Form Links** as `<token>.json`, texts the
    customer `catchypestsolutions.com/cancel/?t=<token>` from the office
