@@ -62,9 +62,13 @@ steadily and whether Google is still removing reviews.
 
 ## Links for the Briostack notifications
 
-Briostack > notification templates (the "Review - ..." list, trigger
-Appointment Serviced/Closed). In the text and the email, replace the
-current `https://g.page/r/Ceil1DDJVqPxEAE/review` link with:
+Admin > Notifications > Appointment > each "Review - ..." notification
+(trigger Appointment Serviced/Closed). The templates don't all use the same
+g.page link (General Pest Regular's text had `g.page/r/CT43PceZFyEmEAE`
+on Dec 14, its email `g.page/r/Ceil1DDJVqPxEAE` in July). In the **Text
+Message** and in the **Email** body (Raw HTML: search the box for
+`g.page`, it's the button's `href`), replace whatever g.page link is
+there with:
 
 | ID | Notification | Link |
 |---|---|---|
@@ -84,10 +88,10 @@ current `https://g.page/r/Ceil1DDJVqPxEAE/review` link with:
 | 10533 | Review - Termite Regular | `https://catchypestsolutions.com/review/?s=termite-regular&c=${customerId}` |
 | 10511 | Review WDIR - Initial | `https://catchypestsolutions.com/review/?s=wdir&c=${customerId}` |
 
-`${customerId}` is a guess at Briostack's merge field name. The templates use
-`${customerFirstName}` for the name, so check the template editor's
-merge-field list for the customer ID / account number field and use its exact
-name. If there is none, leave `&c=...` off and the device ID takes over.
+`${customerId}` is a guess at Briostack's token name. The templates use
+`${customerFirstName}` for the name. Click **Replaceable Tokens** (above
+the Body and above the Message) for the customer ID / account number token
+and use its exact name. If there is none, leave `&c=...` off and the device ID takes over.
 After the first sends, the Communications tab (or
 `GET customers/{id}/communications/{communicationId}`) shows whether the
 number filled in.
