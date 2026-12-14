@@ -1,10 +1,12 @@
 <!--
   Google review rotation page: catchypestsolutions.com/review/
   Paste into one Custom HTML block on a WordPress page with the slug "review".
-  Set APPS_SCRIPT_URL to the Apps Script web app's /exec URL.
+  APPS_SCRIPT_URL below is the live Apps Script web app (Dec 14, 2026).
 
-  Link format (Briostack "Review - ..." notifications):
-    https://catchypestsolutions.com/review/?s=<template>&c=<customer ID merge field>
+  Link format (Briostack "Review - ..." notifications): see README.md.
+  The script must never contain an ampersand: WordPress turns it into an
+  HTML entity inside page content and the whole script stops running
+  (Dec 14, 2026: the page sat on "Opening Google..." until this was fixed).
   The page asks the Apps Script which Business Profile to open and goes
   there. If the Apps Script doesn't answer in 5 seconds, it picks from
   FALLBACK itself (same profile as this phone's last visit if within 21
@@ -19,7 +21,7 @@
 </div>
 <script>
 (function () {
-  var APPS_SCRIPT_URL = 'PASTE_THE_APPS_SCRIPT_EXEC_URL_HERE';
+  var APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbx48hziFYojnWaw2Lua1mQTSMNBUTY9rDNh2NqYvp7rH-UnFrHRaBnYmtIV2B_EqaTS/exec';
   var REVIEW_URL = 'https://search.google.com/local/writereview?placeid=';
   var FALLBACK = [
     { name: 'Arden', placeId: 'ChIJ6RhzYyztWYgRhj284RQefhw' },
@@ -57,7 +59,8 @@
   function go(url, name) {
     if (done) return;
     done = true;
-    if (name && (!mem.last || mem.last.name !== name)) {
+    var lastName = mem.last ? mem.last.name : '';
+    if (name ? lastName !== name : false) {
       mem.used = (mem.used || []).filter(function (n) { return n !== name; }).concat([name]);
       mem.last = { name: name, date: today };
       save(mem);
@@ -73,11 +76,16 @@
     if (done) return;
     var names = FALLBACK.map(function (p) { return p.name; });
     var pickName = null;
-    if (mem.last && names.indexOf(mem.last.name) >= 0 && days(mem.last.date, today) < STICKY_DAYS) pickName = mem.last.name;
+    if (mem.last) {
+      if (names.indexOf(mem.last.name) >= 0) {
+        if (days(mem.last.date, today) < STICKY_DAYS) pickName = mem.last.name;
+      }
+    }
     if (!pickName) {
       var used = mem.used || [];
       var fresh = names.filter(function (n) { return used.indexOf(n) < 0; });
-      if (!fresh.length) { fresh = names.filter(function (n) { return n !== (mem.last && mem.last.name); }); mem.used = []; }
+      var lastName = mem.last ? mem.last.name : '';
+      if (!fresh.length) { fresh = names.filter(function (n) { return n !== lastName; }); mem.used = []; }
       pickName = fresh[Math.floor(Math.random() * fresh.length)];
     }
     var p = FALLBACK.filter(function (x) { return x.name === pickName; })[0];
@@ -85,12 +93,14 @@
   }
 
   var timer = setTimeout(fallback, 5000);
-  var url = APPS_SCRIPT_URL + '?action=pick&s=' + encodeURIComponent(s) + '&c=' + encodeURIComponent(c) + '&d=' + encodeURIComponent(mem.device);
+  var AMP = String.fromCharCode(38); // no ampersand in the script (see top)
+  var url = APPS_SCRIPT_URL + '?' + ['action=pick', 's=' + encodeURIComponent(s), 'c=' + encodeURIComponent(c), 'd=' + encodeURIComponent(mem.device)].join(AMP);
   fetch(url)
     .then(function (r) { return r.json(); })
     .then(function (j) {
       clearTimeout(timer);
-      if (j && typeof j.url === 'string' && j.url.indexOf(REVIEW_URL) === 0) go(j.url, j.profile);
+      var ok = j ? (typeof j.url === 'string' ? j.url.indexOf(REVIEW_URL) === 0 : false) : false;
+      if (ok) go(j.url, j.profile);
       else fallback();
     })
     .catch(function () { clearTimeout(timer); fallback(); });

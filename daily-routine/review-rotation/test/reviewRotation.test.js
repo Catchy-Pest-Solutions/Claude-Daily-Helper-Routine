@@ -208,3 +208,9 @@ test('Waynesville comes back Jan 1, 2027 into the rotation, without catching up 
   const before = load({ today: '2026-12-31' });
   for (let i = 0; i < 12; i++) assert.notStrictEqual(before.pick({ c: String(i + 1) }).profile, 'Waynesville');
 });
+
+test('page script has no ampersand (WordPress turns it into &#038; and the script dies)', () => {
+  const page = fs.readFileSync(path.join(__dirname, '..', 'wordpress', 'review-page.html'), 'utf8');
+  const script = page.slice(page.indexOf('<script>'));
+  assert.strictEqual(script.includes('&'), false);
+});

@@ -108,7 +108,9 @@ Hendersonville Rd is the mailing PO box) stay as they are.
    paused). Deploy > New deployment > Web app, execute as **Me**, access
    **Anyone**. Copy the `/exec` URL. No Script Properties needed.
 2. **WordPress**: new page, slug `review`, one Custom HTML block with
-   `wordpress/review-page.html`, `APPS_SCRIPT_URL` set to the `/exec` URL.
+   `wordpress/review-page.html` (its `APPS_SCRIPT_URL` is the live `/exec`
+   URL; change it only after a brand-new deployment). The script must not
+   contain an `&`: WordPress turns it into `&#038;` and the script dies.
    Keep it out of menus and search (noindex).
 3. **Test**: open `catchypestsolutions.com/review/?s=test&c=1` on a phone.
    It should open a Google review box, and the Log tab should show the
