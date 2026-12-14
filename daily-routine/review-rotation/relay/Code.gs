@@ -57,8 +57,17 @@ var START_PROFILES = [
 
 function doGet(e) {
   var p = (e && e.parameter) || {};
-  if (p.action !== 'pick') return text_(health_());
-  return json_(pick_(p));
+  if (p.action === 'pick') return json_(pick_(p));
+  if (p.action === 'fallback') return json_(fallback_(p));
+  return text_(health_());
+}
+
+// The page's backup report (navigator.sendBeacon posts here; the query
+// string carries everything).
+function doPost(e) {
+  var p = (e && e.parameter) || {};
+  if (p.action === 'fallback') return json_(fallback_(p));
+  return text_('ok');
 }
 
 // Run once from the editor: creates the three tabs (keeps any that exist).
@@ -105,6 +114,54 @@ function pick_(p) {
     return { error: 'pick failed' };
   } finally {
     if (locked) lock.releaseLock();
+  }
+}
+
+// The page didn't get an answer in time (or got an error) and sent the
+// customer to a profile from its own list (p = profile name, w = why).
+// Records that click like a pick, so every click is in the Log and the
+// customer's history. If this script's own pick for the same customer today
+// finished late and chose a different profile, the backup's profile replaces
+// it (that's where the customer actually went).
+function fallback_(p) {
+  var key = customerKey_(p.c, p.d);
+  var template = String(p.s || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40);
+  var why = String(p.w || '').toLowerCase().replace(/[^a-z0-9 :._-]/g, '').slice(0, 60) || 'unknown';
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return { error: 'busy' };
+  try {
+    var today = today_();
+    var profiles = readProfiles_(today);
+    var prof = profiles.filter(function (x) { return x.name === p.p; })[0];
+    if (!prof) return { error: 'unknown profile' };
+    var note = 'page backup pick (' + why + ')';
+    if (key) {
+      var cust = findCustomer_(key);
+      var hist = cust ? cust.history : [];
+      if (hist[0] && hist[0].date === today) {
+        if (hist[0].name !== prof.name) {
+          bumpCount_(today, hist[0].name, -1);
+          note += ', replaces ' + hist[0].name;
+          hist = [{ name: prof.name, date: today }].concat(hist.slice(1));
+          saveCustomer_(key, cust, hist, today);
+          writeSentColumn_(profiles, bumpCount_(today, prof.name, 1));
+        } else {
+          note += ', same as this script picked';
+        }
+      } else {
+        saveCustomer_(key, cust, [{ name: prof.name, date: today }].concat(hist), today);
+        writeSentColumn_(profiles, bumpCount_(today, prof.name, 1));
+      }
+    } else {
+      writeSentColumn_(profiles, bumpCount_(today, prof.name, 1));
+    }
+    sheet_(LOG_TAB).appendRow([new Date(), key || '(unknown)', template, prof.name, note]);
+    return { ok: true };
+  } catch (err) {
+    console.error('fallback failed: ' + err);
+    return { error: 'fallback failed' };
+  } finally {
+    lock.releaseLock();
   }
 }
 
@@ -173,9 +230,16 @@ function saveCustomer_(key, cust, history, today) {
   else sh.appendRow(row);
 }
 
+// One write for the whole "Sent last 7 days" column (one cell at a time
+// made every click seconds slower).
 function writeSentColumn_(profiles, counts) {
+  if (!profiles.length) return;
   var sh = sheet_(PROFILES_TAB);
-  profiles.forEach(function (x) { sh.getRange(x.row, 6).setValue(counts[x.name] || 0); });
+  var last = Math.max.apply(null, profiles.map(function (x) { return x.row; }));
+  var range = sh.getRange(2, 6, last - 1, 1);
+  var vals = range.getValues();
+  profiles.forEach(function (x) { vals[x.row - 2][0] = counts[x.name] || 0; });
+  range.setValues(vals);
 }
 
 function sheet_(name) {
@@ -201,12 +265,12 @@ function dayCounts_(today) {
   return byDay[today] || {};
 }
 
-function bumpCount_(today, name) {
+function bumpCount_(today, name, delta) {
   var props = PropertiesService.getScriptProperties();
   var byDay = JSON.parse(props.getProperty('counts') || '{}');
   Object.keys(byDay).forEach(function (day) { if (daysBetween_(day, today) >= BALANCE_DAYS) delete byDay[day]; });
   byDay[today] = byDay[today] || {};
-  byDay[today][name] = (byDay[today][name] || 0) + 1;
+  byDay[today][name] = Math.max(0, (byDay[today][name] || 0) + (delta === undefined ? 1 : delta));
   props.setProperty('counts', JSON.stringify(byDay));
   return recentCounts_(today);
 }

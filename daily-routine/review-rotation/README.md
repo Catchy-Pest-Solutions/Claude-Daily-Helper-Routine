@@ -36,9 +36,18 @@ first confirmed send that afternoon (General Pest Regular, text and email,
      nothing arrives in a batch, and a profile coming back from a pause
      just rejoins the rotation instead of catching up on the days it
      missed.
-4. If the Apps Script doesn't answer within 5 seconds, the page picks by
-   itself from its own list (`FALLBACK`). It uses the same rules, but it
-   only remembers that phone or computer, not the customer.
+4. If the Apps Script doesn't answer within 8 seconds (or answers with an
+   error), the page picks by itself from its own list (`FALLBACK`), using
+   that phone's memory, and reports the pick back (`action=fallback`, sent
+   with `navigator.sendBeacon` so it survives the page leaving). The click
+   is logged as "page backup pick (why)" and goes into the customer's
+   history. If the script's own pick finished late and chose another
+   profile, the backup's replaces it, since that's where the customer went.
+   (Dec 14, 2026: Melinda, customer 18944, got the new link, reviewed Black
+   Mountain 11 minutes later, and nothing was logged. Backup picks weren't
+   reported then. A plain pick took 2.6 to 3.8 seconds from a server, and
+   the "Sent last 7 days" column was written one cell at a time; it's one
+   write now.)
 
 The customer is the Briostack customer ID from the link (`c`). If the link
 has no ID, or the merge field didn't fill in, the page uses an ID it keeps

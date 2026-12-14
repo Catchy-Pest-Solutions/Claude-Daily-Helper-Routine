@@ -28,6 +28,7 @@ function fakeSheet(rows) {
       const row = a;
       return {
         getValue: () => (sh.rows[row - 1] || [])[col - 1],
+        getValues: () => Array.from({ length: nr || 1 }, (_, i) => Array.from({ length: nc || 1 }, (_, j) => (sh.rows[row - 1 + i] || [])[col - 1 + j])),
         setValue: (v) => { sh.rows[row - 1][col - 1] = v; },
         setValues: (vals) => vals.forEach((vr, i) => vr.forEach((v, j) => { sh.rows[row - 1 + i][col - 1 + j] = v; })),
       };
@@ -222,4 +223,38 @@ test('every template code in the README links is in the page text (?s= is WordPr
   assert.ok(codes.length >= 15);
   const listed = (page.match(/template codes: ([a-z0-9 -]+)/) || [])[1] || '';
   for (const code of codes) assert.ok(listed.split(' ').includes(code), code);
+});
+
+test('backup pick from the page: logged and remembered; replaces a late pick of another profile today', () => {
+  const ctx = load();
+  // New customer, the page's own pick.
+  assert.deepStrictEqual(JSON.parse(ctx.sandbox.doPost({ parameter: { action: 'fallback', c: '18944', s: 'gp-regular', p: 'Black Mountain', w: 'timeout 8s' } }).text), { ok: true });
+  assert.strictEqual(ctx.tabs.Customers.rows[1][1], 'Black Mountain 2026-12-14');
+  assert.match(ctx.tabs.Log.rows[1][4], /^page backup pick \(timeout 8s\)$/);
+  assert.strictEqual(ctx.tabs.Profiles.rows[3][5], 1); // Black Mountain sent 1
+  // Next click: same visit, same profile.
+  assert.strictEqual(ctx.pick({ c: '18944' }).profile, 'Black Mountain');
+  // The script's pick finished late (Arden), then the page's backup (Morganton) arrives: Morganton wins, counts move.
+  const late = ctx.pick({ c: '555' }).profile;
+  const other = ACTIVE5.find((n) => n !== late);
+  JSON.parse(ctx.sandbox.doGet({ parameter: { action: 'fallback', c: '555', p: other, w: 'timeout 8s' } }).text);
+  assert.strictEqual(ctx.tabs.Customers.rows[2][1], `${other} 2026-12-14`);
+  assert.match(ctx.tabs.Log.rows.at(-1)[4], new RegExp(`replaces ${late}$`));
+  const sent = Object.fromEntries(ctx.tabs.Profiles.rows.slice(1).map((r) => [r[0], r[5]]));
+  assert.strictEqual(sent[late], late === 'Black Mountain' ? 1 : 0);
+  assert.strictEqual(sent[other], other === 'Black Mountain' ? 2 : 1);
+  // Unknown profile or junk is refused, nothing written.
+  const rows = ctx.tabs.Log.rows.length;
+  assert.deepStrictEqual(JSON.parse(ctx.sandbox.doGet({ parameter: { action: 'fallback', c: '9', p: 'Nowhere' } }).text), { error: 'unknown profile' });
+  assert.strictEqual(ctx.tabs.Log.rows.length, rows);
+});
+
+test('Sent last 7 days column is written in one call', () => {
+  const ctx = load();
+  let calls = 0;
+  const orig = ctx.tabs.Profiles.getRange;
+  ctx.tabs.Profiles.getRange = (...a) => { const r = orig(...a); const sv = r.setValues; const v = r.setValue; r.setValues = (x) => { calls++; return sv(x); }; r.setValue = (x) => { calls++; return v(x); }; return r; };
+  ctx.pick({ c: '1' });
+  assert.strictEqual(calls, 1);
+  assert.deepStrictEqual(ctx.tabs.Profiles.rows.slice(1).map((r) => r[5]).reduce((a, b) => a + b, 0), 1);
 });

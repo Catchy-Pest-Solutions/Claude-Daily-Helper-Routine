@@ -8,8 +8,9 @@
   HTML entity inside page content and the whole script stops running
   (Dec 14, 2026: the page sat on "Opening Google..." until this was fixed).
   The page asks the Apps Script which Business Profile to open and goes
-  there. If the Apps Script doesn't answer in 5 seconds, it picks from
-  FALLBACK itself (same profile as this phone's last visit if within 21
+  there. If the Apps Script doesn't answer in 8 seconds, it picks from
+  FALLBACK itself and reports that pick to the Apps Script (action=fallback),
+  so the click is still logged (same profile as this phone's last visit if within 21
   days, else one this phone hasn't been sent to). Keep FALLBACK to the
   active profiles in the Sheet; "from" leaves a profile out before that
   date (Waynesville is paused until Jan 1, 2027).
@@ -77,7 +78,18 @@
     window.location.replace(url);
   }
 
-  function fallback() {
+  // Tells the Apps Script where the backup pick sent this customer, so the
+  // click still lands in the Log and the customer's history. sendBeacon
+  // survives the page leaving for Google.
+  function report(name, why) {
+    var q = APPS_SCRIPT_URL + '?' + ['action=fallback', 's=' + encodeURIComponent(s), 'c=' + encodeURIComponent(c), 'd=' + encodeURIComponent(mem.device), 'p=' + encodeURIComponent(name), 'w=' + encodeURIComponent(why)].join(AMP);
+    try {
+      if (navigator.sendBeacon) { if (navigator.sendBeacon(q, '')) return; }
+    } catch (e) {}
+    try { fetch(q, { method: 'POST', mode: 'no-cors', keepalive: true }); } catch (e) {}
+  }
+
+  function fallback(why) {
     if (done) return;
     var names = FALLBACK.map(function (p) { return p.name; });
     var pickName = null;
@@ -94,11 +106,12 @@
       pickName = fresh[Math.floor(Math.random() * fresh.length)];
     }
     var p = FALLBACK.filter(function (x) { return x.name === pickName; })[0];
+    report(p.name, why);
     go(REVIEW_URL + p.placeId, p.name);
   }
 
-  var timer = setTimeout(fallback, 5000);
   var AMP = String.fromCharCode(38); // no ampersand in the script (see top)
+  var timer = setTimeout(function () { fallback('timeout 8s'); }, 8000);
   var url = APPS_SCRIPT_URL + '?' + ['action=pick', 's=' + encodeURIComponent(s), 'c=' + encodeURIComponent(c), 'd=' + encodeURIComponent(mem.device)].join(AMP);
   fetch(url)
     .then(function (r) { return r.json(); })
@@ -106,8 +119,8 @@
       clearTimeout(timer);
       var ok = j ? (typeof j.url === 'string' ? j.url.indexOf(REVIEW_URL) === 0 : false) : false;
       if (ok) go(j.url, j.profile);
-      else fallback();
+      else fallback('script said: ' + (j ? String(j.error || 'no link') : 'nothing'));
     })
-    .catch(function () { clearTimeout(timer); fallback(); });
+    .catch(function (e) { clearTimeout(timer); fallback('no answer: ' + String((e ? e.message : '') || 'network').slice(0, 40)); });
 })();
 </script>
