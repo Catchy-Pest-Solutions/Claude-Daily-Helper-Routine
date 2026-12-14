@@ -214,3 +214,12 @@ test('page script has no ampersand (WordPress turns it into &#038; and the scrip
   const script = page.slice(page.indexOf('<script>'));
   assert.strictEqual(script.includes('&'), false);
 });
+
+test('every template code in the README links is in the page text (?s= is WordPress search: 404 otherwise)', () => {
+  const page = fs.readFileSync(path.join(__dirname, '..', 'wordpress', 'review-page.html'), 'utf8');
+  const readme = fs.readFileSync(path.join(__dirname, '..', 'README.md'), 'utf8');
+  const codes = [...new Set([...readme.matchAll(/review\/\?s=([a-z0-9-]+)&c=/g)].map((m) => m[1]))];
+  assert.ok(codes.length >= 15);
+  const listed = (page.match(/template codes: ([a-z0-9 -]+)/) || [])[1] || '';
+  for (const code of codes) assert.ok(listed.split(' ').includes(code), code);
+});

@@ -97,6 +97,13 @@ there with:
 | 10533 | Review - Termite Regular | `https://catchypestsolutions.com/review/?s=termite-regular&c=${customerId}` |
 | 10511 | Review WDIR - Initial | `https://catchypestsolutions.com/review/?s=wdir&c=${customerId}` |
 
+**`?s=` is also WordPress's search.** On `/review/` the page only shows
+when its own text contains the `s=` value; anything else gets "Page not
+found" (found Dec 14, 2026: `s=test` worked, `s=gp-regular` didn't). The
+page lists every template code in its top comment for that reason, and a
+test checks that every code in this table is listed. A new template code
+must be added to that list (and the page re-pasted) before it's used.
+
 `${customerId}` is Briostack's customer ID token (in the Replaceable
 Tokens list, confirmed by Daniel Dec 14, 2026). After the first sends, the
 Communications tab (or `GET customers/{id}/communications/{communicationId}`)
