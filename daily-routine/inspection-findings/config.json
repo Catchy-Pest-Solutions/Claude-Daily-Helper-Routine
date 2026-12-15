@@ -111,21 +111,21 @@
     "since": "2026-12-10"
   },
   "remediation": {
-    "_doc": "Daniel, Dec 8, 2026: findings with a remediation scope (encapsulation: moisture, mold, standing water until Dec 9; exclusion: droppings incl. bats) book an Inspection & Quote visit in Remediation & Specialty Services instead of an office task: send.js creates a service (category 12509, $0, preferred tech Daniel W) with initial and regular instructions saying why it was made and what to quote, and one appointment (type 13028) under Daniel W, businessDays after the visit (never before the next business day). One visit per home per run covers every scope found. No new visit when the home already has a 12509 service created in the last repeatDays (any status). Droppings at a Critter Control customer book nothing (Critter includes exclusion). Test mode creates nothing.",
+    "_doc": "Daniel, Dec 8, 2026: findings with a remediation scope (encapsulation: moisture, mold, standing water until Dec 9; exclusion: droppings incl. bats) book an Inspection & Quote visit in Remediation & Specialty Services instead of an office task: send.js creates a service (category 12509, $0) with initial and regular instructions saying why it was made and what to quote (at most 255 characters, Briostack's limit), and one appointment (type 13028) with no technician (Daniel, Dec 15: unassigned, where the office drags open appointments onto the schedule; technician null), businessDays after the visit (never before the next business day). One visit per home per run covers every scope found. No new visit when the home already has a 12509 service created in the last repeatDays (any status). Droppings at a Critter Control customer book nothing (Critter includes exclusion). Test mode creates nothing.",
     "since": "2026-12-08",
     "categoryId": "12509",
     "categoryName": "Remediation & Specialty Services",
     "appointmentTypeId": "13028",
     "appointmentName": "Inspection & Quote",
     "duration": 60,
-    "technician": { "employeeId": "12883", "name": "Daniel W" },
+    "technician": null,
     "businessDays": 2,
     "repeatDays": 180,
     "scopes": {
       "encapsulation": { "name": "Crawl space encapsulation", "quote": "Crawl space encapsulation: vapor barrier, sealing the vents and crawl space door, and dehumidifier or drainage if needed. Take moisture readings on the framing, measure the crawl space (square footage, wall height) and photograph the mold, standing water and the access." },
       "exclusion": { "name": "Whole-home exclusion", "quote": "Whole-home exclusion: walk the full exterior (foundation, vents, roofline, soffits, utility and pipe penetrations, garage door seals) and the attic or crawl space if you can get in. Note and photograph every entry point and estimate the materials (foam, copper mesh, hardware cloth, vent covers). Note any cleanup or insulation replacement where droppings are heavy." }
     },
-    "officeNote": "This was put on Daniel W's schedule automatically. Move it to the right technician and day.",
+    "officeNote": "This was booked automatically with no technician. Drag it onto the right technician's schedule.",
     "techNote": "Inspect and build one custom quote for everything listed below (if more than one item is listed, quote them all on the same visit). Take photos of every problem area and post them in #inspection-findings with the customer's name and ID. Don't try to close on site: the office sends the quote and follows up."
   },
   "priceCovers": {

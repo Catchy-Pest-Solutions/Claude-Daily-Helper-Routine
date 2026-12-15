@@ -27,7 +27,7 @@
 // Remediation visits (config.remediation, Daniel Dec 8, 2026): every home
 // with an encapsulation upsell, or a Critter Control / Bat Remediation quote
 // that went out with droppings, gets one Remediation & Specialty Services
-// "Inspection & Quote" service and appointment under Daniel W, two business
+// "Inspection & Quote" service and an unassigned appointment, two business
 // days after the visit (lib/remediation.js). None when the home had one in
 // the last 180 days. Test mode and --preview create nothing (the payloads
 // go to remediation-visits.json). The routine posts each booked visit's
@@ -713,29 +713,31 @@ async function main() {
     const first = items[0];
     const date = Rem.visitDate(first.post.visit?.date || first.post.postDate, today, config);
     const text = Rem.instructions(items, config, { today });
+    const serviceText = Rem.shortInstructions(items, config, { today });
     const scopes = [...new Set(items.flatMap((it) => it.scopes))];
     const customerName = [first.post.customer?.firstName, first.post.customer?.lastName].filter(Boolean).join(' ');
     const address = first.post.visit?.serviceAddress || null;
     const out = { property: pk, customerId: String(first.post.customer?.id || ''), customer: customerName, address: [address?.address, address?.city].filter(Boolean).join(', '), date, scopes, instructions: text };
     let res;
     if (args.preview || test) {
-      res = { status: args.preview ? 'preview' : 'skipped (test mode)', payloads: address ? Rem.payloads({ customerId: out.customerId, address, date, text }, config) : null };
+      res = { status: args.preview ? 'preview' : 'skipped (test mode)', payloads: address ? Rem.payloads({ customerId: out.customerId, address, date, text: serviceText }, config) : null };
     } else {
       try {
-        res = await Rem.book(brio, { customerId: out.customerId, address, date, text, today }, config);
+        res = await Rem.book(brio, { customerId: out.customerId, address, date, text: serviceText, today }, config);
       } catch (err) {
         res = { status: 'failed', error: err.message };
       }
     }
     Object.assign(out, res);
     const when = new Date(`${date}T12:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' });
+    const onSchedule = config.remediation.technician?.name ? `under ${config.remediation.technician.name}` : 'with no technician (Unassigned)';
     const scopeNames = scopes.map((x) => config.remediation.scopes[x].name.toLowerCase()).join(' + ');
     const summary = {
-      booked: `Inspection & Quote booked for ${when} under ${config.remediation.technician.name} (${scopeNames}; service ${res.serviceId}, appointment ${res.appointmentId}). The office moves it and calls the customer.`,
+      booked: `Inspection & Quote booked for ${when} ${onSchedule} (${scopeNames}; service ${res.serviceId}, appointment ${res.appointmentId}). The office moves it and calls the customer.`,
       exists: `No new visit: this home already has a Remediation & Specialty Services service from ${res.created} (service ${res.serviceId}).`,
     }[res.status] || `Remediation visit ${res.status}${res.error ? `: ${res.error}` : ''} (${scopeNames}, would be ${when}).`;
     out.summary = summary;
-    if (res.status === 'booked') out.officeMessage = `${test ? '[TEST] ' : ''}Remediation Inspection & Quote booked for ${customerName} #${out.customerId} (${out.address}): ${scopeNames}, found by ${first.post.tech?.name || 'the tech'}. It's on ${config.remediation.technician.name}'s schedule for ${when}: please move it to the right tech and day.`;
+    if (res.status === 'booked') out.officeMessage = `${test ? '[TEST] ' : ''}Remediation Inspection & Quote booked for ${customerName} #${out.customerId} (${out.address}): ${scopeNames}, found by ${first.post.tech?.name || 'the tech'}. It's on ${when} ${onSchedule}: please drag it onto the right tech's schedule.`;
     visitOut.push(out);
     for (const it of items) {
       it.r.visit = res.status === 'booked' ? `booked ${date} (service ${res.serviceId}, appointment ${res.appointmentId})` : res.status === 'exists' ? `exists (service ${res.serviceId}, ${res.created})` : `${res.status}${res.error ? `: ${res.error}` : ''}`;
