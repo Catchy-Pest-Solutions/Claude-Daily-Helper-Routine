@@ -1,0 +1,681 @@
+<!--
+  Catchy Pest Solutions remediation quote app (for reps, not customers).
+  SOURCE FILE: don't paste this one. Run
+    node daily-routine/remediation-quote/build.js
+  and paste wordpress/quote-page.dist.html into a Custom HTML block on the
+  WordPress page /rep-quote/ (noindex, not in any menu). build.js fills in
+  the price book, the checklist, the pricing code and the Apps Script URL.
+  Each rep opens it with their own link: /rep-quote/?k=<their key>.
+  ?k=demo runs it on a sample customer with nothing fetched or saved.
+  The script must never contain an ampersand: WordPress turns it into an
+  HTML entity inside page content and the script stops (build.js checks).
+-->
+<div id="cps-q"><p class="muted">Loading...</p></div>
+<style>
+#cps-q{max-width:520px;margin:0 auto;padding:8px 0 120px;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;color:#0E120E;font-size:16px;line-height:1.45}
+#cps-q *{box-sizing:border-box}
+#cps-q h1{margin:0 0 4px;font-size:23px;line-height:1.25;font-weight:800}
+#cps-q h2{margin:0;font-size:18px;line-height:1.3;font-weight:800}
+#cps-q h3{margin:0;font-size:15px;font-weight:700}
+#cps-q p{margin:0}
+#cps-q button{font:inherit;cursor:pointer;-webkit-appearance:none;appearance:none;text-transform:none;letter-spacing:normal}
+#cps-q .stack{display:flex;flex-direction:column;gap:12px}
+#cps-q .row{display:flex;gap:8px;align-items:center}
+#cps-q .card{background:#fff;border:1.5px solid #D5DCD5;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px}
+#cps-q .card.prob{border-color:#C2410C}
+#cps-q .card.ok{border-color:#15BA0D}
+#cps-q .hero{background:#F4F7F4;border:0}
+#cps-q .kicker{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#0B7A06}
+#cps-q .muted{color:#4A554B;font-size:14px}
+#cps-q .err{color:#9A2B12;font-weight:600;font-size:14px}
+#cps-q .test{background:#FFF4D6;color:#6B4E00;font-size:12px;font-weight:700;padding:6px 10px;border-radius:8px;text-align:center}
+#cps-q .primary{width:100%;min-height:52px;border:0;border-radius:14px;background:#0B7A06;color:#fff;font-weight:700;font-size:16px}
+#cps-q .primary[disabled]{opacity:.5;cursor:default}
+#cps-q .ghost{width:100%;min-height:48px;border:1.5px solid #3E473F;border-radius:14px;background:#fff;color:#0E120E;font-weight:600;font-size:15px}
+#cps-q .link{background:none;border:0;color:#0B7A06;font-weight:600;padding:8px 0;text-align:left}
+#cps-q .pills{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#cps-q .pills.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+#cps-q .pills.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+#cps-q .pill{min-height:46px;border:1.5px solid #D5DCD5;border-radius:12px;background:#fff;color:#0E120E;font-weight:600;font-size:14px;padding:4px}
+#cps-q .pill.on{border:2px solid #0B7A06;background:#E3F6E2;color:#075204}
+#cps-q .pill.on.bad{border-color:#C2410C;background:#FDEBE1;color:#8A2D07}
+#cps-q .pill.on.gray{border-color:#5C665D;background:#EEF1EE;color:#2B332C}
+#cps-q .chips{display:flex;flex-wrap:wrap;gap:6px}
+#cps-q .chip{min-height:40px;border:1.5px solid #D5DCD5;border-radius:99px;background:#fff;font-weight:600;font-size:13px;padding:0 12px}
+#cps-q .chip.on{border:2px solid #0B7A06;background:#E3F6E2;color:#075204}
+#cps-q label.lbl{font-size:14px;font-weight:600;display:block;margin-bottom:4px}
+#cps-q .field,#cps-q textarea{width:100%;min-height:46px;border:1.5px solid #D5DCD5;border-radius:12px;padding:10px 12px;font:inherit;font-size:16px;color:#0E120E;background:#fff;margin:0}
+#cps-q textarea{min-height:84px;resize:vertical}
+#cps-q .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#cps-q .thumbs{display:flex;flex-wrap:wrap;gap:6px}
+#cps-q .thumbs img{width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid #D5DCD5}
+#cps-q .thumbs .up{width:64px;height:64px;border-radius:8px;background:#EEF1EE;display:flex;align-items:center;justify-content:center;font-size:11px;color:#4A554B;text-align:center}
+#cps-q .addph{min-height:44px;border:1.5px dashed #0B7A06;border-radius:12px;background:#fff;color:#0B7A06;font-weight:700;font-size:14px;padding:0 14px;position:relative;overflow:hidden;display:inline-flex;align-items:center}
+#cps-q .addph input{position:absolute;inset:0;opacity:0;cursor:pointer}
+#cps-q .opt{border:2px solid #D5DCD5;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px}
+#cps-q .opt.rec{border-color:#0B7A06}
+#cps-q .price{font-size:30px;font-weight:800;line-height:1.1}
+#cps-q .opt ul{margin:0;padding-left:18px;font-size:14px}
+#cps-q .opt li{margin:2px 0}
+#cps-q .pay{font-size:13px;color:#2B332C;background:#F4F7F4;border-radius:10px;padding:8px 10px}
+#cps-q .bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #D5DCD5;padding:10px 12px calc(10px + env(safe-area-inset-bottom));z-index:9999}
+#cps-q .bar .in{max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:8px}
+#cps-q .bar .totals{font-size:13px;color:#2B332C;text-align:center}
+#cps-q .bar .btns{display:flex;gap:8px}
+#cps-q .bar .btns .ghost{width:34%}
+#cps-q .steps{font-size:12px;color:#5C665D;font-weight:600}
+#cps-q .rec-dot{width:14px;height:14px;border-radius:99px;background:#C2410C;display:inline-block}
+#cps-q .points{background:#F4F7F4;border-radius:12px;padding:12px 14px;font-size:15px;line-height:1.5}
+#cps-q .stop{width:100%;text-align:left;background:#fff;border:1.5px solid #D5DCD5;border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:2px}
+#cps-q .stop b{font-size:16px}
+</style>
+<script>
+/*@@PRICING_JS@@*/
+</script>
+<script>
+(function () {
+  var APPS_SCRIPT_URL = '/*@@APPS_SCRIPT_URL@@*/';
+  var BOOK = /*@@PRICEBOOK@@*/null;
+  var CHECKLIST = /*@@CHECKLIST@@*/[];
+  var CALL_DAYS = /*@@CALL_DAYS@@*/[0, 3, 21];
+  var P = window.CPSPricing;
+  var root = document.getElementById('cps-q');
+  var KEY = new URLSearchParams(location.search).get('k') || '';
+  var DEMO = KEY === 'demo';
+  var S = null; // the current draft (saved on the phone)
+  var app = { rep: null, stops: [], quotes: [], testMode: false, error: null, screen: 'home', busy: false, uploads: 0, sold: null };
+
+  // ---------- tiny helpers (no ampersands anywhere in this script) ----------
+  function h(tag, props) {
+    var el = document.createElement(tag);
+    props = props || {};
+    Object.keys(props).forEach(function (k) {
+      var v = props[k];
+      if (v == null) return;
+      if (k === 'class') el.className = v;
+      else if (k === 'text') el.textContent = v;
+      else if (k.indexOf('on') === 0) el.addEventListener(k.slice(2), v);
+      else if (k === 'value') el.value = v;
+      else if (k === 'disabled') el.disabled = !!v;
+      else el.setAttribute(k, v);
+    });
+    for (var i = 2; i < arguments.length; i++) add(el, arguments[i]);
+    return el;
+  }
+  function add(el, c) {
+    if (c == null || c === false) return;
+    if (Array.isArray(c)) return c.forEach(function (x) { add(el, x); });
+    el.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+  }
+  function money(n) { return P.dollars(n); }
+  function num(v) { var n = Number(v); return isFinite(n) ? n : 0; }
+  function both(a, b) { return a ? !!b : false; }
+  function today() { return new Date().toISOString().slice(0, 10); }
+  function rid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
+  function canQuote(scope) { return app.rep ? app.rep.scopes.indexOf(scope) >= 0 : false; }
+
+  function api(action, body) {
+    if (DEMO) return demoApi(action, body);
+    var payload = Object.assign({ action: action, key: KEY }, body || {});
+    return fetch(APPS_SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) })
+      .then(function (r) { return r.json(); })
+      .then(function (j) { if (!j.ok) throw new Error(j.error || 'request failed'); return j; });
+  }
+
+  // ---------- saving the draft on the phone ----------
+  function save() { if (S) localStorage.setItem('cpsq-draft', JSON.stringify(S)); }
+  function load() { try { return JSON.parse(localStorage.getItem('cpsq-draft') || 'null'); } catch (e) { return null; } }
+  function clearDraft() { localStorage.removeItem('cpsq-draft'); S = null; }
+
+  function newDraft(customer) {
+    var checklist = {};
+    visibleChecklist().forEach(function (c) { checklist[c.key] = { status: null, note: '', reading: '', photos: [] }; });
+    S = {
+      draftId: rid() + rid(),
+      started: new Date().toISOString(),
+      customer: customer,
+      home: null,
+      checklist: checklist,
+      enc: { on: false, sections: [{ length: '', width: '' }], heightIn: '', insulation: false, debris: 'none', vents: '', piers: '', trenchFt: '', accessDoor: 'good', drain: 'condensate pump' },
+      exc: { on: false, length: '', width: '', stories: '1', condition: 'standard', foundation: 'crawl', siding: 'vinyl', roof: 'shingle', garageDoors: '', digDefenseFt: '', foundationVents: '', exhaustVents: '', gableVents: '', ridgeVentFt: '' },
+      ladder: 'none',
+      hazards: [],
+      notes: '',
+      memo: null,
+    };
+    save();
+  }
+
+  function visibleChecklist() {
+    return CHECKLIST.filter(function (c) {
+      if (c.hidden) return false;
+      if (c.area === 'exterior') return canQuote('exclusion');
+      return true;
+    });
+  }
+
+  // ---------- pricing ----------
+  function inputs() {
+    var e = Object.assign({}, S.enc);
+    var x = Object.assign({}, S.exc);
+    return { encapsulation: e, exclusion: x };
+  }
+  function priced() {
+    return P.quote(inputs(), BOOK, { creditAvailable: S.customer.creditAvailable || 0, scopes: app.rep.scopes });
+  }
+
+  // ---------- screens ----------
+  var FLOW = ['customer', 'check', 'enc', 'exc', 'price', 'memo', 'review'];
+  function flow() {
+    return FLOW.filter(function (s) {
+      if (s === 'enc') return canQuote('encapsulation');
+      if (s === 'exc') return canQuote('exclusion');
+      return true;
+    });
+  }
+  function go(screen) { app.screen = screen; app.error = null; render(); window.scrollTo(0, 0); }
+  function next() {
+    var f = flow();
+    var problem = validate(app.screen);
+    if (problem) { app.error = problem; render(); return; }
+    go(f[f.indexOf(app.screen) + 1]);
+  }
+  function back() {
+    var f = flow();
+    var i = f.indexOf(app.screen);
+    if (i <= 0) go('home');
+    else go(f[i - 1]);
+  }
+
+  function validate(screen) {
+    if (screen === 'customer') { if (S.home === null) return 'Was the homeowner home?'; }
+    if (screen === 'check') {
+      var missing = visibleChecklist().filter(function (c) { return !S.checklist[c.key].status; });
+      if (missing.length) return 'Mark every item: ' + missing.map(function (c) { return c.label; }).join(', ') + '.';
+      var noPhoto = visibleChecklist().filter(function (c) { var a = S.checklist[c.key]; return both(a.status === 'problem', !a.photos.length); });
+      if (noPhoto.length) return 'Add at least one photo for each problem: ' + noPhoto.map(function (c) { return c.label; }).join(', ') + '.';
+      var noReading = visibleChecklist().filter(function (c) { var a = S.checklist[c.key]; return both(c.reading, both(a.status === 'problem', !num(a.reading))); });
+      if (noReading.length) return 'Enter the moisture reading.';
+    }
+    if (screen === 'enc') { if (S.enc.on) { var q = P.quote({ encapsulation: S.enc }, BOOK, {}); if (!q.ok) return q.errors.join(' '); } }
+    if (screen === 'exc') { if (S.exc.on) { var q2 = P.quote({ exclusion: S.exc }, BOOK, {}); if (!q2.ok) return q2.errors.join(' '); } }
+    if (screen === 'price') { var p = priced(); if (!p.ok) return p.errors.join(' '); }
+    if (screen === 'memo') { if (app.recording) return 'Stop the recording first.'; }
+    return null;
+  }
+
+  function render() {
+    root.innerHTML = '';
+    if (app.testMode) add(root, h('p', { class: 'test', text: 'TEST MODE: quotes go to Daniel, not the customer' }));
+    var fn = SCREENS[app.screen] || SCREENS.home;
+    add(root, fn());
+    if (app.error) add(root, h('p', { class: 'err', style: 'margin-top:12px', text: app.error }));
+  }
+
+  function bar(opts) {
+    var totals = null;
+    if (opts.totals) {
+      var q = priced();
+      totals = h('div', { class: 'totals', id: 'cpsq-totals' }, totalsText(q));
+    }
+    return h('div', { class: 'bar' }, h('div', { class: 'in' }, totals,
+      h('div', { class: 'btns' },
+        opts.back === false ? null : h('button', { class: 'ghost', onclick: back, text: 'Back' }),
+        h('button', { class: 'primary', onclick: opts.onNext || next, disabled: opts.disabled, text: opts.nextText || 'Next' }))));
+  }
+  function totalsText(q) {
+    if (!q.scopes.length) return 'Nothing to quote yet';
+    if (!q.ok) return 'Fill in the measurements to see the price';
+    return 'Essential ' + money(q.options.essential.total) + '  \u00b7  Complete ' + money(q.options.complete.total);
+  }
+  function refreshTotals() {
+    var el = document.getElementById('cpsq-totals');
+    if (el) el.textContent = totalsText(priced());
+    save();
+  }
+
+  function field(label, obj, key, opts) {
+    opts = opts || {};
+    return h('div', null,
+      h('label', { class: 'lbl', text: label }),
+      h('input', { class: 'field', type: opts.type || 'text', inputmode: opts.inputmode || 'decimal', placeholder: opts.placeholder || '', value: obj[key] == null ? '' : String(obj[key]),
+        oninput: function (ev) { obj[key] = ev.target.value; refreshTotals(); } }));
+  }
+  function pills(obj, key, choices, cls) {
+    return h('div', { class: 'pills' + (cls ? ' ' + cls : '') }, choices.map(function (c) {
+      var on = String(obj[key]) === String(c[0]);
+      return h('button', { class: 'pill' + (on ? ' on' : ''), onclick: function () { obj[key] = c[0]; save(); render(); }, text: c[1] });
+    }));
+  }
+  function yesNo(obj, key) { return pills(obj, key, [[true, 'Yes'], [false, 'No']], 'two'); }
+
+  var SCREENS = {};
+
+  SCREENS.home = function () {
+    var out = h('div', { class: 'stack' });
+    add(out, h('div', { class: 'card hero' },
+      h('p', { class: 'kicker', text: 'Remediation quotes' }),
+      h('h1', { text: 'Hi ' + (app.rep ? app.rep.first : '') }),
+      h('p', { class: 'muted', text: 'Pick a visit, or look up any customer by ID.' })));
+    var saved = load();
+    if (saved) {
+      add(out, h('div', { class: 'card' },
+        h('h3', { text: 'Unfinished quote: ' + saved.customer.name }),
+        h('div', { class: 'row' },
+          h('button', { class: 'primary', onclick: function () { S = saved; go('customer'); }, text: 'Pick up where you left off' })),
+        h('button', { class: 'link', onclick: function () { if (confirm('Throw away the unfinished quote for ' + saved.customer.name + '?')) { clearDraft(); render(); } }, text: 'Throw it away' })));
+    }
+    add(out, h('h2', { text: 'Your Inspection and Quote visits' }));
+    if (!app.stops.length) add(out, h('p', { class: 'muted', text: 'None on your schedule right now.' }));
+    app.stops.forEach(function (s) {
+      add(out, h('button', { class: 'stop', onclick: function () { openCustomer(s.customerId, s); } },
+        h('b', { text: s.name }), h('span', { class: 'muted', text: s.address }), h('span', { class: 'muted', text: s.date + (s.tech ? '  \u00b7  ' + s.tech : '') })));
+    });
+    var idBox = { id: '' };
+    add(out, h('div', { class: 'card' },
+      h('label', { class: 'lbl', text: 'Quote another customer (Briostack customer ID)' }),
+      h('input', { class: 'field', inputmode: 'numeric', placeholder: 'e.g. 19696', oninput: function (e) { idBox.id = e.target.value.trim(); } }),
+      h('button', { class: 'ghost', onclick: function () { if (/^\d+$/.test(idBox.id)) openCustomer(idBox.id, null); }, text: 'Look up' })));
+    if (app.quotes.length) {
+      add(out, h('h2', { text: 'Your sent quotes' }));
+      app.quotes.forEach(function (qq) {
+        add(out, h('div', { class: 'card' },
+          h('h3', { text: qq.name + '  \u00b7  ' + qq.quoteId }),
+          h('p', { class: 'muted', text: 'Sent ' + qq.sentDate + '  \u00b7  Essential ' + money(qq.essential) + ', Complete ' + money(qq.complete) + (qq.status === 'sent' ? '' : '  \u00b7  SOLD') }),
+          qq.status !== 'sent' ? null : h('button', { class: 'ghost', onclick: function () { app.sold = { quote: qq, option: 'complete', plan: 'completion' }; go('sold'); }, text: 'Customer said yes' })));
+      });
+    }
+    return out;
+  };
+
+  function openCustomer(id, stop) {
+    app.busy = true;
+    root.innerHTML = '<p class="muted">Looking up the customer\u2026</p>';
+    api('customer', { customerId: String(id) }).then(function (j) {
+      app.busy = false;
+      var c = j.customer;
+      if (stop) { c.appointmentId = stop.appointmentId; c.serviceId = stop.serviceId; }
+      newDraft(c);
+      go('customer');
+    }).catch(function (e) { app.busy = false; app.error = 'Could not load customer ' + id + ': ' + e.message; go('home'); });
+  }
+
+  SCREENS.customer = function () {
+    var c = S.customer;
+    return h('div', { class: 'stack' },
+      h('p', { class: 'steps', text: 'Step 1 of ' + flow().length }),
+      h('div', { class: 'card hero' },
+        h('h1', { text: c.name }),
+        h('p', { class: 'muted', text: c.address }),
+        h('p', { class: 'muted', text: c.plans.length ? 'Plans: ' + c.plans.join(', ') : 'No active plans' }),
+        c.creditAvailable ? h('p', { class: 'muted', text: 'Paid in the last 90 days: ' + money(c.creditAvailable) + ' (up to 10% comes off a job of $1,000+)' }) : null),
+      h('div', { class: 'card' }, h('h3', { text: 'Was the homeowner home?' }), yesNo(S, 'home'),
+        h('p', { class: 'muted', text: 'Either way the quote goes out today. You call them the same day or the next.' })),
+      bar({ back: true }));
+  };
+
+  SCREENS.check = function () {
+    var out = h('div', { class: 'stack' },
+      h('p', { class: 'steps', text: 'Step 2: what you checked' }),
+      h('p', { class: 'muted', text: 'Mark every item. Problems need photos (lots are good, they go on the quote). A photo of a clear item is optional.' }));
+    var areas = { crawl: 'Crawl space', exterior: 'Outside the house', attic: 'Attic' };
+    var last = null;
+    visibleChecklist().forEach(function (c) {
+      if (c.area !== last) { add(out, h('h2', { text: areas[c.area] })); last = c.area; }
+      var a = S.checklist[c.key];
+      var card = h('div', { class: 'card' + (a.status === 'problem' ? ' prob' : a.status === 'clear' ? ' ok' : '') });
+      add(card, h('h3', { text: c.label }));
+      if (c.hint) add(card, h('p', { class: 'muted', text: c.hint }));
+      add(card, h('div', { class: 'pills' }, [['clear', 'Clear', ''], ['problem', 'Problem', ' bad'], ['unknown', "Couldn't check", ' gray']].map(function (o) {
+        return h('button', { class: 'pill' + (a.status === o[0] ? ' on' + o[2] : ''), onclick: function () { a.status = o[0]; save(); render(); }, text: o[1] });
+      })));
+      if (a.status === 'problem') {
+        if (c.reading) add(card, field('Moisture reading (%)', a, 'reading', { placeholder: 'e.g. 24' }));
+        add(card, h('div', null, h('label', { class: 'lbl', text: 'What and where' }),
+          h('textarea', { placeholder: c.area === 'exterior' ? 'e.g. gap at the A/C line, back left corner' : 'e.g. mold on the joists under the kitchen', oninput: function (e) { a.note = e.target.value; save(); } }, a.note)));
+      }
+      if (a.status === 'unknown') add(card, h('input', { class: 'field', placeholder: "Why? (e.g. no access, storage in the way)", value: a.note, oninput: function (e) { a.note = e.target.value; save(); } }));
+      if (a.status) add(card, photoBox(a));
+      add(out, card);
+    });
+    add(out, bar({ back: true }));
+    return out;
+  };
+
+  function photoBox(a) {
+    var thumbs = h('div', { class: 'thumbs' }, a.photos.map(function (p) { return h('img', { src: p.thumb, alt: '' }); }));
+    var input = h('input', { type: 'file', accept: 'image/*', multiple: 'multiple', onchange: function (e) { addPhotos(a, e.target.files); } });
+    return h('div', { class: 'stack', style: 'gap:8px' }, thumbs, h('label', { class: 'addph' }, '+ Add photos', input));
+  }
+
+  function shrink(file, max, quality) {
+    return new Promise(function (resolve, reject) {
+      var img = new Image();
+      var url = URL.createObjectURL(file);
+      img.onload = function () {
+        var scale = Math.min(1, max / Math.max(img.width, img.height));
+        var cv = document.createElement('canvas');
+        cv.width = Math.round(img.width * scale);
+        cv.height = Math.round(img.height * scale);
+        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+        URL.revokeObjectURL(url);
+        resolve(cv.toDataURL('image/jpeg', quality));
+      };
+      img.onerror = function () { reject(new Error('could not read that photo')); };
+      img.src = url;
+    });
+  }
+
+  function addPhotos(a, files) {
+    Array.prototype.forEach.call(files, function (file) {
+      app.uploads++;
+      var entry = { id: null, thumb: '' };
+      a.photos.push(entry);
+      Promise.all([shrink(file, 1600, 0.8), shrink(file, 160, 0.6)]).then(function (r) {
+        entry.thumb = r[1];
+        render();
+        return api('upload', { draftId: S.draftId, name: 'photo-' + Date.now() + '.jpg', mime: 'image/jpeg', data: r[0].split(',')[1] });
+      }).then(function (j) {
+        entry.id = j.fileId;
+        app.uploads--;
+        save();
+        render();
+      }).catch(function (e) {
+        app.uploads--;
+        a.photos.splice(a.photos.indexOf(entry), 1);
+        app.error = 'A photo did not upload (' + e.message + '). Try it again.';
+        save();
+        render();
+      });
+    });
+  }
+
+  SCREENS.enc = function () {
+    var e = S.enc;
+    var crawlProblems = visibleChecklist().filter(function (c) { return both(c.scope === 'encapsulation', S.checklist[c.key].status === 'problem'); }).length;
+    var out = h('div', { class: 'stack' },
+      h('p', { class: 'steps', text: 'Encapsulation' }),
+      h('div', { class: 'card' }, h('h3', { text: 'Quote crawl space encapsulation?' }),
+        crawlProblems ? h('p', { class: 'muted', text: crawlProblems + ' crawl space problem(s) marked.' }) : null,
+        pills(e, 'on', [[true, 'Yes'], [false, 'No']], 'two')));
+    if (e.on) {
+      var sec = h('div', { class: 'card' }, h('h3', { text: 'Crawl space size (feet)' }));
+      e.sections.forEach(function (s, i) {
+        add(sec, h('div', { class: 'grid2' }, field(i ? 'Section ' + (i + 1) + ' length' : 'Length', s, 'length'), field('Width', s, 'width')));
+      });
+      add(sec, h('button', { class: 'link', onclick: function () { e.sections.push({ length: '', width: '' }); save(); render(); }, text: '+ Add a section (L-shaped crawl)' }));
+      add(out, sec);
+      add(out, h('div', { class: 'card' },
+        field('Average height (inches, dirt to joists)', e, 'heightIn', { placeholder: 'e.g. 30' }),
+        h('div', { class: 'grid2' }, field('Foundation vents', e, 'vents', { inputmode: 'numeric' }), field('Piers', e, 'piers', { inputmode: 'numeric' }))));
+      add(out, h('div', { class: 'card' }, h('h3', { text: 'Old insulation under the floor to remove?' }), pills(e, 'insulation', [[true, 'Yes'], [false, 'No']], 'two'),
+        h('h3', { text: 'Debris to haul out' }), pills(e, 'debris', [['none', 'None'], ['some', 'Some'], ['heavy', 'Heavy']]),
+        h('h3', { text: 'Access door' }), pills(e, 'accessDoor', [['good', 'Good'], ['replace', 'Needs a new one']], 'two')));
+      add(out, h('div', { class: 'card' }, h('h3', { text: 'Sump pump (Complete option)' }),
+        field('Drain trench to dig (feet, 0 if none)', e, 'trenchFt', { inputmode: 'numeric' }),
+        h('h3', { text: 'Dehumidifier drains to' }), pills(e, 'drain', [['condensate pump', 'Pump outside'], ['sump', 'The sump'], ['gravity', 'Gravity line']])));
+    }
+    add(out, bar({ totals: true }));
+    return out;
+  };
+
+  SCREENS.exc = function () {
+    var x = S.exc;
+    var probs = visibleChecklist().filter(function (c) { return both(c.scope === 'exclusion', S.checklist[c.key].status === 'problem'); }).length;
+    var out = h('div', { class: 'stack' },
+      h('p', { class: 'steps', text: 'Exclusion' }),
+      h('div', { class: 'card' }, h('h3', { text: 'Quote exclusion?' }),
+        probs ? h('p', { class: 'muted', text: probs + ' entry point or activity problem(s) marked.' }) : null,
+        pills(x, 'on', [[true, 'Yes'], [false, 'No']], 'two')));
+    if (x.on) {
+      add(out, h('div', { class: 'card' }, h('h3', { text: 'House size (feet)' }),
+        h('div', { class: 'grid2' }, field('Length', x, 'length'), field('Width', x, 'width')),
+        h('h3', { text: 'Stories' }), pills(x, 'stories', [['1', '1'], ['1.5', '1.5'], ['2', '2'], ['3', '3+']], 'four'),
+        h('h3', { text: 'Condition' }), pills(x, 'condition', [['light', 'Light'], ['standard', 'Standard'], ['heavy', 'Heavy']]),
+        h('p', { class: 'muted', text: 'Heavy = lots of gaps, old or damaged siding and trim. Take a photo of why.' })));
+      add(out, h('div', { class: 'card' }, h('h3', { text: 'Up to the windows (both options)' }),
+        h('div', { class: 'grid2' }, field('Garage doors', x, 'garageDoors', { inputmode: 'numeric' }), field('Dryer/exhaust vents', x, 'exhaustVents', { inputmode: 'numeric' })),
+        h('div', { class: 'grid2' }, field('Foundation vents', x, 'foundationVents', { inputmode: 'numeric' }), field('Dig barrier (ft of decks, porches)', x, 'digDefenseFt', { inputmode: 'numeric' })),
+        S.enc.on ? h('p', { class: 'muted', text: 'Foundation vents are sealed by the encapsulation, so they are not charged twice.' }) : null));
+      add(out, h('div', { class: 'card' }, h('h3', { text: 'Windows to the roof (Complete only)' }),
+        h('div', { class: 'grid2' }, field('Gable vents', x, 'gableVents', { inputmode: 'numeric' }), field('Ridge vent (ft)', x, 'ridgeVentFt', { inputmode: 'numeric' }))));
+      add(out, h('div', { class: 'card' }, h('h3', { text: 'For the crew' }),
+        h('label', { class: 'lbl', text: 'Foundation' }), pills(x, 'foundation', [['crawl', 'Crawl'], ['slab', 'Slab'], ['basement', 'Basement'], ['mixed', 'Mixed']], 'four'),
+        h('label', { class: 'lbl', text: 'Siding' }), pills(x, 'siding', [['vinyl', 'Vinyl'], ['brick', 'Brick'], ['wood', 'Wood'], ['mixed', 'Other']], 'four'),
+        h('label', { class: 'lbl', text: 'Roof' }), pills(x, 'roof', [['shingle', 'Shingle'], ['steep', 'Steep'], ['metal', 'Metal']])));
+    }
+    add(out, bar({ totals: true }));
+    return out;
+  };
+
+  function optionCard(o, recommended) {
+    return h('div', { class: 'opt' + (recommended ? ' rec' : '') },
+      h('p', { class: 'kicker', text: recommended ? o.name + ' (recommended)' : o.name }),
+      h('p', { class: 'price', text: money(o.total) }),
+      h('p', { class: 'muted', text: o.warranty.years + '-year warranty included, then ' + money(o.warranty.annualFee) + ' a year' + (o.credit ? '  \u00b7  ' + money(o.credit) + ' credit taken off' : '') }),
+      h('ul', null, o.lines.filter(function (l) { return l.text; }).map(function (l) { return h('li', { text: l.text }); })),
+      o.payments.map(function (p) {
+        return h('div', { class: 'pay' }, h('b', { text: p.label + ': ' }), p.steps.map(function (s) { return s.monthly ? s.when + ' of ' + money(s.monthly[0]) : s.when + ' ' + money(s.amount); }).join(', '));
+      }));
+  }
+
+  var HAZARDS = ['Steep pitch', 'Power lines', 'Brittle shingles', 'Tight crawl', 'Wasps or bees', 'Dog in the yard', 'Bring a respirator'];
+
+  SCREENS.price = function () {
+    var q = priced();
+    var out = h('div', { class: 'stack' }, h('p', { class: 'steps', text: 'The quote' }));
+    if (!q.ok) add(out, h('p', { class: 'err', text: q.errors.join(' ') }));
+    else {
+      add(out, h('p', { class: 'muted', text: 'Show the customer both. Start with Complete Protection.' }));
+      add(out, optionCard(q.options.complete, true));
+      add(out, optionCard(q.options.essential, false));
+    }
+    add(out, h('div', { class: 'card' }, h('h3', { text: 'Ladder' }), pills(S, 'ladder', [['none', 'None'], ['24', '24 ft'], ['32', '32 ft']]),
+      h('h3', { text: 'Hazards' }), h('div', { class: 'chips' }, HAZARDS.map(function (z) {
+        var on = S.hazards.indexOf(z) >= 0;
+        return h('button', { class: 'chip' + (on ? ' on' : ''), onclick: function () { if (on) S.hazards.splice(S.hazards.indexOf(z), 1); else S.hazards.push(z); save(); render(); }, text: z });
+      })),
+      h('label', { class: 'lbl', text: 'Notes for the crew and the office (not shown to the customer)' }),
+      h('textarea', { oninput: function (e) { S.notes = e.target.value; save(); } }, S.notes)));
+    add(out, bar({}));
+    return out;
+  };
+
+  function talkingPoints() {
+    var c = S.customer;
+    var problems = visibleChecklist().filter(function (x) { return S.checklist[x.key].status === 'problem'; }).map(function (x) {
+      var a = S.checklist[x.key];
+      return x.label.toLowerCase() + (x.reading ? ' (' + a.reading + '%)' : '');
+    });
+    var q = priced();
+    var years = q.ok ? q.options.complete.warranty.years : 5;
+    var when = new Date().getHours() < 15 ? 'later today' : 'tomorrow';
+    return [
+      'Hi ' + c.first + ', this is ' + app.rep.first + ' with Catchy Pest Solutions.',
+      'I was out at your home today and checked ' + (S.enc.on ? 'the crawl space' : 'the house') + (S.exc.on ? ' and the outside of the house' : '') + '.',
+      problems.length ? 'The main concerns are ' + problems.join(', ') + '.' : 'Here is what I found.',
+      'I sent you a quote with two options, Essential and Complete Protection. Both come with a ' + years + '-year warranty.',
+      'I will give you a call ' + when + ' to walk you through it.',
+    ];
+  }
+
+  SCREENS.memo = function () {
+    var out = h('div', { class: 'stack' }, h('p', { class: 'steps', text: 'Voice memo for the customer' }),
+      h('p', { class: 'muted', text: 'About a minute, in your own words. It goes out with the quote. Talking points:' }),
+      h('div', { class: 'points' }, talkingPoints().map(function (t) { return h('p', { style: 'margin-bottom:6px', text: t }); })));
+    var box = h('div', { class: 'card' });
+    if (app.recording) {
+      add(box, h('p', { class: 'row' }, h('span', { class: 'rec-dot' }), ' Recording\u2026 ', h('span', { id: 'cpsq-sec', text: '0:00' })));
+      add(box, h('button', { class: 'primary', onclick: stopRecording, text: 'Stop' }));
+    } else if (S.memo) {
+      add(box, h('p', { text: 'Recorded: ' + S.memo.seconds + ' seconds' + (S.memo.id ? '' : ' (uploading\u2026)') }));
+      if (app.memoUrl) add(box, h('audio', { controls: 'controls', src: app.memoUrl, style: 'width:100%' }));
+      add(box, h('button', { class: 'ghost', onclick: startRecording, text: 'Record again' }));
+    } else {
+      add(box, h('button', { class: 'primary', onclick: startRecording, text: 'Start recording' }));
+      add(box, h('p', { class: 'muted', text: 'No time? You can skip it, but customers listen to these.' }));
+    }
+    add(out, box);
+    add(out, bar({}));
+    return out;
+  }
+
+  var recorder = null;
+  function startRecording() {
+    if (!navigator.mediaDevices) { app.error = 'This browser cannot record. Open the link in Safari or Chrome.'; render(); return; }
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+      var type = MediaRecorder.isTypeSupported('audio/mp4') ? 'audio/mp4' : 'audio/webm';
+      var chunks = [];
+      recorder = new MediaRecorder(stream, { mimeType: type });
+      var started = Date.now();
+      recorder.ondataavailable = function (e) { if (e.data.size) chunks.push(e.data); };
+      recorder.onstop = function () {
+        stream.getTracks().forEach(function (t) { t.stop(); });
+        app.recording = false;
+        var blob = new Blob(chunks, { type: type });
+        app.memoUrl = URL.createObjectURL(blob);
+        S.memo = { id: null, seconds: Math.round((Date.now() - started) / 1000), mime: type };
+        render();
+        uploadMemo(blob, type);
+      };
+      recorder.start();
+      app.recording = true;
+      render();
+      var tick = setInterval(function () {
+        var el = document.getElementById('cpsq-sec');
+        if (!app.recording) { clearInterval(tick); return; }
+        var s = Math.round((Date.now() - started) / 1000);
+        if (el) el.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+        if (s >= 180) stopRecording();
+      }, 500);
+    }).catch(function () { app.error = 'Allow the microphone for this page to record.'; render(); });
+  }
+  function stopRecording() { if (recorder) recorder.stop(); }
+  function uploadMemo(blob, type) {
+    app.uploads++;
+    var reader = new FileReader();
+    reader.onload = function () {
+      api('upload', { draftId: S.draftId, name: 'voice-memo.' + (type.indexOf('mp4') >= 0 ? 'm4a' : 'webm'), mime: type, data: String(reader.result).split(',')[1] })
+        .then(function (j) { app.uploads--; S.memo.id = j.fileId; save(); render(); })
+        .catch(function (e) { app.uploads--; S.memo = null; app.error = 'The memo did not upload (' + e.message + '). Record it again.'; save(); render(); });
+    };
+    reader.readAsDataURL(blob);
+  }
+
+  SCREENS.review = function () {
+    var q = priced();
+    var problems = visibleChecklist().filter(function (c) { return S.checklist[c.key].status === 'problem'; });
+    var waiting = app.uploads > 0;
+    var out = h('div', { class: 'stack' }, h('p', { class: 'steps', text: 'Send' }),
+      h('div', { class: 'card hero' },
+        h('h2', { text: S.customer.name }),
+        h('p', { class: 'muted', text: q.scopes.join(' and ') }),
+        h('p', { text: 'Essential ' + money(q.options.essential.total) + '  \u00b7  Complete ' + money(q.options.complete.total) }),
+        h('p', { class: 'muted', text: problems.length + ' problem(s), ' + photoCount() + ' photo(s)' + (S.memo ? ', voice memo' : ', no voice memo') })),
+      h('p', { class: 'muted', text: 'Sending texts and emails the PDF quote to the customer within a few minutes, puts it on their Briostack account and sends you a copy in Slack with your call reminders.' }));
+    if (waiting) add(out, h('p', { class: 'muted', text: 'Waiting for ' + app.uploads + ' upload(s) to finish\u2026' }));
+    add(out, bar({ nextText: app.busy ? 'Sending\u2026' : 'Send the quote', disabled: both(true, waiting || app.busy), onNext: submit }));
+    return out;
+  };
+  function photoCount() {
+    var n = 0;
+    Object.keys(S.checklist).forEach(function (k) { n += S.checklist[k].photos.length; });
+    return n;
+  }
+
+  function submit() {
+    var q = priced();
+    if (!q.ok) { app.error = q.errors.join(' '); render(); return; }
+    app.busy = true;
+    render();
+    var checklist = visibleChecklist().map(function (c) {
+      var a = S.checklist[c.key];
+      return { key: c.key, status: a.status, note: a.note, reading: a.reading, photos: a.photos.map(function (p) { return p.id; }).filter(Boolean) };
+    });
+    var quote = {
+      draftId: S.draftId,
+      customerId: S.customer.customerId,
+      appointmentId: S.customer.appointmentId || null,
+      serviceId: S.customer.serviceId || null,
+      home: S.home,
+      checklist: checklist,
+      inputs: { encapsulation: S.enc, exclusion: S.exc, ladder: S.ladder, hazards: S.hazards },
+      notes: S.notes,
+      memo: S.memo,
+      shown: { version: BOOK.version, creditAvailable: S.customer.creditAvailable || 0, essential: q.options.essential.total, complete: q.options.complete.total },
+      started: S.started,
+      submitted: new Date().toISOString(),
+    };
+    api('submit', { draftId: S.draftId, quote: quote }).then(function () {
+      app.busy = false;
+      var name = S.customer.name;
+      clearDraft();
+      app.sentName = name;
+      go('sent');
+    }).catch(function (e) { app.busy = false; app.error = 'Not sent: ' + e.message + '. Try again; nothing is lost.'; render(); });
+  }
+
+  SCREENS.sent = function () {
+    return h('div', { class: 'stack' }, h('div', { class: 'card hero' },
+      h('h1', { text: 'Sent' }),
+      h('p', { text: 'The quote for ' + app.sentName + ' goes out in a few minutes. You will get a copy in Slack.' }),
+      h('p', { class: 'muted', text: 'Call them ' + (new Date().getHours() < 15 ? 'later today' : 'tomorrow') + ', again in ' + CALL_DAYS[1] + ' days and in ' + CALL_DAYS[2] / 7 + ' weeks.' })),
+      h('button', { class: 'primary', onclick: function () { refresh(); }, text: 'Done' }));
+  };
+
+  SCREENS.sold = function () {
+    var s = app.sold;
+    var qq = s.quote;
+    var out = h('div', { class: 'stack' },
+      h('div', { class: 'card hero' }, h('h2', { text: qq.name + ' said yes' }), h('p', { class: 'muted', text: qq.quoteId })),
+      h('div', { class: 'card' }, h('h3', { text: 'Which option?' }),
+        pills(s, 'option', [['essential', 'Essential ' + money(qq.essential)], ['complete', 'Complete ' + money(qq.complete)]], 'two'),
+        h('h3', { text: 'How are they paying?' }),
+        pills(s, 'plan', [['completion', 'When done'], ['monthly', 'Monthly plan']], 'two'),
+        h('p', { class: 'muted', text: 'This puts the price and the crew work order on their account and asks the office to schedule it once the 25% deposit is paid. Then send the agreement from the tech app for their signature.' })));
+    add(out, bar({ nextText: app.busy ? 'Saving\u2026' : 'Mark it sold', disabled: app.busy, onNext: function () {
+      app.busy = true;
+      render();
+      api('sold', { quoteId: qq.quoteId, option: s.option, plan: s.plan }).then(function (j) {
+        app.busy = false;
+        qq.status = 'sold';
+        alert('Done. ' + (j.message || 'The office will schedule it once the deposit is in.'));
+        go('home');
+      }).catch(function (e) { app.busy = false; app.error = 'Not saved: ' + e.message; render(); });
+    } }));
+    return out;
+  };
+
+  // ---------- start ----------
+  function refresh() {
+    root.innerHTML = '<p class="muted">Loading\u2026</p>';
+    api('init', {}).then(function (j) {
+      app.rep = j.rep;
+      app.stops = j.stops || [];
+      app.quotes = j.quotes || [];
+      app.testMode = !!j.testMode;
+      S = null;
+      go('home');
+    }).catch(function (e) {
+      root.innerHTML = '';
+      add(root, h('div', { class: 'card' }, h('h2', { text: 'This link did not work' }), h('p', { class: 'muted', text: 'Ask Daniel for your quote link. (' + e.message + ')' })));
+    });
+  }
+
+  // ---------- demo (?k=demo): a sample customer, nothing fetched or saved ----------
+  function demoApi(action, body) {
+    return new Promise(function (resolve) {
+      setTimeout(function () {
+        if (action === 'init') resolve({ ok: true, testMode: true, rep: { id: 'joey', first: 'Joey', name: 'Joey J', scopes: ['encapsulation', 'exclusion'] },
+          stops: [{ customerId: '19696', appointmentId: '1', serviceId: '1', name: 'Sample Customer', address: '12 Example Rd, Asheville, NC 28803', date: today(), tech: 'Joey J' }],
+          quotes: [{ quoteId: 'RQ-19696-DEMO', name: 'Sample Customer', sentDate: today(), essential: 9556, complete: 12096, status: 'sent' }] });
+        else if (action === 'customer') resolve({ ok: true, customer: { customerId: body.customerId, name: 'Sample Customer', first: 'Sam', address: '12 Example Rd, Asheville, NC 28803', plans: ['Signature Pest'], creditAvailable: 177 } });
+        else if (action === 'upload') resolve({ ok: true, fileId: 'demo-' + rid() });
+        else resolve({ ok: true, message: 'Demo: nothing was saved.' });
+      }, 250);
+    });
+  }
+
+  refresh();
+})();
+</script>

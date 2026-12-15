@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{quoteId}}</title>
+<style>
+  @page { size: letter; margin: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { width: 816px; font-family: Arial, Helvetica, "Liberation Sans", sans-serif; color: #0E120E; font-size: 13px; line-height: 1.5; -webkit-print-color-adjust: exact; }
+  .page { width: 816px; height: 1056px; position: relative; overflow: hidden; page-break-after: always; }
+  .page:last-child { page-break-after: auto; }
+  .page.flow { height: auto; min-height: 1056px; overflow: visible; padding-bottom: 40px; }
+  .finding { break-inside: avoid; }
+  .heavy { font-family: "Arial Black", "Arial Bold", Arial, "Liberation Sans", sans-serif; font-weight: 900; }
+  .band { background: #0B3D0A; color: #fff; padding: 26px 48px 22px; }
+  .band .top { display: flex; justify-content: space-between; align-items: flex-start; }
+  .band img { height: 46px; background: #fff; border-radius: 8px; padding: 5px 9px; }
+  .band .meta { text-align: right; font-size: 11.5px; line-height: 1.6; color: #CFE6CE; }
+  .band .meta b { color: #fff; }
+  .band h1 { font-size: 27px; line-height: 1.12; margin-top: 16px; letter-spacing: -0.3px; }
+  .band .for { margin-top: 6px; font-size: 14px; color: #CFE6CE; }
+  .test { background: #FFF4D6; color: #6B4E00; font-weight: 700; text-align: center; padding: 6px; font-size: 12px; }
+  .body { padding: 20px 48px 0; }
+  .kicker { font-size: 11.5px; letter-spacing: 2.4px; text-transform: uppercase; color: #11960B; font-weight: 700; }
+  .summary { font-size: 14.5px; line-height: 1.55; margin-top: 6px; }
+  .options { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 18px; }
+  .opt { border: 1.5px solid #CBD5CB; border-radius: 14px; padding: 18px 18px 16px; position: relative; display: flex; flex-direction: column; }
+  .opt.rec { border: 2.5px solid #11960B; box-shadow: 0 6px 18px rgba(11, 61, 10, 0.12); }
+  .opt .tag { position: absolute; top: -11px; left: 16px; background: #11960B; color: #fff; font-size: 10.5px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; padding: 3px 10px; border-radius: 99px; }
+  .opt h2 { font-size: 17px; margin-top: 4px; }
+  .opt .price { font-size: 40px; line-height: 1.05; margin-top: 6px; letter-spacing: -0.5px; }
+  .opt .incl { font-size: 11.5px; color: #4A554B; margin-top: 2px; }
+  .opt ul { list-style: none; margin-top: 12px; font-size: 12px; line-height: 1.45; flex: 1; }
+  .opt li { position: relative; padding-left: 17px; margin-bottom: 5px; }
+  .opt li::before { content: "\2713"; position: absolute; left: 0; color: #11960B; font-weight: 900; }
+  .opt .plus { margin-top: 12px; font-size: 12px; font-weight: 700; color: #0B3D0A; }
+  .opt .plus + ul { margin-top: 6px; }
+  table.cmp { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 12px; }
+  table.cmp th { text-align: left; font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; color: #4A554B; padding: 8px 10px; border-bottom: 2px solid #0B3D0A; }
+  table.cmp th.c, table.cmp td.c { text-align: center; width: 110px; }
+  table.cmp td { padding: 6px 10px; border-bottom: 1px solid #E2E8E2; vertical-align: top; }
+  table.cmp tr.grp td { background: #EEF7EE; font-weight: 700; color: #0B3D0A; font-size: 12.5px; }
+  table.cmp .yes { color: #11960B; font-weight: 900; font-size: 15px; }
+  table.cmp .no { color: #A9B1AA; font-size: 15px; }
+  table.cmp tr.tot td { font-weight: 700; font-size: 14px; border-bottom: 0; padding-top: 12px; }
+  .pays { margin-top: 12px; border-top: 1px solid #E2E8E2; padding-top: 10px; }
+  .pay { font-size: 11.5px; margin-bottom: 7px; }
+  .pay b { display: block; font-size: 12px; }
+  .pay .dep { color: #0B3D0A; font-weight: 700; }
+  .deposit { margin-top: 12px; background: #EEF7EE; border-radius: 12px; padding: 12px 16px; font-size: 12.5px; display: flex; gap: 12px; align-items: center; }
+  .deposit .big { font-size: 22px; color: #0B3D0A; white-space: nowrap; }
+  footer { position: absolute; left: 48px; right: 48px; bottom: 26px; border-top: 1px solid #DDE3DD; padding-top: 8px; font-size: 10.5px; color: #5C665D; display: flex; justify-content: space-between; }
+  h3.sec { font-size: 21px; margin: 4px 0 2px; }
+  .lead { color: #4A554B; font-size: 12.5px; }
+  .finding { display: grid; grid-template-columns: 1fr; gap: 6px; margin-top: 14px; padding-top: 12px; border-top: 1px solid #E2E8E2; }
+  .finding:first-of-type { border-top: 0; }
+  .finding h4 { font-size: 14px; }
+  .finding h4 .rd { color: #B4470F; font-weight: 700; }
+  .finding p { font-size: 12.5px; }
+  .finding .covered { color: #11960B; font-weight: 700; font-size: 12px; }
+  .finding .oos { color: #8A2D07; font-size: 12px; }
+  .photos { display: flex; gap: 8px; margin-top: 4px; }
+  .photos img { height: {{photoHeight}}px; max-width: 236px; object-fit: cover; border-radius: 8px; border: 1px solid #DDE3DD; }
+  .clear { margin-top: 16px; font-size: 12px; color: #4A554B; }
+  .clear b { color: #0E120E; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-top: 14px; }
+  .box { border: 1.5px solid #DDE3DD; border-radius: 14px; padding: 16px 18px; }
+  .box h4 { font-size: 15px; margin-bottom: 6px; }
+  .box ul { list-style: none; font-size: 12px; }
+  .box li { position: relative; padding-left: 17px; margin-bottom: 5px; }
+  .box li::before { content: "\2713"; position: absolute; left: 0; color: #11960B; font-weight: 900; }
+  .steps { counter-reset: s; list-style: none; margin-top: 8px; }
+  .steps li { counter-increment: s; position: relative; padding-left: 34px; margin-bottom: 12px; font-size: 13px; }
+  .steps li::before { content: counter(s); position: absolute; left: 0; top: -1px; width: 24px; height: 24px; border-radius: 99px; background: #11960B; color: #fff; font-weight: 700; font-size: 12px; text-align: center; line-height: 24px; }
+  .call { margin-top: 18px; background: #0B3D0A; color: #fff; border-radius: 14px; padding: 18px 22px; display: flex; justify-content: space-between; align-items: center; }
+  .call .heavy { font-size: 24px; }
+  .call p { color: #CFE6CE; font-size: 12.5px; }
+  .terms { margin-top: 16px; font-size: 10.5px; color: #4A554B; line-height: 1.5; }
+  .terms p { margin-bottom: 5px; }
+</style>
+</head>
+<body>
+
+<section class="page">
+  {{#testMode}}<div class="test">TEST: not sent to the customer</div>{{/testMode}}
+  <div class="band">
+    <div class="top">
+      <img src="{{logoUrl}}" alt="Catchy Pest Solutions">
+      <div class="meta">Quote <b>{{quoteId}}</b><br>{{date}}<br>Good through <b>{{validUntil}}</b><br>Prepared by <b>{{repName}}</b></div>
+    </div>
+    <h1 class="heavy">{{headline}}</h1>
+    <p class="for">{{customerName}} · {{address}}</p>
+  </div>
+  <div class="body">
+    <p class="kicker">What we found</p>
+    <p class="summary">{{summary}}</p>
+
+    <div class="options">
+      {{#options}}
+      <div class="opt{{#rec}} rec{{/rec}}">
+        {{#rec}}<span class="tag">Recommended</span>{{/rec}}
+        <h2 class="heavy">{{name}}</h2>
+        <p class="price heavy">{{total}}</p>
+        <p class="incl">Includes a {{years}}-year warranty{{#credit}} and a {{credit}} credit for your recent payments{{/credit}}</p>
+        {{#plusLabel}}<p class="plus">{{plusLabel}}</p>{{/plusLabel}}
+        <ul>
+          {{#highlights}}<li>{{.}}</li>{{/highlights}}
+        </ul>
+        <div class="pays">
+          {{#payments}}
+          <div class="pay"><b>{{label}}</b>{{#deposit}}<span class="dep">{{deposit}} deposit</span> to get on the schedule, then {{/deposit}}{{rest}}</div>
+          {{/payments}}
+        </div>
+      </div>
+      {{/options}}
+    </div>
+
+    {{#depositNote}}
+    <div class="deposit"><span class="big heavy">25%</span><span>{{depositNote}}</span></div>
+    {{/depositNote}}
+  </div>
+  <footer><span>Catchy Pest Solutions · {{officePhone}} · catchypestsolutions.com</span><span>Quote {{quoteId}}</span></footer>
+</section>
+
+<section class="page">
+  <div class="body" style="padding-top:36px">
+    <p class="kicker">Side by side</p>
+    <h3 class="sec heavy">What each option includes</h3>
+    <p class="lead">Every item below is done by our own crew, with before and after photos.</p>
+    <table class="cmp">
+      <tr><th>The work</th><th class="c">Essential</th><th class="c">Complete</th></tr>
+      {{#compare}}
+      {{#group}}<tr class="grp"><td colspan="3">{{group}}</td></tr>{{/group}}
+      {{#text}}<tr><td>{{text}}</td><td class="c">{{#e}}<span class="yes">&#10003;</span>{{/e}}{{^e}}<span class="no">&#8211;</span>{{/e}}</td><td class="c"><span class="yes">&#10003;</span></td></tr>{{/text}}
+      {{/compare}}
+      <tr><td>{{years}}-year warranty, years 2 to {{years}} paid in the price</td><td class="c"><span class="yes">&#10003;</span></td><td class="c"><span class="yes">&#10003;</span></td></tr>
+      <tr class="tot"><td>Your price</td><td class="c">{{essentialTotal}}</td><td class="c">{{completeTotal}}</td></tr>
+    </table>
+  </div>
+  <footer><span>{{quoteId}} · {{customerName}}</span><span>{{officePhone}}</span></footer>
+</section>
+
+<section class="page flow">
+  <div class="body" style="padding-top:36px">
+    <p class="kicker">Inspection findings</p>
+    <h3 class="sec heavy">What {{repFirst}} found at your home</h3>
+    <p class="lead">Checked on {{date}}{{#homeownerHome}} with you{{/homeownerHome}}. Photos from the visit.</p>
+    {{#findings}}
+    <div class="finding">
+      <h4>{{label}}{{#reading}} <span class="rd">· {{reading}}% moisture</span>{{/reading}}</h4>
+      <p>{{text}}</p>
+      {{#coveredBy}}<p class="covered">Already covered by your {{coveredBy}} plan.</p>{{/coveredBy}}
+      {{#outOfScope}}<p class="oos">{{outOfScope}}</p>{{/outOfScope}}
+      {{#hasPhotos}}<div class="photos">{{#photos}}<img src="{{.}}" alt="">{{/photos}}</div>{{/hasPhotos}}
+    </div>
+    {{/findings}}
+    {{#clear}}<p class="clear"><b>Checked and clear:</b> {{clear}}.</p>{{/clear}}
+    {{#unchecked}}<p class="clear"><b>Not checked this visit:</b> {{unchecked}}.</p>{{/unchecked}}
+  </div>
+</section>
+
+<section class="page">
+  <div class="body" style="padding-top:36px">
+    <p class="kicker">Your warranty</p>
+    <h3 class="sec heavy">{{years}} years of protection, built into the price</h3>
+    <div class="two">
+      <div class="box">
+        <h4>What it covers</h4>
+        <ul>
+          <li>A yearly inspection of the work we did</li>
+          <li>If something we installed or sealed fails, we come back and fix it</li>
+          {{#hasEncapsulation}}<li>The liner, sealed seams and dehumidifier install we did</li>{{/hasEncapsulation}}
+          {{#hasExclusion}}<li>Every entry point we sealed</li>{{/hasExclusion}}
+        </ul>
+      </div>
+      <div class="box">
+        <h4>How it works</h4>
+        <ul>
+          <li>Years 2 to {{years}} are already paid for in your price</li>
+          <li>After year {{years}} it renews at {{annualFee}} a year, which you can stop at any time</li>
+          <li>Transfers to a new owner if you sell the home</li>
+        </ul>
+      </div>
+    </div>
+
+    <p class="kicker" style="margin-top:26px">Getting started</p>
+    <h3 class="sec heavy">How to say yes</h3>
+    <ol class="steps">
+      <li>Call or text {{repFirst}} or the office at {{officePhone}} and tell us which option you want.</li>
+      <li>We send you the agreement to sign on your phone.</li>
+      {{#depositNote}}<li>Pay the 25% deposit to get on the schedule. For the monthly plan we keep a card and a checking account on file.</li>{{/depositNote}}
+      <li>We schedule your crew day{{#plural}}s{{/plural}}{{#startNote}} ({{startNote}}){{/startNote}} and take before and after photos of everything.</li>
+    </ol>
+
+    <div class="call">
+      <div><p>Questions? We're happy to walk you through it.</p><span class="heavy">{{officePhone}}</span></div>
+      <img src="{{logoUrl}}" alt="" style="height:40px;background:#fff;border-radius:8px;padding:4px 8px">
+    </div>
+
+    <div class="terms">
+      <p>This quote is good through {{validUntil}} and is based on what we could see and measure during the visit. If we find something different once the work starts (hidden damage, a different crawl space size), we'll talk with you before doing anything extra.</p>
+      <p>Prices include the materials and labor listed for each option. Work not listed, including repairs to rotted or damaged wood, is not included. Trapping and removing animals is a separate service.</p>
+      <p>You may cancel within three business days of signing the agreement.</p>
+    </div>
+  </div>
+  <footer><span>{{quoteId}} · {{customerName}}</span><span>{{officePhone}}</span></footer>
+</section>
+
+</body>
+</html>

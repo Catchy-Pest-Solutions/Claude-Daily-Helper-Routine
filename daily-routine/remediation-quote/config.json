@@ -1,0 +1,134 @@
+{
+  "_about": "Remediation & Specialty Services quotes (Daniel, Dec 15, 2026). Reps fill in the quote web app on site (wordpress/quote-page.dist.html, backed by relay/Code.gs); the routine writes the PDF, texts and emails it, logs it in Briostack and keeps the Remediation Quotes sheet. testMode true: texts and emails go to INSPECTION_TEST_PHONE / INSPECTION_TEST_EMAIL, labelled TEST, and Briostack is only written for the testCustomerIds. The routine never changes testMode.",
+  "testMode": true,
+  "testCustomerIds": ["19696", "10004"],
+  "liveSince": "2027-01-01",
+
+  "senderEmail": "office@catchypestsolutions.com",
+  "senderName": "Catchy Pest Solutions",
+  "textFrom": "+18282634804",
+  "officePhone": "(828) 263-4804",
+  "danielSlackUserId": "U09LQDUPQTC",
+  "driveFolder": "Remediation Quotes",
+  "sheetId": null,
+  "sheetName": "Remediation Quotes",
+
+  "quoteDays": 90,
+  "_callDays": "The rep's calls after a quote goes out (Daniel, Dec 15): same day, 3 days later, 3 weeks later.",
+  "callDays": [0, 3, 21],
+
+  "briostack": {
+    "categoryId": "12509",
+    "categoryName": "Remediation & Specialty Services",
+    "inspectionTypeId": "13028",
+    "initialTypeId": "13026",
+    "initialName": "Initial",
+    "secondTechTypeId": "13027",
+    "regularTypeId": "13024",
+    "reserviceTypeId": "13025",
+    "_jobsFrom": "Earliest day a sold job's appointments are created on (unassigned; the office drags them onto the schedule). Encapsulation jobs start March 1, 2027; exclusion jobs Jan 1, 2027 (Daniel, Dec 15).",
+    "jobsFrom": { "encapsulation": "2027-03-01", "exclusion": "2027-01-04" },
+    "jobDayHours": 8,
+    "officeTask": { "employeeId": "16635", "name": "Steve B", "taskTypeId": "BID_FOLLOWUP", "testEmployeeId": "12883" }
+  },
+
+  "reps": [
+    { "id": "joey", "name": "Joey J", "first": "Joey", "fullName": "Joey Jargo", "employeeId": "19570", "slack": "U0C6QBF7491", "scopes": ["encapsulation", "exclusion"] },
+    { "id": "steve", "name": "Steve H", "first": "Steve", "fullName": "Steve Hayden", "employeeId": "17047", "slack": "U0A6N1FUYG3", "scopes": ["encapsulation"] },
+    { "id": "aaron", "name": "Aaron W", "first": "Aaron", "fullName": "Aaron White", "employeeId": "15783", "slack": "U09NRTFNAG2", "scopes": ["encapsulation", "exclusion"] },
+    { "id": "daniel", "name": "Daniel W", "first": "Daniel", "fullName": "Daniel Wilde", "employeeId": "12883", "slack": "U09LQDUPQTC", "scopes": ["encapsulation", "exclusion"], "seesAllStops": true }
+  ],
+
+  "checklist": [
+    { "key": "moisture", "area": "crawl", "scope": "encapsulation", "label": "Moisture in the crawl space", "reading": true, "hint": "Wood moisture reading on the framing. Over 20% is a problem." },
+    { "key": "mold", "area": "crawl", "scope": "encapsulation", "label": "Mold or fungi on the wood" },
+    { "key": "water", "area": "crawl", "scope": "encapsulation", "label": "Standing water or drainage problems" },
+    { "key": "barrier", "area": "crawl", "scope": "encapsulation", "label": "Vapor barrier (missing, torn or wet)" },
+    { "key": "crawlInsulation", "area": "crawl", "scope": "encapsulation", "label": "Crawl space insulation (fallen, wet or damaged)" },
+    { "key": "crawlDroppings", "area": "crawl", "scope": "exclusion", "label": "Rodent or wildlife droppings in the crawl space" },
+    { "key": "termites", "area": "crawl", "scope": null, "label": "Signs of termites", "coveredBy": ["termite"] },
+    { "key": "woodDamage", "area": "crawl", "scope": null, "label": "Wood rot or structural damage", "outOfScope": "This isn't part of our work. We recommend having a contractor look at it." },
+    { "key": "groundGaps", "area": "exterior", "scope": "exclusion", "label": "Entry points from the foundation up to the windows" },
+    { "key": "upperGaps", "area": "exterior", "scope": "exclusion", "label": "Entry points from the windows up to the roof" },
+    { "key": "activity", "area": "exterior", "scope": "exclusion", "label": "Rodent or wildlife activity outside (droppings, gnaw marks, burrows, nests)", "coveredBy": ["critter"] },
+    { "key": "atticDroppings", "area": "attic", "scope": "attic", "label": "Droppings or nesting in the attic", "hidden": true },
+    { "key": "atticInsulation", "area": "attic", "scope": "attic", "label": "Attic insulation (soiled, compressed or thin)", "hidden": true }
+  ],
+  "_coveredPlans": "Active plans that cover a checklist item, matched on the Briostack service category name (lower case, contains). Quote categories never count.",
+  "coveredPlans": {
+    "termite": { "match": ["termite"], "name": "TermiteShield" },
+    "critter": { "match": ["critter", "wildlife / rodent"], "name": "Critter Control" }
+  },
+  "notPlanCategories": ["quote -", "leads marketing", "one time", "remediation"],
+
+  "pricing": {
+    "_about": "Starting price book (Daniel, Dec 15, 2026). Material costs: SiteOne bid 8983837 (Nov 24, 2026). Labor: 2-man crew at about $32/hr loaded. Encapsulation lands near 52% margin on a typical job; exclusion is calibrated to a competitor's quote Daniel shared and published prices. The web page has this price book built in: after a change, run node daily-routine/remediation-quote/build.js and paste the new page into WordPress (the routine refuses a quote whose prices don't match).",
+    "version": "2026-12-15",
+    "roundTo": 10,
+    "deposit": { "percent": 25, "minJob": 1000, "_doc": "25% to get on the schedule, jobs of $1,000 or more; none under (Daniel, Dec 15)." },
+    "monthly": { "minJob": 1000, "atCompletionPercent": 50, "months": 3, "_doc": "In-house plan, no interest, card and checking account on file: deposit, 50% when the work is done, the rest over 3 months." },
+    "warranty": { "percent": 10, "minFee": 99, "maxFee": 299, "prepaidYears": 4, "years": 5, "minJob": 1000, "smallJobYears": 1, "_doc": "Annual fee 10% of the work, $99 to $299 (Daniel, Dec 15: 10% capped at $299; $99 floor is Claude's suggestion). Jobs of $1,000+: a 5-year warranty with years 2-5 built into the price; under $1,000: 1 year, renewal optional. After that it renews at the annual fee." },
+    "credit": { "days": 90, "minJob": 1000, "maxPercent": 10, "_doc": "Everything paid on the account in the last 90 days comes off as a credit (Daniel, Dec 15), on jobs of $1,000+, at most 10% of the price (Claude's suggestion so a recent $447 Critter Control initial can't wipe out a small job)." },
+    "encapsulation": {
+      "minimum": 5000,
+      "linerOverlap": 0.15,
+      "tightUnderInches": 24,
+      "rates": {
+        "linerSystem": 2.25,
+        "tightCrawlFactor": 1.25,
+        "insulationRemoval": 1.0,
+        "debris": { "none": 0, "some": 0.25, "heavy": 0.75 },
+        "vent": 45,
+        "dehumidifier": 2500,
+        "largeDehumidifier": 2900,
+        "largeOverSqft": 2200,
+        "wallInsulation": 1.5,
+        "sumpPump": 1500,
+        "trenchPerFt": 20,
+        "pierWrap": 40,
+        "accessDoor": 350
+      }
+    },
+    "exclusion": {
+      "minimum": 350,
+      "rates": {
+        "groundPerFt": 7,
+        "upperPerFt": 8,
+        "stories": { "1": 1, "1.5": 1.25, "2": 1.5, "3": 1.8 },
+        "condition": { "light": 0.8, "standard": 1, "heavy": 1.3 },
+        "garageDoor": 150,
+        "digDefensePerFt": 18,
+        "foundationVent": 45,
+        "exhaustVent": 60,
+        "gableVent": 75,
+        "ridgeVentPerFt": 4
+      }
+    },
+    "text": {
+      "options": { "essential": "Essential Protection", "complete": "Complete Protection" },
+      "encapsulation": {
+        "liner": "Clean out the crawl space and rake the floor level, then install a 20 mil reinforced liner over the floor and up the foundation walls ({linerSqft} sq ft), every seam taped and sealed",
+        "treatment": "Treat the exposed wood with Bora-Care with Mold-Care",
+        "insulation": "Remove the old crawl space insulation",
+        "debris": "Haul out the debris",
+        "vents": "Seal the foundation vents ({vents})",
+        "dehumidifier": "AprilAire professional crawl space dehumidifier with a condensate pump",
+        "wallInsulation": "Insulate the foundation walls ({wallSqft} sq ft)",
+        "sump": "Sump pump, with the floor graded so water runs to it",
+        "sumpTrench": "Sump pump with {trenchFt} ft of drain trench, the floor graded so water runs to it",
+        "piers": "Wrap the piers ({piers})",
+        "accessDoor": "New sealed, insulated crawl space access door"
+      },
+      "exclusion": {
+        "ground": "Seal entry points from the foundation up to the windows: foundation gaps and voids, pipe, wire and A/C line openings, and gaps in the siding",
+        "foundationVents": "Screen the foundation vents ({foundationVents})",
+        "exhaustVents": "Guard the dryer and exhaust vents ({exhaustVents})",
+        "garageDoors": "Rodent-proof garage door seals ({garageDoors})",
+        "digDefense": "Dig barrier along {digDefenseFt} ft of decks, porches and stoops",
+        "upper": "Seal entry points from the windows up to the roof: soffits, fascia, roof-line gaps and corners (no drilling into the roof)",
+        "gableVents": "Screen the gable vents ({gableVents})",
+        "ridgeVent": "Ridge vent guard ({ridgeVentFt} ft)"
+      }
+    }
+  }
+}
