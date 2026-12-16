@@ -203,7 +203,8 @@ test('formResults: cancel -> task for Steve with the protocol steps, due next bu
   assert.match(r.task.description, /asked again: Too expensive/);
   assert.match(r.task.description, /Annual prepay - declined; Better price.* - declined/);
   assert.match(r.task.description, /"Too pricey"/);
-  assert.match(r.task.description, /FINAL VISIT - REMOVE ALL RODENT\/TERMITE STATIONS/);
+  assert.match(r.task.description, /Tech note: "FINAL VISIT - perform complimentary final service if customer would like\."/);
+  assert.ok(!/RODENT|TERMITE STATIONS/.test(r.task.description));
   assert.match(r.task.description, /Thursday, Dec 10, 2026/);
   assert.match(r.task.description, /Gate 1234/);
   assert.match(r.task.description, /\$50 early-cancel fee/);
@@ -237,7 +238,7 @@ test('final bill: monthly already charged since the last visit -> just the $50 f
   assert.match(r.task.description, /4\. Delete the recurring invoice schedule\.\n/);
   assert.ok(!/charged .* again/.test(r.task.description));
   assert.match(r.task.description, /Refunds need Daniel's approval/);
-  assert.ok(!/FINAL VISIT - REMOVE/.test(r.task.description));
+  assert.ok(!/FINAL VISIT -/.test(r.task.description));
   assert.match(r.slack, /Final bill: \$50, final visit declined/);
 });
 
@@ -248,7 +249,7 @@ test('final bill: no monthly charge since the last visit -> one month + $50; fin
   assert.deepStrictEqual([r.bill.notice, r.bill.total], [59, 109]);
   assert.match(r.task.description, /FINAL BILL: \$109\. Bill \$109 with the final visit\./);
   assert.match(r.task.description, /\$59 30-day notice \(one month\): no monthly charge has processed since the last visit on Nov 20/);
-  assert.match(r.task.description, /Thursday, Dec 10, 2026.*Create the appointment.*FINAL VISIT - REMOVE.*Cancel the other open appointments: Fri Jan 29/);
+  assert.match(r.task.description, /Thursday, Dec 10, 2026.*Create the appointment.*FINAL VISIT - .*Cancel the other open appointments: Fri Jan 29/);
   assert.match(r.task.description, /Contract Complete after the final visit/);
 });
 
@@ -434,4 +435,77 @@ test('formResults: the office note goes to Steve and Slack; company signature on
   assert.match(r.slack, /Office note on the task: "Refund already settled\."/);
   assert.match(r.confirmation, / -Catchy Pest Solutions$/);
   assert.strictEqual(r.bill.fee, 0);
+});
+
+// ---------- final visit tech note (Daniel, Dec 16, 2026) ----------
+
+test('final visit note: rodent OR termite stations by plan, never both', () => {
+  assert.strictEqual(rules.finalVisitNote('critter'), 'FINAL VISIT - REMOVE ALL RODENT STATIONS - perform complimentary final service if customer would like.');
+  assert.strictEqual(rules.finalVisitNote('termite'), 'FINAL VISIT - REMOVE ALL TERMITE STATIONS - perform complimentary final service if customer would like.');
+  assert.strictEqual(rules.finalVisitNote('club'), 'FINAL VISIT - REMOVE ALL STATIONS ON THE PROPERTY - perform complimentary final service if customer would like.');
+  assert.strictEqual(rules.finalVisitNote('signature'), 'FINAL VISIT - perform complimentary final service if customer would like.');
+  for (const k of ['critter', 'termite', 'club', 'signature', 'mosquito', 'other']) assert.ok(!/RODENT\/TERMITE/.test(rules.finalVisitNote(k)));
+  const s = svc({ serviceCategoryName: 'Carolina TermiteShield' });
+  const snap = snapshot([s]);
+  const r = rules.formResults({ raw: cancelRaw(snap, { finalDate: '2026-12-10' }), snapshot: snap, customer, nowMs, config: live });
+  assert.match(r.task.description, /REMOVE ALL TERMITE STATIONS/);
+  assert.ok(!/RODENT/.test(r.task.description));
+});
+
+// ---------- freeze form (Daniel, Dec 16, 2026) ----------
+
+test('freeze link: pause wording, no cancel; own markers; either marker counts as sent', () => {
+  const t = rules.linkText({ firstName: 'Sarah', url: 'u', signerFirst: null, hours: 24, mode: 'freeze' });
+  assert.match(t, /^Hi Sarah, here's your link to pause your service with us: u/);
+  assert.ok(!/cancel/i.test(t));
+  const e = rules.linkEmail({ firstName: 'Sarah', url: 'u', signerFirst: null, hours: 24, mode: 'freeze' });
+  assert.strictEqual(e.subject, 'Your link to pause your service');
+  assert.ok(!/cancel/i.test(e.text + e.html));
+  assert.strictEqual(rules.sentMarker(7, 'freeze'), '[AI TASK] Freeze form sent (task 7)');
+  assert.strictEqual(rules.sentMarker(7), '[AI TASK] Cancel form sent (task 7)');
+  assert.ok(rules.sentBefore([{ subject: '[AI TASK] Freeze form sent (task 7)' }], 7));
+  assert.ok(rules.sentBefore([{ subject: '[AI TASK] Cancel form sent (task 7)' }], 7));
+  assert.ok(!rules.sentBefore([{ subject: '[AI TASK] Cancel form sent (task 8)' }], 7));
+});
+
+test('freeze snapshot: mode on the page and every plan; no fee, loyalty or prepay', () => {
+  const snap = snapshot([svc()], { mode: 'freeze' });
+  assert.strictEqual(snap.mode, 'freeze');
+  assert.strictEqual(snap.page.mode, 'freeze');
+  const p = snap.page.plans[0];
+  assert.strictEqual(p.mode, 'freeze');
+  assert.strictEqual(p.fee, 0);
+  assert.strictEqual(p.loyalty, null);
+  assert.strictEqual(p.prepay, null);
+  assert.strictEqual(snapshot([svc()]).page.plans[0].mode, 'cancel');
+  assert.throws(() => snapshot([svc()], { mode: 'nope' }));
+});
+
+test('freeze results: always a pause for Steve, no cancel steps, freeze markers', () => {
+  const snap = snapshot([svc()], { mode: 'freeze' });
+  // Even if the page sent something else, the freeze form only pauses.
+  const raw = { token: snap.token, serviceId: '501', reason: 'price', feedback: 'Away for the winter', offers: ['loyalty'], accepted: null, details: { freezeMonths: 3, restartMonth: 'March', finalDate: '2026-12-10' } };
+  const r = rules.formResults({ raw, snapshot: snap, customer, nowMs, config: live });
+  assert.strictEqual(r.form, 'Freeze form');
+  assert.strictEqual(r.outcome, 'PAUSED until March');
+  assert.strictEqual(r.bill, null);
+  assert.strictEqual(r.task.title, 'Freeze form: PAUSED until March (HomeShield Signature Pest Control)');
+  assert.match(r.task.description, /finished the freeze form/);
+  assert.match(r.task.description, /Freeze the service for 3 months: no charges and no visits until March/);
+  assert.match(r.task.description, /Note from the customer: "Away for the winter"/);
+  assert.ok(!/FINAL|early-cancel|Offers:|Reason:/.test(r.task.description));
+  assert.strictEqual(r.communication.subject, '[AI TASK] Freeze form completed (task 77, service 501)');
+  assert.match(r.slack, /^Freeze form: \*Sarah Lee\*/);
+  assert.match(r.confirmation, /paused until March\. No charges until then\./);
+  const noLen = rules.formResults({ raw: { ...raw, details: {} }, snapshot: snap, customer, nowMs, config: live });
+  assert.match(noLen.task.description, /without a length\. Call them/);
+  assert.match(noLen.confirmation, /We'll be in touch to confirm the dates/);
+});
+
+test('page script has no ampersand (WordPress rewrites it to &#038; and the script dies)', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'wordpress', 'cancel-page.html'), 'utf8');
+  const script = html.slice(html.indexOf('<script>'), html.indexOf('</script>'));
+  assert.ok(script.length > 1000);
+  const bad = script.split('\n').filter((l) => l.includes(String.fromCharCode(38)));
+  assert.deepStrictEqual(bad, []);
 });

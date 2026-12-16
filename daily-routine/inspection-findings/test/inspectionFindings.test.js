@@ -11,6 +11,7 @@ const { nameMatch, findVisit, parseOfferLog, openOffers } = require('../collect'
 const cal = require('../../src/callReview/calendar');
 
 const config = loadConfig();
+const cfgBase = config; // for tests that shadow config
 const svc = (serviceCategoryId, statusId, extra = {}) => ({ serviceCategoryId, statusId, serviceCategoryName: serviceCategoryId, initialAmount: 0, ...extra });
 
 // A test customer on Nov 6: a scratched one-time, a completed inspection ($149)
@@ -423,36 +424,17 @@ test('quote requests pay by what the customer asked for (Dec 9), no 1.5x', () =>
   assert.deepEqual(Q.checkDecision({ ...request, text: undefined }, post, config).filter((e) => /photo/.test(e)), []);
 });
 
-test('bat remediation price: base by stories, size, activity, access, $1,000-$2,500, credit, ends in 95', () => {
-  const { batPrice, endIn95 } = require('../lib/bat');
-  assert.equal(endIn95(2050), 1995);
-  assert.equal(endIn95(1650), 1595);
-  assert.equal(endIn95(1695), 1695);
-  // 1,400 sq ft ranch, minor guano, existing customer: $1,100 - $250 = $850 -> $795.
-  assert.equal(batPrice({ sqft: 1400, stories: 1 }, config).final, 795);
-  // 2,200 sq ft two-story, nesting inside: $1,900 - $250 = $1,650 -> $1,595, shown as $1,845 - $250.
-  const two = batPrice({ sqft: 2200, stories: 2, heavyActivity: true }, config);
-  assert.deepEqual([two.final, two.credit, two.list], [1595, 250, 1845]);
-  // Big and hard: $2,400 (the steps top out under the $2,500 cap); new customers get $149: $2,251 -> $2,195.
-  assert.equal(batPrice({ sqft: 4000, stories: 3, heavyActivity: true, hardAccess: true, existingCustomer: false }, config).final, 2195);
-  // Daniel's price replaces the formula's.
-  assert.equal(batPrice({ sqft: 1400, stories: 1 }, config, { approvedPrice: 995 }).final, 995);
-});
-
-test('bat quotes are drafts until Daniel replies "approve" in the thread', () => {
-  const batPost = { ...post, thread: [{ fromDaniel: true, text: 'Bat quote draft ... Reply *approve* to send it' }], customer: { ...post.customer, status: 'CUSTOMER_ACTIVE', email: 'x@y.z' } };
-  const d = { ...decision, findings: ['bats'], plan: 'bat', techSaysNoExclusion: undefined, bat: { sqft: 2200, sqftSource: 'Zillow', stories: 2, heavyActivity: true, hardAccess: false, exterior: 'vinyl' }, text: { body: 'This is Catchy Pest Solutions. Would you like us to schedule this? Reply YES, or NO if not right now.' } };
-  assert.equal(Q.isBatDraft(d), true);
-  assert.equal(Q.batApproval(batPost), null); // the draft itself doesn't count
-  assert.deepEqual(Q.checkDecision(d, batPost, config), []);
-  const approved = { ...d, bat: { ...d.bat, approved: true, approvedPrice: 1495 } };
-  assert.match(Q.checkDecision(approved, batPost, config).join(), /hasn't replied "approve"/);
-  const yes = { ...batPost, thread: [...batPost.thread, { fromDaniel: true, text: 'approve $1,495' }] };
-  assert.deepEqual(Q.checkDecision(approved, yes, config), []);
-  assert.match(Q.checkDecision({ ...approved, bat: { ...approved.bat, approvedPrice: 1595 } }, yes, config).join(), /\$1495 Daniel approved/);
-  const m = Q.quoteModel(approved, yes, config, { today: '2026-11-11' });
-  assert.deepEqual([m.initial, m.credit, m.recurring, m.bonus], ['$1,495', '$250', false, 4]); // $4 (v2.0 droppings), no 1.5x since Dec 8
-  assert.match(Q.checkDecision({ ...d, bat: { stories: 2 } }, batPost, config).join(), /bat\.sqft/);
+test('bats: an upsell that books a Bat Remediation visit, never a priced quote (Dec 17)', () => {
+  const critterPost = { ...post, checks: { ...post.checks, covered: { critter: 'HomeShield - Critter Control' } } };
+  const d = { ts: post.ts, action: 'upsell', findings: ['bats'], plan: 'bat' };
+  assert.deepEqual(Q.checkDecision(d, post, config), []);
+  // Critter Control doesn't cover bats: still booked.
+  assert.deepEqual(Q.checkDecision(d, critterPost, config), []);
+  assert.match(Q.checkDecision({ ...d, action: 'quote' }, post, config).join(), /bat findings book an in-person visit: use action "upsell"/);
+  assert.match(Q.checkDecision(d, { ...post, checks: { ...post.checks, priorOfferPlans: ['bat'] } }, config).join(), /already sent to the office/);
+  assert.deepEqual(pricing.bonusFor(['bats'], {}, config).perPlan, { bat: 4 });
+  assert.ok(!require('node:fs').existsSync(require('node:path').join(__dirname, '..', 'lib', 'bat.js')));
+  assert.equal(config.batRemediation, undefined);
 });
 
 test('large home TermiteShield: $100 more on what the customer pays, same credit and monthly (Daniel, Nov 23)', () => {
@@ -679,21 +661,31 @@ test('remediation visits: which decisions book one, and which scope', () => {
   assert.deepEqual(Rem.scopesOf({ action: 'quote', plan: 'critter', findings: ['rodent_droppings'] }, config), ['exclusion']);
   assert.deepEqual(Rem.scopesOf({ action: 'quote', plan: 'critter', findings: ['yard_burrows'], alsoPosts: [{ ts: '2', findings: ['rodent_droppings'] }] }, config), ['exclusion']);
   assert.deepEqual(Rem.scopesOf({ action: 'quote', plan: 'critter', findings: ['yard_burrows'] }, config), []);
-  // Bats: only once Daniel approved the quote and it goes out.
-  assert.deepEqual(Rem.scopesOf({ action: 'quote', plan: 'bat', findings: ['bats'], bat: {} }, config), []);
-  assert.deepEqual(Rem.scopesOf({ action: 'quote', plan: 'bat', findings: ['bats'], bat: { approved: true } }, config), ['exclusion']);
-  // Bats on a Critter customer (custom quote) and skips book nothing.
-  assert.deepEqual(Rem.scopesOf({ action: 'custom_quote', plan: 'bat', findings: ['bats'] }, config), []);
+  // Bats: a Bat Remediation visit (the rep quotes it in the remediation quote app).
+  assert.deepEqual(Rem.scopesOf({ action: 'upsell', plan: 'bat', findings: ['bats'] }, config), ['bat']);
+  // Office tasks and skips book nothing.
+  assert.deepEqual(Rem.scopesOf({ action: 'custom_quote', plan: 'critter', findings: ['rodent_droppings'] }, config), []);
   assert.deepEqual(Rem.scopesOf({ action: 'skip', findings: ['rodent_droppings'] }, config), []);
 });
 
 test('remediation visit date: 2 business days after the visit, never before the next business day', () => {
   const Rem = require('../lib/remediation');
+  const config = { ...cfgBase, remediation: { ...cfgBase.remediation, bookFrom: null } };
   assert.equal(Rem.visitDate('2026-12-07', '2026-12-08', config), '2026-12-09'); // Mon -> Wed
   assert.equal(Rem.visitDate('2026-12-10', '2026-12-11', config), '2026-12-14'); // Thu -> Mon
   assert.equal(Rem.visitDate('2026-12-05', '2026-12-07', config), '2026-12-08'); // Sat -> Tue
   assert.equal(Rem.visitDate('2026-12-01', '2026-12-08', config), '2026-12-09'); // late: next business day
   assert.equal(Rem.visitDate('2026-12-22', '2026-12-23', config), '2026-12-28'); // skips Christmas
+});
+
+test('remediation visit date: before bookFrom (Jan 4, 2027) it goes on Jan 4-8, spread by customer ID', () => {
+  const Rem = require('../lib/remediation');
+  assert.equal(cfgBase.remediation.bookFrom, '2027-01-04');
+  assert.equal(Rem.visitDate('2026-12-16', '2026-12-17', cfgBase, '19995'), '2027-01-04'); // 19995 % 5 = 0
+  assert.equal(Rem.visitDate('2026-12-16', '2026-12-17', cfgBase, '19997'), '2027-01-06');
+  assert.equal(Rem.visitDate('2026-12-16', '2026-12-17', cfgBase, 16109), '2027-01-08');
+  assert.equal(Rem.visitDate('2026-12-29', '2026-12-30', cfgBase, '19996'), '2027-01-04'); // Dec 30 + Jan 4 (Dec 31, Jan 1 off): on bookFrom, normal timing
+  assert.equal(Rem.visitDate('2027-01-04', '2027-01-05', cfgBase, '19999'), '2027-01-06'); // on or after: normal timing
 });
 
 test('remediation visit: instructions say why and what to quote; booking checks for an existing visit first', async () => {
@@ -711,10 +703,16 @@ test('remediation visit: instructions say why and what to quote; booking checks 
   assert.match(text, /quote them all on the same visit/);
   assert.match(text, /https:\/\/slack\/p2/);
 
-  const { service, appointment } = Rem.payloads({ customerId: '19696', address: p.visit.serviceAddress, date: '2026-12-09', text }, config);
-  assert.deepEqual([service.serviceCategoryId, service.preferredTechnicianId, service.initialServiceInstructions === text, service.regularServiceInstructions === text], ['12509', '12883', true, true]);
+  // The service gets the short version: Briostack takes at most 255 characters.
+  const short = Rem.shortInstructions(items, config, { today: '2026-12-08' });
+  assert.ok(short.length <= 255, short);
+  assert.match(short, /^INSPECTION & QUOTE \(booked 2026-12-08\): Aaron W found droppings, moisture over 20%/i);
+  assert.match(short, /Quote: whole-home exclusion \+ crawl space encapsulation/);
+  const { service, appointment } = Rem.payloads({ customerId: '19696', address: p.visit.serviceAddress, date: '2026-12-09', text: short }, config);
+  assert.deepEqual([service.serviceCategoryId, service.preferredTechnicianId, service.initialServiceInstructions === short, service.regularServiceInstructions === short], ['12509', undefined, true, true]);
   assert.equal(service.initialAmount, undefined); // read-only in the API
-  assert.deepEqual([appointment.appointmentTypeId, appointment.appointmentName, appointment.primaryTechnicianId, appointment.appointmentDate], ['13028', 'Inspection & Quote', '12883', '2026-12-09']);
+  // Unassigned: the office drags open appointments onto the schedule (Daniel, Dec 15).
+  assert.deepEqual([appointment.appointmentTypeId, appointment.appointmentName, appointment.primaryTechnicianId, appointment.appointmentDate], ['13028', 'Inspection & Quote', undefined, '2026-12-09']);
 
   const calls = [];
   const fake = (existing) => ({

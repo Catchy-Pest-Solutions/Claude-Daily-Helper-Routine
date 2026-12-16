@@ -3,14 +3,19 @@
 // "Inspection & Quote" visit per home instead of an office task:
 //   encapsulation  moisture over 20%, fungi/mold (standing water until Dec 9; an
 //                  "upsell" decision: nothing goes to the customer)
-//   exclusion      droppings, bats included (on a Critter Control or Bat
-//                  Remediation quote that went out; the quote itself only
-//                  covers trapping or the bats, sealing up the whole home is
-//                  this separate job)
-// The visit is a service in category 12509 ($0, preferred tech Daniel W)
-// whose initial and regular instructions say why it was made and what to
-// quote, plus one appointment (type 13028) under Daniel W two business days
-// after the tech's visit. The office moves it to the right tech and day.
+//   exclusion      droppings (on a Critter Control quote that went out;
+//                  the quote itself only covers trapping, sealing up the
+//                  whole home is this separate job)
+//   bat            bats (an "upsell" decision, Dec 17: the rep quotes Bat
+//                  Remediation on site in the remediation quote app; this
+//                  routine never prices bats)
+// The visit is a service in category 12509 ($0) whose initial and regular
+// instructions say why it was made and what to quote, plus one appointment
+// (type 13028) with no technician, two business days after the tech's visit:
+// the office drags open appointments onto the right tech's schedule (Daniel,
+// Dec 15: unassigned, not Daniel W). Briostack's instructions hold at most
+// 255 characters (API spec; a longer PATCH is a 400, Dec 15), so the service
+// gets shortInstructions; the full text is in the run's output and DMs.
 //
 // Briostack API, tested on the test customer #19696 (Dec 8, 2026):
 // - POST customers/{id}/services: serviceCategoryId, serviceContract
@@ -33,12 +38,11 @@ const pricing = require('./pricing');
 
 const allFindings = (d) => [...new Set([...(d.findings || []), ...(d.alsoPosts || []).flatMap((a) => a.findings || [])])];
 
-// The remediation scopes a decision books: an encapsulation upsell, or a
-// Critter Control / Bat Remediation quote that went out with droppings.
+// The remediation scopes a decision books: an encapsulation or bat upsell,
+// or a Critter Control quote that went out with droppings.
 function scopesOf(decision, config) {
   if (!config.remediation) return [];
-  const isBatDraft = decision.action === 'quote' && decision.plan === 'bat' && !decision.bat?.approved;
-  const booking = decision.action === 'upsell' || (decision.action === 'quote' && !isBatDraft);
+  const booking = decision.action === 'upsell' || decision.action === 'quote';
   if (!booking) return [];
   const scopes = new Set();
   for (const k of allFindings(decision)) {
@@ -49,14 +53,23 @@ function scopesOf(decision, config) {
 }
 
 // Two business days after the tech's visit, but never before the next
-// business day (a Monday run catching up on Saturday's posts).
-function visitDate(foundDate, today, config) {
+// business day (a Monday run catching up on Saturday's posts). Before
+// remediation starts (config.remediation.bookFrom, Daniel Dec 16: the first
+// week of January 2027) the visit goes on one of the first five business
+// days from bookFrom instead, spread by customer ID so they don't all land
+// on one day.
+function visitDate(foundDate, today, config, customerId) {
   let d = foundDate || today;
   for (let n = 0; n < (config.remediation.businessDays ?? 2); ) {
     d = cal.addDays(d, 1);
     if (cal.isBusinessDay(d)) n++;
   }
-  return d > today ? d : cal.nextBusinessDay(today);
+  d = d > today ? d : cal.nextBusinessDay(today);
+  const from = config.remediation.bookFrom;
+  if (!from || d >= from) return d;
+  const days = [cal.isBusinessDay(from) ? from : cal.nextBusinessDay(from)];
+  while (days.length < 5) days.push(cal.nextBusinessDay(days[days.length - 1]));
+  return days[(Number(String(customerId || '').replace(/\D/g, '')) || 0) % days.length];
 }
 
 const label = (k, config) => config.findings.find((f) => f.key === k)?.sheetLabel || k;
@@ -91,6 +104,19 @@ function instructions(items, config, { today }) {
   return lines.join('\n');
 }
 
+// What fits in the service's instructions (255 characters).
+const MAX_INSTRUCTIONS = 255;
+function shortInstructions(items, config, { today }) {
+  const r = config.remediation;
+  const p = items[0].post;
+  const who = p.tech?.fullName || p.tech?.name || 'A technician';
+  const keys = [...new Set(items.flatMap((it) => allFindings(it.decision).filter((k) => config.findings.find((f) => f.key === k)?.remediation)))];
+  const scopes = [...new Set(items.flatMap((it) => it.scopes))].map((s) => r.scopes[s].name.toLowerCase());
+  const link = (items[0].links || [p.link]).filter(Boolean)[0];
+  const text = `INSPECTION & QUOTE (booked ${today}): ${who} found ${keys.map((k) => label(k, config).toLowerCase()).join(', ')} on ${p.visit?.date || p.postDate}. Quote: ${scopes.join(' + ')}.${link ? ` Photos: ${link}` : ''}`;
+  return text.length <= MAX_INSTRUCTIONS ? text : `${text.slice(0, MAX_INSTRUCTIONS - 3).trimEnd()}...`;
+}
+
 // A 12509 service for this home created within repeatDays (any status):
 // the home already has (or had) a remediation visit, so no new one.
 async function existingVisit(brio, customerId, address, today, config) {
@@ -112,7 +138,7 @@ function payloads({ customerId, address, date, text }, config) {
     serviceCategoryId: r.categoryId,
     serviceContract: { contractType: 'CONTRACT_NUM', contractLength: 1 },
     serviceSchedule: { recurrence: 'ONETIME', customSequenceType: 'NONE' },
-    preferredTechnicianId: r.technician.employeeId,
+    ...(r.technician?.employeeId ? { preferredTechnicianId: r.technician.employeeId } : {}),
     serviceAddress: { address: address.address, ...(address.address2 ? { address2: address.address2 } : {}), city: address.city, stateOrProvince: address.stateOrProvince, countryCode: address.countryCode || 'USA', postalCode: address.postalCode },
     initialServiceInstructions: text,
     regularServiceInstructions: text,
@@ -123,7 +149,7 @@ function payloads({ customerId, address, date, text }, config) {
     appointmentTypeId: r.appointmentTypeId,
     appointmentName: r.appointmentName,
     appointmentDate: date,
-    primaryTechnicianId: r.technician.employeeId,
+    ...(r.technician?.employeeId ? { primaryTechnicianId: r.technician.employeeId } : {}),
     duration: r.duration ?? 60,
   };
   return { service, appointment };
@@ -149,4 +175,4 @@ async function book(brio, { customerId, address, date, text, today }, config) {
   }
 }
 
-module.exports = { scopesOf, visitDate, instructions, existingVisit, payloads, book, allFindings };
+module.exports = { scopesOf, visitDate, instructions, shortInstructions, MAX_INSTRUCTIONS, existingVisit, payloads, book, allFindings };

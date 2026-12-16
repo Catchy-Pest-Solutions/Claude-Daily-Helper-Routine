@@ -132,7 +132,14 @@ function officeNote(task) {
 
 // noFee: the office said on the task not to charge a cancel fee, so the page
 // shows none and the final bill leaves it out.
-function buildSnapshot({ token, task, customer, services, appointments, signer, nowMs, config, content, noFee = false }) {
+// mode 'freeze' (Daniel, Dec 16, 2026): the customer only asked to pause, so
+// the page shows the pause choice and nothing about cancelling (no fee, no
+// offers, no final bill). Each page plan also carries mode, so the page can
+// tell without a change to the Apps Script relay (it returns plans whole).
+const MODES = ['cancel', 'freeze'];
+function buildSnapshot({ token, task, customer, services, appointments, signer, nowMs, config, content, noFee = false, mode = 'cancel' }) {
+  if (!MODES.includes(mode)) throw new Error(`unknown mode ${mode}`);
+  const freeze = mode === 'freeze';
   const today = cal.toEastern(nowMs).date;
   const plans = cancellablePlans(services, config);
   const visits = (appointments || []).filter((a) => a.statusId === 'SVC_TICK_COMPLETED').length;
@@ -143,7 +150,7 @@ function buildSnapshot({ token, task, customer, services, appointments, signer, 
     const key = planKey(s.serviceCategoryName);
     const c = content.plans[key];
     const monthly = monthlyOf(s);
-    const fee = noFee ? { fee: 0, reason: 'waived by the office on the Cancel Request task' } : earlyCancelFee(s, services, config, today);
+    const fee = freeze ? { fee: 0, reason: 'freeze form (no cancel)' } : noFee ? { fee: 0, reason: 'waived by the office on the Cancel Request task' } : earlyCancelFee(s, services, config, today);
     return {
       serviceId: String(s.serviceId),
       key,
@@ -152,15 +159,16 @@ function buildSnapshot({ token, task, customer, services, appointments, signer, 
       covers: c.covers,
       seeing: c.seeing,
       fix: c.fix,
-      loyalty: loyaltyRate(s, key, config, c),
+      loyalty: freeze ? null : loyaltyRate(s, key, config, c),
       // The plan's next booked visit, for "Keep my schedule (next: Mar 2)".
       nextVisit: openAppointments({ serviceId: s.serviceId }, appointments).find((a) => a.date >= today)?.date || null,
       eco: c.eco,
       monthly,
-      prepay: c.prepay && monthly ? monthly * 10 + 9 : null,
+      prepay: !freeze && c.prepay && monthly ? monthly * 10 + 9 : null,
       fee: fee.fee,
       feeThrough: fee.fee ? monthYear(s.serviceContract.contractExpires) : null,
       finalVisit: c.finalVisit,
+      mode,
       _feeReason: fee.reason,
       _loyaltyOffice: c.loyalty?.office || null,
       _categoryName: clean(s.serviceCategoryName),
@@ -174,9 +182,11 @@ function buildSnapshot({ token, task, customer, services, appointments, signer, 
     taskId: String(task.taskId),
     customerId: String(customer.customerId),
     signer,
+    mode,
     officeNote: officeNote(task) || null,
     testMode: !!config.testMode,
     page: {
+      mode,
       firstName: firstNameOf(customer),
       since,
       visits,
@@ -199,17 +209,24 @@ function isCancelTask(task, config) {
   return { ok: true, why: [group && 'Cancel Request group', claude && 'assigned to Claude AI'].filter(Boolean).join(' + ') };
 }
 
-const sentMarker = (taskId) => `${PREFIX} Cancel form sent (task ${taskId})`;
-const doneMarker = (taskId, serviceId) => `${PREFIX} Cancel form completed (task ${taskId}, service ${serviceId})`;
+const formName = (mode) => (mode === 'freeze' ? 'Freeze form' : 'Cancel form');
+const sentMarker = (taskId, mode = 'cancel') => `${PREFIX} ${formName(mode)} sent (task ${taskId})`;
+const doneMarker = (taskId, serviceId, mode = 'cancel') => `${PREFIX} ${formName(mode)} completed (task ${taskId}, service ${serviceId})`;
+// Was a link (either form) already sent for this task?
+const sentBefore = (comms, taskId) => (comms || []).some((c) => MODES.some((m) => String(c.subject || '').includes(sentMarker(taskId, m))));
 
 function linkUrl(config, token) {
   return `${config.pageUrl}?t=${token}`;
 }
 
-function linkText({ firstName, url, signerFirst, hours }) {
+// What the link is for, in the text and the email.
+const LINK_WHAT = { cancel: 'cancel or change your service with us', freeze: 'pause your service with us' };
+
+function linkText({ firstName, url, signerFirst, hours, mode = 'cancel' }) {
   const hi = firstName ? `Hi ${firstName}, here's` : "Hi, here's";
   const sign = signerFirst ? ` -${signerFirst}, Catchy Pest Solutions` : ' -Catchy Pest Solutions';
-  return `${hi} your link to cancel or change your service with us: ${url}\nYour service stays active until you finish the form. The link expires in ${hours} hours.${sign}`;
+  const stays = mode === 'freeze' ? 'Your service stays as it is until you finish the form.' : 'Your service stays active until you finish the form.';
+  return `${hi} your link to ${LINK_WHAT[mode]}: ${url}\n${stays} The link expires in ${hours} hours.${sign}`;
 }
 
 // A usable primary email, or null.
@@ -223,20 +240,22 @@ const htmlEsc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<':
 
 // The email that goes out with the text: same words, a button, the logo
 // (inline image cid "catchy-logo").
-function linkEmail({ firstName, url, signerFirst, hours }) {
+function linkEmail({ firstName, url, signerFirst, hours, mode = 'cancel' }) {
   const hi = firstName ? `Hi ${firstName},` : 'Hi,';
   const sign = signerFirst ? `${signerFirst}, Catchy Pest Solutions` : 'Catchy Pest Solutions';
-  const subject = 'Your link to cancel or change your service';
-  const text = [hi, '', `Here's your link to cancel or change your service with us:`, url, '', `Your service stays active until you finish the form. The link expires in ${hours} hours.`, '', sign, '(828) 263-4804'].join('\n');
+  const what = LINK_WHAT[mode];
+  const stays = `${mode === 'freeze' ? 'Your service stays as it is' : 'Your service stays active'} until you finish the form. The link expires in ${hours} hours.`;
+  const subject = mode === 'freeze' ? 'Your link to pause your service' : 'Your link to cancel or change your service';
+  const text = [hi, '', `Here's your link to ${what}:`, url, '', stays, '', sign, '(828) 263-4804'].join('\n');
   const html = `<!doctype html><html><body style="margin:0;padding:0;background:#EEF1EE">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#EEF1EE"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:16px;font-family:Arial,Helvetica,sans-serif;color:#0E120E">
 <tr><td style="padding:24px 28px 8px"><img src="cid:catchy-logo" alt="Catchy Pest Solutions" height="44" style="display:block;height:44px;width:auto"></td></tr>
 <tr><td style="padding:8px 28px 0;font-size:16px;line-height:1.5">
 <p style="margin:0 0 12px">${htmlEsc(hi)}</p>
-<p style="margin:0 0 20px">Here's your link to cancel or change your service with us.</p>
+<p style="margin:0 0 20px">Here's your link to ${htmlEsc(what)}.</p>
 <p style="margin:0 0 20px"><a href="${htmlEsc(url)}" style="display:inline-block;background:#0B7A06;color:#ffffff;text-decoration:none;font-weight:bold;padding:14px 26px;border-radius:12px">Open the form</a></p>
-<p style="margin:0 0 20px;font-size:14px;color:#3E473F">Your service stays active until you finish the form. The link expires in ${hours} hours.</p>
+<p style="margin:0 0 20px;font-size:14px;color:#3E473F">${htmlEsc(stays)}</p>
 <p style="margin:0 0 4px">${htmlEsc(sign)}</p>
 <p style="margin:0 0 24px"><a href="tel:+18282634804" style="color:#0B7A06;text-decoration:none">(828) 263-4804</a></p>
 </td></tr></table></td></tr></table></body></html>`;
@@ -252,6 +271,7 @@ const REASONS = {
   notnow: "Don't need it right now",
   moving: 'Moving',
   other: 'Something else',
+  pause: 'Asked to pause service (freeze form)',
 };
 // Saves where the customer picks their next visit, or keeps their schedule
 // (all but freeze, transfer and the manager quote).
@@ -414,6 +434,16 @@ function finalBill({ plan, appointments, invoices, todayYmd }) {
   return { known: true, fee, monthly, notice, total: notice + fee, lastVisit, chargesSince: since, open, unpaid };
 }
 
+// The tech note on the final visit names the stations this plan has
+// (Daniel, Dec 16, 2026: rodent OR termite, never both): Critter Control =
+// rodent stations, TermiteShield = termite stations, Catchy Club (pest,
+// critter and termite in one) = every station on the property, plans with
+// no stations (Signature) = just the complimentary final service.
+const STATIONS = { critter: 'REMOVE ALL RODENT STATIONS', termite: 'REMOVE ALL TERMITE STATIONS', club: 'REMOVE ALL STATIONS ON THE PROPERTY' };
+function finalVisitNote(key) {
+  return ['FINAL VISIT', STATIONS[key], 'perform complimentary final service if customer would like.'].filter(Boolean).join(' - ');
+}
+
 // The cancel checklist for Steve: the final visit (or that there isn't
 // one), the exact final bill, the contract and the invoice schedule.
 function cancelSteps(d, plan, { bill } = {}) {
@@ -422,7 +452,7 @@ function cancelSteps(d, plan, { bill } = {}) {
   const steps = [];
   // 1. Final visit.
   if (d.finalDate) {
-    steps.push(`1. Final visit: ${longDate(d.finalDate)} (customer's pick). Create the appointment. Tech note: "FINAL VISIT - REMOVE ALL RODENT/TERMITE STATIONS - perform complimentary final service if customer would like."${d.access ? ` Access: ${d.access}.` : ''}${openList ? ` Cancel the other open appointments: ${openList}.` : ''}`);
+    steps.push(`1. Final visit: ${longDate(d.finalDate)} (customer's pick). Create the appointment. Tech note: "${finalVisitNote(plan.key)}"${d.access ? ` Access: ${d.access}.` : ''}${openList ? ` Cancel the other open appointments: ${openList}.` : ''}`);
   } else if (plan.finalVisit === 'none' || d.finalSkipped) {
     steps.push(`1. Final visit: ${plan.finalVisit === 'none' ? 'none for this plan' : 'DECLINED by the customer'}. No appointment, nobody goes out.${openList ? ` Cancel the open appointment${b.open.length > 1 ? 's' : ''}: ${openList}.` : ' No open appointments.'}`);
   } else {
@@ -447,7 +477,8 @@ function cancelSteps(d, plan, { bill } = {}) {
   return steps;
 }
 
-function outcomeLine(sub, plan = {}, d = sub.details) {
+function outcomeLine(sub, plan = {}, d = sub.details, mode = 'cancel') {
+  if (mode === 'freeze') return `PAUSED until ${d.restartMonth || '(month not picked)'}`;
   switch (sub.accepted) {
     case 'freeze': return `KEPT: paused until ${d.restartMonth}`;
     case 'fix': return `KEPT: free visit ${longDate(d.visitDate) || '(date?)'}`;
@@ -471,7 +502,7 @@ function confirmationText(sub, plan, firstName, signer) {
   const day = (ymd) => (longDate(ymd) || '').replace(/, \d{4}$/, '');
   let body;
   switch (sub.accepted) {
-    case 'freeze': body = `your ${plan.name} is paused until ${d.restartMonth}. No charges until then.`; break;
+    case 'freeze': body = d.restartMonth ? `your ${plan.name} is paused until ${d.restartMonth}. No charges until then.` : `we got your request to pause your ${plan.name}. We'll be in touch to confirm the dates.`; break;
     case 'fix': body = `you're on the schedule for a free visit ${d.visitDate ? day(d.visitDate) : 'on the day you picked'}. You'll get your arrival window before the visit.`; break;
     case 'eco': body = `we're switching your ${plan.name} to ${plan.key === 'critter' ? 'traps, repellents and exclusion, no bait,' : 'our plant-based line'} starting with your next visit${d.visitDate ? ` on ${day(d.visitDate)}` : ''}. Same price.`; break;
     case 'prepay': body = `we're switching your ${plan.name} to ${money(plan.prepay)} for the year.${d.visitDate ? ` Your next visit: ${day(d.visitDate)}.` : ''} We'll be in touch to take the payment.`; break;
@@ -487,50 +518,57 @@ function confirmationText(sub, plan, firstName, signer) {
 
 // Everything the finished form writes.
 function formResults({ raw, snapshot, customer, nowMs, config, appointments = null, invoices = null }) {
+  const mode = snapshot.mode === 'freeze' ? 'freeze' : 'cancel';
+  const form = formName(mode);
   const sub = normalizeSubmission(raw);
+  // The freeze form only pauses: whatever the page sent, it is a freeze
+  // (no cancel, no other offer).
+  if (mode === 'freeze') Object.assign(sub, { reason: 'pause', probe: null, offers: [], accepted: 'freeze' });
   const plan = snapshot.page.plans.find((p) => p.serviceId === sub.serviceId);
   if (!plan) throw new Error(`service ${sub.serviceId} is not on this link`);
   const office = snapshot.office.find((o) => o.serviceId === sub.serviceId) || {};
   const name = [clean(customer.firstName), clean(customer.lastName)].filter(Boolean).join(' ') || `Customer ${snapshot.customerId}`;
-  const outcome = outcomeLine(sub, plan);
+  const outcome = outcomeLine(sub, plan, sub.details, mode);
   const test = config.testMode ? 'TEST ' : '';
   const reason = REASONS[sub.reason] + (sub.probe === 'notnow' ? ' (asked again: really just not needed right now)' : sub.probe ? ` (asked again: ${REASONS[sub.probe]})` : '');
   const shown = sub.offers.map((k) => `${OFFERS[k]}${k === sub.accepted ? ' - ACCEPTED' : ' - declined'}`);
   const bill = sub.accepted ? null : finalBill({ plan, appointments, invoices, todayYmd: cal.toEastern(nowMs).date });
   const waiverNote = sub.accepted === 'loyalty' && plan.key === 'termite' && plan.loyalty ? warrantyNote(plan.loyalty, longDate(cal.toEastern(nowMs).date).replace(/^\w+, /, ""), snapshot.taskId) : null;
-  const steps = nextSteps(sub, { ...plan, feeReason: office.feeReason, loyaltyOffice: office.loyaltyOffice }, plan.prepay, { bill, open: openAppointments(plan, appointments), waiverNote });
+  const steps = mode === 'freeze' && !sub.details.freezeMonths ? ['The customer sent the freeze form without a length. Call them to ask how long to pause, then push the invoice schedule and next appointment.'] : nextSteps(sub, { ...plan, feeReason: office.feeReason, loyaltyOffice: office.loyaltyOffice }, plan.prepay, { bill, open: openAppointments(plan, appointments), waiverNote });
   const lines = [
-    `${name} (#${snapshot.customerId}) finished the cancel form for ${plan.name} at ${plan.address || 'their address'}.`,
+    `${name} (#${snapshot.customerId}) finished the ${form.toLowerCase()} for ${plan.name} at ${plan.address || 'their address'}.`,
     `Outcome: ${outcome}`,
-    `Reason: ${reason}`,
-    `Offers: ${shown.join('; ') || 'none'}`,
-    `Feedback to the owners: ${sub.feedback ? `"${sub.feedback}"` : '(none)'}`,
+    mode === 'freeze' ? 'The customer asked to pause, so they got the freeze form (no cancel options).' : `Reason: ${reason}`,
+    mode === 'freeze' ? null : `Offers: ${shown.join('; ') || 'none'}`,
+    `${mode === 'freeze' ? 'Note from the customer' : 'Feedback to the owners'}: ${sub.feedback ? `"${sub.feedback}"` : '(none)'}`,
     '',
     'Next steps:',
     ...steps.map((s) => (/^\d\./.test(s) ? s : `- ${s}`)),
     '',
     ...(snapshot.officeNote ? [`Office note on the Cancel Request task: "${snapshot.officeNote}"`, ''] : []),
     `From the Cancel Request task ${snapshot.taskId}${snapshot.signer ? ` created by ${snapshot.signer}` : ''}.`,
-  ];
+  ].filter((x) => x !== null);
   const description = lines.join('\n');
   const due = nextBusinessDayIso(nowMs);
   const slack = [
-    `${config.testMode ? '[TEST] ' : ''}Cancel form: *${name}* (#${snapshot.customerId}), ${plan.name}`,
+    `${config.testMode ? '[TEST] ' : ''}${form}: *${name}* (#${snapshot.customerId}), ${plan.name}`,
     `*${outcome}*`,
-    `Reason: ${reason}`,
-    `Feedback: ${sub.feedback ? `"${sub.feedback}"` : '(none)'}`,
+    mode === 'freeze' ? null : `Reason: ${reason}`,
+    `${mode === 'freeze' ? 'Note' : 'Feedback'}: ${sub.feedback ? `"${sub.feedback}"` : '(none)'}`,
     !bill && BOOKS_VISIT.includes(sub.accepted) ? (sub.details.visitDate ? `Visit to book: ${apptDay(sub.details.visitDate)}` : sub.details.keepSchedule ? 'No extra visit (regular schedule)' : 'Visit: no day picked') + (sub.details.techNotes ? ` (note: "${sub.details.techNotes}")` : '') : null,
     bill ? `Final bill: ${bill.known ? money(bill.total) : 'check invoices'}${sub.details.finalDate ? `, final visit ${apptDay(sub.details.finalDate)}` : sub.details.finalSkipped ? ', final visit declined' : ''}` : null,
     snapshot.officeNote ? `Office note on the task: "${snapshot.officeNote.replace(/\s+/g, ' ')}"` : null,
   ].filter(Boolean).join('\n');
   return {
+    mode,
+    form,
     submission: sub,
     plan,
     outcome,
     bill,
     saved: !!sub.accepted,
     task: {
-      title: `${test}Cancel form: ${outcome} (${plan.name})`.slice(0, 120),
+      title: `${test}${form}: ${outcome} (${plan.name})`.slice(0, 120),
       taskTypeId: config.resultsTaskTypeId,
       statusId: OPEN,
       description,
@@ -539,7 +577,7 @@ function formResults({ raw, snapshot, customer, nowMs, config, appointments = nu
       startDate: cal.easternIso(nowMs),
       dueDate: due,
     },
-    communication: { subject: doneMarker(snapshot.taskId, sub.serviceId), content: description },
+    communication: { subject: doneMarker(snapshot.taskId, sub.serviceId, mode), content: description },
     waiverNote,
     confirmation: confirmationText(sub, plan, snapshot.page.firstName, snapshot.signer),
     slack,
@@ -580,7 +618,7 @@ function nextBusinessDayIso(nowMs) {
 }
 
 module.exports = {
-  OPEN, DONE, PREFIX, REASONS, OFFERS, BOOKS_VISIT, WAIVER_MARK, loyaltyRate, warrantyNote,
-  planKey, cancellablePlans, earlyCancelFee, officeNote, buildSnapshot, isCancelTask, sentMarker, doneMarker,
+  OPEN, DONE, PREFIX, REASONS, OFFERS, BOOKS_VISIT, WAIVER_MARK, MODES, loyaltyRate, warrantyNote, finalVisitNote, formName,
+  planKey, cancellablePlans, earlyCancelFee, officeNote, buildSnapshot, isCancelTask, sentMarker, doneMarker, sentBefore,
   finalBill, linkUrl, linkText, linkEmail, emailOf, firstNameOf, contactMethodFor, normalizeSubmission, formResults, parsePayload, confirmationText, nextBusinessDayIso, holidayList, monthYear,
 };

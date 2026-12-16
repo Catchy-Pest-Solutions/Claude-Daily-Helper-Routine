@@ -19,7 +19,7 @@ collect.js  -> posts.json (posts, photos, Briostack facts, prices)
   routine reads photos + text, writes decisions.json (words only)
 render.js   -> stamped photos, quote card JPG, proposal PDF (Drive links)
 send.js     -> text + email (one each per customer) + Briostack log + task + sheet row
-  + remediation visits (lib/remediation.js: 12509 Inspection & Quote under Daniel W)
+  + remediation visits (lib/remediation.js: 12509 Inspection & Quote, unassigned)
 tech-notes.js -> the Slack reply to each tech (bonus + pay-week total)
 payroll.js  -> Thursday bonus summary (payroll.md, Slacked to Daniel) + weekly-minimum DMs
 roi.js      -> Wednesday ROI: upsells sold (scheduled/completed) vs bonuses (roi.md, Slacked to Daniel)

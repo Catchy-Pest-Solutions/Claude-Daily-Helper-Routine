@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Work order {{quoteId}}</title>
+<style>
+  @page { size: letter; margin: 0.55in 0.6in; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Arial, Helvetica, "Liberation Sans", sans-serif; color: #0E120E; font-size: 12.5px; line-height: 1.5; }
+  header { display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid #0B3D0A; padding-bottom: 10px; margin-bottom: 12px; }
+  header img { height: 40px; }
+  header .t { text-align: right; }
+  header h1 { font-size: 20px; }
+  header p { font-size: 12px; color: #4A554B; }
+  .who { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; background: #F4F7F4; border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; }
+  .who b { display: block; font-size: 10.5px; letter-spacing: 1.2px; text-transform: uppercase; color: #4A554B; }
+  .test { background: #FFF4D6; color: #6B4E00; font-weight: 700; text-align: center; padding: 5px; margin-bottom: 10px; }
+  .wo p { white-space: pre-wrap; }
+  .wo p.h { font-weight: 700; margin-top: 10px; color: #0B3D0A; }
+  .sign { margin-top: 24px; display: grid; grid-template-columns: 1fr 1fr; gap: 30px; font-size: 11.5px; color: #4A554B; }
+  .sign div { border-top: 1px solid #8A938B; padding-top: 4px; }
+</style>
+</head>
+<body>
+  {{#testMode}}<div class="test">TEST</div>{{/testMode}}
+  <header>
+    <img src="{{logoUrl}}" alt="Catchy Pest Solutions">
+    <div class="t"><h1>Crew work order</h1><p>{{quoteId}} · sold {{soldDate}} by {{soldBy}}</p></div>
+  </header>
+  <div class="who">
+    <div><b>Customer</b>{{customerName}} (#{{customerId}})</div>
+    <div><b>Address</b>{{address}}</div>
+    <div><b>Option</b>{{optionName}}, {{total}}</div>
+    <div><b>Crew days</b>{{days}}, unassigned from {{start}}</div>
+  </div>
+  <div class="wo">
+    {{#lines}}<p class="{{cls}}">{{text}}</p>{{/lines}}
+  </div>
+  <div class="sign"><div>Crew lead, date</div><div>Customer walk-through, date</div></div>
+</body>
+</html>

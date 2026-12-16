@@ -5,8 +5,13 @@
   The script must never contain an ampersand: WordPress turns it into an
   HTML entity inside page content and the whole script stops running.
   Everything is scoped under #cps-cancel so the theme's CSS doesn't collide.
+  Two forms on one page (Daniel, Dec 16, 2026): the cancel form, and the
+  freeze form for customers who only asked to pause (a 2-4 month pause,
+  nothing about cancelling). The link's plans carry mode "freeze". start.js
+  --freeze checks the live page for data-modes="cancel freeze" below before
+  sending a freeze link, so keep that attribute.
 -->
-<div id="cps-cancel"><p class="cps-muted">Loading&hellip;</p></div>
+<div id="cps-cancel" data-modes="cancel freeze"><p class="cps-muted">Loading&hellip;</p></div>
 <style>
 #cps-cancel{max-width:480px;margin:0 auto;padding:8px 0 32px;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;color:#0E120E;font-size:16px;line-height:1.45}
 #cps-cancel *{box-sizing:border-box}
@@ -114,6 +119,7 @@
       fixDay: 4, fixOtherVal: '', techNotes: '', finalDay: 0, finalOtherVal: '', seeing: [], where: null,
       newAddress: '', moveDate: '', buyerName: '', buyerContact: '', closingDate: '', access: '', error: '' };
   }
+  function isFreeze() { return !!data ? (data.mode === 'freeze' || (data.plans || []).some(function (p) { return p.mode === 'freeze'; })) : false; }
   function plans() { return data.plans.filter(function (p) { return st.done.indexOf(p.serviceId) < 0; }); }
   function svc() { return data.plans.filter(function (p) { return p.serviceId === st.svc; })[0]; }
 
@@ -172,17 +178,24 @@
     var p = svc();
     var dates = move ? [] : bizDays(etNow().getHours() < 12 ? 0 : 1, 3);
     var next = p.nextVisit ? parseDay(p.nextVisit) : null;
-    var keepPill = ['Keep my schedule', next && !move ? 'next: ' + next.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'no extra visit'];
+    var keepPill = ['Keep my schedule', (next ? !move : false) ? 'next: ' + next.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'no extra visit'];
     var keepNote = move ? "We'll keep your regular schedule, starting at your new home." : next ? 'Your next visit is already set for ' + fmtLong(next) + '.' : "We'll keep you on your regular schedule.";
     return '<div class="stack" style="gap:8px;margin-top:4px"><p class="lbl">' + label + '</p>' + dayPills(dates, st.fixDay, 'fixDay', keep ? keepPill : false, move ? ['Pick a day', 'at the new home'] : null) + '</div>' +
       (st.fixDay === 3 ? otherDate('cps-fixother', st.fixOtherVal, 'fixOtherVal') : '') +
-      (keep && st.fixDay === 4 ? '<p class="good">' + esc(keepNote) + '</p>' : '') +
+      ((keep ? st.fixDay === 4 : false) ? '<p class="good">' + esc(keepNote) + '</p>' : '') +
       '<label class="lbl" for="cps-notes">Anything for the technician on your next visit? (optional)</label><textarea id="cps-notes" maxlength="500" placeholder="Problem spots, gate code, pets, ..." data-field="techNotes">' + esc(st.techNotes) + '</textarea>';
   }
   function progress(pct) { return '<div class="bar"><div style="width:' + pct + '"></div></div>'; }
 
   var VIEWS = {
     welcome: function () {
+      if (isFreeze()) {
+        return '<div class="stack"><div class="card hero" style="gap:8px">' + (data.since ? '<p class="kicker">Customer since ' + esc(data.since) + '</p>' : '') +
+          '<h1 style="font-size:26px">Hi' + (data.firstName ? ' ' + esc(data.firstName) : '') + ", let's pause your service.</h1>" +
+          '<p class="cps-muted" style="font-size:16px">Pick how long, and we will start back up after that. Same price, no new initial fee.</p></div>' +
+          '<button class="primary" data-act="go" data-v="service">Get started</button>' +
+          '<p class="small">' + ICON.info + '<span>Your service stays as it is until you finish this form.</span></p></div>';
+      }
       return '<div class="stack"><div class="card hero" style="gap:8px">' + (data.since ? '<p class="kicker">Customer since ' + esc(data.since) + '</p>' : '') +
         '<h1 style="font-size:26px">Hi' + (data.firstName ? ' ' + esc(data.firstName) : '') + ", let's start your cancellation.</h1>" +
         '<p class="cps-muted" style="font-size:16px">This form is how we process every cancellation.</p></div>' +
@@ -190,12 +203,26 @@
         '<p class="small">' + ICON.info + '<span>Your service stays active until you finish this form.</span></p></div>';
     },
     service: function () {
-      return progress('33%') + '<div class="stack"><p class="step">Step 1 of 3</p><h1>' + (st.done.length ? 'Which other service would you like to cancel?' : 'Which service would you like to cancel?') + '</h1>' +
+      var fz = isFreeze();
+      var verb = fz ? 'pause' : 'cancel';
+      return progress(fz ? '50%' : '33%') + '<div class="stack"><p class="step">Step 1 of ' + (fz ? 2 : 3) + '</p><h1>' + (st.done.length ? 'Which other service would you like to ' + verb + '?' : 'Which service would you like to ' + verb + '?') + '</h1>' +
         plans().map(function (p) {
           return '<div class="card" style="gap:10px"><div class="stack" style="gap:4px"><h2>' + esc(p.name) + '</h2>' + (p.address ? '<p class="small" style="font-size:14px;align-items:center">' + ICON.pin + esc(p.address) + '</p>' : '') + '</div>' +
             '<div class="stack" style="gap:6px;border-top:1px solid #EEF1EE;padding-top:10px">' + (p.covers || []).map(function (c) { return '<div class="check">' + ICON.check + '<span>' + esc(c) + '</span></div>'; }).join('') + '</div>' +
-            '<button class="ghost" data-act="pickService" data-v="' + esc(p.serviceId) + '">Cancel this service</button></div>';
+            '<button class="ghost" data-act="pickService" data-v="' + esc(p.serviceId) + '">' + (fz ? 'Pause this service' : 'Cancel this service') + '</button></div>';
         }).join('') + (st.done.length ? '' : back('go:welcome')) + '</div>';
+    },
+    // Freeze form: how long, plus an optional note. No reasons, offers or cancel.
+    freezePick: function () {
+      var p = svc();
+      return progress('100%') + '<div class="stack" style="gap:14px"><p class="step">Step 2 of 2 \u00b7 ' + esc(p.name) + '</p><h1>How long would you like to pause?</h1>' +
+        '<div class="card offer"><span class="tag">Service Freeze</span>' +
+        pills([2, 3, 4].map(function (n) { return { top: n + ' months', bottom: 'until ' + monthName(n), on: st.freezeMonths === n, act: 'freeze', v: n }; }), 'grid3') +
+        '<p class="good">No charges and no visits until ' + esc(monthName(st.freezeMonths)) + '. Your plan stays, so no new initial fee when we start back up.</p></div>' +
+        '<label class="lbl" for="cps-fnote">Anything we should know? (optional)</label><textarea id="cps-fnote" maxlength="2000" placeholder="Travelling, selling the house, ..." data-field="feedback">' + esc(st.feedback) + '</textarea>' +
+        (st.error ? '<p class="err">' + esc(st.error) + '</p>' : '') +
+        '<button class="primary" data-act="accept"' + (sending ? ' disabled' : '') + '>' + (sending ? 'Sending\u2026' : 'Pause until ' + esc(monthName(st.freezeMonths))) + '</button>' +
+        (plans().length > 1 || !st.done.length ? back('go:service') : '') + '</div>';
     },
     reason: function () {
       var p = svc();
@@ -300,7 +327,7 @@
       var t = st.accepted ? DONE[st.accepted] : ['Your service is cancelled', (finalDate ? (p.finalVisit === 'required' ? 'Final visit: ' : 'Final treatment: ') + fmtLong(parseDay(finalDate)) + '. ' : '') + 'Thanks for the honest feedback. If you ever need us again, we would be glad to have you back.'];
       var left = plans().length;
       return '<div class="stack done" style="gap:14px"><div class="badge">' + ICON.bigcheck + '</div><h1 style="font-size:26px">' + esc(t[0]) + '</h1><p class="cps-muted" style="font-size:16px">' + esc(t[1]) + '</p>' +
-        (left ? '<button class="another" data-act="another">Cancel another service</button>' : '') + '</div>';
+        (left ? '<button class="another" data-act="another">' + (isFreeze() ? 'Pause another service' : 'Cancel another service') + '</button>' : '') + '</div>';
     },
     problem: function () {
       var M = {
@@ -342,12 +369,12 @@
   // ---------- submit ----------
   function submit(accepted) {
     var p = svc();
-    var offers = offersFor(st.reason, p).slice(0, st.offerIdx + 1);
+    var offers = isFreeze() ? [] : offersFor(st.reason, p).slice(0, st.offerIdx + 1);
     var books = accepted === 'fix' || accepted === 'eco' || accepted === 'prepay' || accepted === 'loyalty' || accepted === 'move';
-    var keepSchedule = books && accepted !== 'fix' && st.fixDay === 4;
-    var fixDate = books && !keepSchedule ? fixPick() : null;
+    var keepSchedule = books ? (accepted !== 'fix' ? st.fixDay === 4 : false) : false;
+    var fixDate = books ? (keepSchedule ? null : fixPick()) : null;
     var finalDate = accepted ? null : finalPick();
-    if (books && !keepSchedule ? (!fixDate || badDay(fixDate) || tooSoon(fixDate)) : false) return set({ error: 'Please pick a weekday for your visit.' });
+    if ((books ? !keepSchedule : false) ? (!fixDate || badDay(fixDate) || tooSoon(fixDate)) : false) return set({ error: 'Please pick a weekday for your visit.' });
     if (!accepted ? (p.finalVisit === 'required' ? (!finalDate || badDay(finalDate) || tooSoon(finalDate)) : false) : false) return set({ error: 'Please pick a weekday for the final visit.' });
     if (!accepted ? (finalDate ? (badDay(finalDate) || tooSoon(finalDate)) : false) : false) return set({ error: 'Please pick a weekday, or Skip.' });
     if (accepted === 'move' ? st.newAddress.trim().length < 6 : false) return set({ error: 'Please add your new address.' });
@@ -413,7 +440,8 @@
     if (act.indexOf('go:') === 0) return set({ step: act.slice(3), error: '' });
     if (act.indexOf('offer:') === 0) return set({ step: 'offer', offerIdx: Number(act.slice(6)), fixDay: dayFor(Number(act.slice(6))), error: '' });
     switch (act) {
-      case 'pickService': return set({ step: 'reason', svc: v, reason: null, probe: null, offerIdx: 0, accepted: null, seeing: [], where: null, fixDay: 4, techNotes: '', finalDay: 0, error: '' });
+      case 'pickService': if (isFreeze()) return set({ step: 'freezePick', svc: v, reason: 'pause', probe: null, accepted: null, freezeMonths: 3, error: '' });
+        return set({ step: 'reason', svc: v, reason: null, probe: null, offerIdx: 0, accepted: null, seeing: [], where: null, fixDay: 4, techNotes: '', finalDay: 0, error: '' });
       case 'pickReason': return v === 'notnow' ? set({ step: 'probe' }) : set({ step: 'feedback', reason: v, probe: null });
       case 'pickProbe': return set({ step: 'feedback', reason: v, probe: v });
       case 'toOffers': return set({ step: 'offer', offerIdx: 0, fixDay: dayFor(0), error: '' });
@@ -423,6 +451,7 @@
       case 'fixDay': return set({ fixDay: Number(v), error: '' });
       case 'finalDay': return set({ finalDay: Number(v), error: '' });
       case 'accept': {
+        if (st.step === 'freezePick') return submit('freeze');
         var kind = offersFor(st.reason, p)[st.offerIdx];
         if (kind === 'move') return set({ step: 'moveInfo', fixDay: 4, error: '' });
         if (kind === 'transfer') return set({ step: 'transferInfo', error: '' });
@@ -442,6 +471,7 @@
   // ---------- load ----------
   st = fresh([]);
   if (token === 'demo') { data = DEMO; return render(); }
+  if (token === 'demo-freeze') { data = JSON.parse(JSON.stringify(DEMO)); data.mode = 'freeze'; return render(); }
   if (!token) { st.step = 'problem'; st.problem = 'not_found'; data = { holidays: [] }; return render(); }
   fetch(APPS_SCRIPT_URL + '?t=' + encodeURIComponent(token))
     .then(function (r) { return r.json(); })

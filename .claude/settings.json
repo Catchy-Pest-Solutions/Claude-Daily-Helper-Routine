@@ -6,7 +6,11 @@
       "Bash(node daily-routine/lead-followup/send.js *)",
       "Bash(node daily-routine/cancel-flow/start.js *)",
       "Bash(node daily-routine/cancel-flow/finish.js *)",
-      "Bash(node daily-routine/cancel-flow/note.js *)"
+      "Bash(node daily-routine/cancel-flow/note.js *)",
+      "Bash(node daily-routine/remediation-quote/collect.js *)",
+      "Bash(node daily-routine/remediation-quote/render.js *)",
+      "Bash(node daily-routine/remediation-quote/send.js *)",
+      "Bash(node daily-routine/remediation-quote/sold.js *)"
     ]
   }
 }

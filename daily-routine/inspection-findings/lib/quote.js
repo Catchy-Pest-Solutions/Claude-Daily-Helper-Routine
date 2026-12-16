@@ -4,7 +4,6 @@
 // message can't change what the customer is quoted: the message is checked
 // against the computed price instead.
 const pricing = require('./pricing');
-const bat = require('./bat');
 const cal = require('../../src/callReview/calendar');
 
 const ACTIONS = ['quote', 'commercial', 'custom_quote', 'upsell', 'quote_request', 'wdir', 'skip', 'ask'];
@@ -95,21 +94,12 @@ function checkDecision(decision, post, config, allPosts = [], { secondary = fals
   }
   if (upsell) errs.push(`${plans[0]} findings book an in-person visit: use action "upsell"`);
   // A task for the office to price, nothing to the customer: a business,
-  // or a custom job (bats) on a customer who already has the plan.
+  // or a custom job on a customer who already has the plan.
   if (['commercial', 'custom_quote'].includes(decision.action)) return errs;
 
   // Hard stops the routine should already have caught.
   const plan = decision.plan || plans[0];
   if (decision.largeHome && !config.plans[plan]?.largeHome) errs.push(`largeHome: ${config.plans[plan]?.name || plan} has no large-home price (only ${Object.keys(config.plans).filter((k) => config.plans[k].largeHome).join(', ')})`);
-  if (plan === 'bat') {
-    errs.push(...bat.checkBatInputs(decision.bat));
-    if (decision.bat?.approved) {
-      const ok = batApproval(post);
-      if (!ok) errs.push('bat.approved: Daniel hasn\'t replied "approve" in the post\'s thread yet (leave approved off: it goes to him as a draft)');
-      else if (ok.price != null && Number(decision.bat.approvedPrice) !== ok.price) errs.push(`bat.approvedPrice must be the $${ok.price} Daniel approved`);
-      else if (ok.price == null && decision.bat.approvedPrice != null) errs.push('Daniel approved without a price: leave bat.approvedPrice off (the formula price goes out)');
-    } else if (decision.bat?.approvedPrice != null) errs.push('bat.approvedPrice only goes with bat.approved');
-  }
   if (post.checks?.catchyClub) errs.push('Catchy Club customer: skip');
   if (post.checks?.covered?.[plan]) errs.push(`already covered by ${post.checks.covered[plan]}: skip`);
   if ((post.checks?.priorOfferPlans || []).includes(plan) && !decision.allowRepeat) errs.push(`${plan} was already quoted and the offer is still open: skip`);
@@ -171,9 +161,6 @@ function checkMerges(decision, decisions, config) {
 // and email.closing wrap the email; every quote adds its own section
 // (headline, photos, email.body, why, the fix box). Returns lead key ->
 // { primary, group: [decisions] } for every quote decision.
-// A bat quote Daniel hasn't approved yet: rendered and sent to him only.
-const isBatDraft = (d) => d.action === 'quote' && d.plan === 'bat' && !d.bat?.approved;
-
 // A customer can have several properties on one Briostack account: texts,
 // emails and office tasks are grouped per customer AND property (Nov 30).
 function propertyKey(post, fallback = '') {
@@ -184,7 +171,7 @@ function propertyKey(post, fallback = '') {
 
 function customerGroups(decisions, posts) {
   const byCustomer = new Map();
-  for (const d of decisions.filter((x) => x.action === 'quote' && !isBatDraft(x))) {
+  for (const d of decisions.filter((x) => x.action === 'quote')) {
     const post = posts.find((p) => p.ts === d.ts);
     const id = propertyKey(post, d.ts);
     if (!byCustomer.has(id)) byCustomer.set(id, []);
@@ -202,9 +189,9 @@ function checkGroupText(body, models, { hasEmail }) {
   const errs = [];
   const amounts = [...String(body).matchAll(/\$\s?([\d,]+)/g)].map((m) => Number(m[1].replace(/,/g, '')));
   // The initial fee, the regular price it's down from ("normally $797"),
-  // the bat consultation credit, and what an inspection-only customer paid
+  // and what an inspection-only customer paid
   // ("less the $247 you paid for your visit"). Never the 50%-off "credit".
-  const allowed = new Set(models.flatMap((m) => [m.price.initial, m.price.regularInitial, ...(m.plan === 'bat' || m.price.tier === 'visit_credit' ? [m.price.credit] : [])]));
+  const allowed = new Set(models.flatMap((m) => [m.price.initial, m.price.regularInitial, ...(m.price.tier === 'visit_credit' ? [m.price.credit] : [])]));
   for (const m of models) {
     if (!amounts.includes(m.price.initial)) errs.push(`text.body must quote the ${m.planName} initial fee ${m.initial}`);
     const c = checkTextCovers(body, m);
@@ -277,14 +264,12 @@ function quoteModel(decision, post, config, { today }) {
   const findings = allFindings(decision);
   const plan = decision.plan || config.findings.find((f) => f.key === findings[0]).plan;
   const exclusion = plan !== 'critter' ? null : request ? config.plans.critter.quoteExclusion !== false && !decision.techSaysNoExclusion : pricing.exclusionFor(findings, { techSaysNoExclusion: Boolean(decision.techSaysNoExclusion) }, config);
-  const isBat = plan === 'bat';
-  const batQuote = isBat ? bat.batPrice({ ...(decision.bat || {}), existingCustomer: isExistingCustomer(post) }, config, { approvedPrice: decision.bat?.approved ? decision.bat.approvedPrice ?? null : null }) : null;
-  const price = isBat ? batPriceObject(batQuote, config) : pricing.priceFor(plan, post.plans, config, { exclusion: exclusion ?? true, largeHome: Boolean(decision.largeHome) });
+  const price = pricing.priceFor(plan, post.plans, config, { exclusion: exclusion ?? true, largeHome: Boolean(decision.largeHome) });
   const creditExpires = pricing.creditExpiry(today, config);
   const bonus = pricing.bonusFor(decision.findings, { visitCategory: post.visit?.category, requestKind: plan }, config);
   const visitDate = post.visit?.date || post.postDate;
   const covers = priceCovers(plan, findings, exclusion, money(price.monthly), config);
-  const noCommitment = !isBat && price.commitment === 'none';
+  const noCommitment = price.commitment === 'none';
   return {
     key: leadKey({ ...decision, plan }),
     request,
@@ -297,41 +282,33 @@ function quoteModel(decision, post, config, { today }) {
     monthly: money(price.monthly),
     regularInitial: money(price.regularInitial),
     credit: price.credit > 0 ? money(price.credit) : null,
-    // Bat Remediation: one charge, no monthly fee, a consultation credit.
-    recurring: !isBat,
-    bat: batQuote,
-    batDraft: isBat && !decision.bat?.approved,
-    creditLabel: isBat ? 'consultation credit' : 'credit',
+    recurring: true,
+    creditLabel: 'credit',
     // What customers see instead of "credit" (Daniel, Dec 2: "$324 with a
     // $323 credit" confused people). The regular price shows struck through
-    // next to the price; this says why it's lower. Bat quotes keep their
-    // consultation credit.
+    // next to the price; this says why it's lower.
     wasPrice: price.credit > 0 ? money(price.regularInitial) : null,
-    offerLine: price.credit > 0 ? (isBat ? `Includes your ${money(price.credit)} consultation credit` : discountLabel(price, post)) : null,
+    offerLine: price.credit > 0 ? discountLabel(price, post) : null,
     // Customers who already have an active plan: no contract, cancel
     // anytime, never "12-month" (Daniel, Nov 24).
     noCommitment,
-    planLine: isBat ? `${price.planName}: one charge, no monthly fee` : noCommitment ? `${price.planName} · No contract, cancel anytime` : `${price.planName}, 12-month plan`,
-    detailsLine: isBat
-      ? `Details: ${price.planName}, one charge due when the initial installation and exclusion are done, no monthly fee. The full quote and agreement are attached as a PDF.`
-      : noCommitment
+    planLine: noCommitment ? `${price.planName} · No contract, cancel anytime` : `${price.planName}, 12-month plan`,
+    detailsLine: noCommitment
         ? `Details: ${price.planName}, billed every 4 weeks. No contract: cancel anytime. The full quote is attached as a PDF.`
         : `Details: ${price.planName}, 12-month plan, billed every 4 weeks. No annual commitment: ${money(price.noAnnualInitial)} initial, same monthly fee. The full quote is attached as a PDF.`,
     termsLine: noCommitment
       ? 'No contract: billed every 4 weeks, cancel anytime.'
       : `12-month plan, billed every 4 weeks. No annual commitment: ${money(price.noAnnualInitial)} initial, same monthly fee.`,
-    priceOffice: isBat
-      ? `${money(price.initial)}, one charge, no monthly fee.`
-      : noCommitment
+    priceOffice: noCommitment
       ? `${money(price.initial)} to start, then ${money(price.monthly)} a month. No contract (they have an active plan): cancel anytime.`
       : `${money(price.initial)} to start (12-month plan), then ${money(price.monthly)} a month. No annual commitment: ${money(price.noAnnualInitial)} to start.`,
-    creditReason: isBat ? 'your consultation credit' : { other_plan: `with your ${post.plans.otherPlans[0] || 'current plan'}`, visit_credit: 'what you paid for your inspection visit', returning: 'returning-customer discount' }[price.tier],
-    creditReasonOffice: isBat ? `${isExistingCustomer(post) ? 'existing-customer' : 'new-customer'} consultation credit` : { other_plan: `50% off because they have ${post.plans.otherPlans[0] || 'another plan'}`, visit_credit: 'what they paid for their inspection visits', returning: '10% returning-customer discount' }[price.tier],
+    creditReason: { other_plan: `with your ${post.plans.otherPlans[0] || 'current plan'}`, visit_credit: 'what you paid for your inspection visit', returning: 'returning-customer discount' }[price.tier],
+    creditReasonOffice: { other_plan: `50% off because they have ${post.plans.otherPlans[0] || 'another plan'}`, visit_credit: 'what they paid for their inspection visits', returning: '10% returning-customer discount' }[price.tier],
     creditExpires: shortDate(creditExpires),
     creditExpiresLong: longDate(creditExpires),
     creditExpiresYmd: creditExpires,
     noAnnualInitial: money(price.noAnnualInitial),
-    fixLine: isBat ? `${money(price.initial)} covers ${covers.text}. One charge, no monthly fee.` : `${money(price.initial)} covers ${covers.text}. Then ${money(price.monthly)} a month, starting month 4, on ${price.planName}.`,
+    fixLine: `${money(price.initial)} covers ${covers.text}. Then ${money(price.monthly)} a month, starting month 4, on ${price.planName}.`,
     bonus: request ? bonus.perPlan.quote_request ?? 0 : bonus.perPlan[plan] ?? 0,
     // Every message comes from Catchy Pest Solutions; the tech is named in
     // the third person ("your technician, Joey"). Unsigned techs
@@ -351,41 +328,17 @@ function quoteModel(decision, post, config, { today }) {
     video: config.plans[plan]?.video || null,
     coversLines: covers.lines,
     coversItems: covers.items,
-    monthlyLine: isBat ? '' : covers.monthlyLine,
+    monthlyLine: covers.monthlyLine,
     coversText: covers.text,
     coversDetails: covers.details,
     finePrint: covers.finePrint,
   };
 }
 
-// A customer with any active service (bats are found on service visits,
-// so nearly always) gets the $250 consultation credit; new ones $149.
-function isExistingCustomer(post) {
-  return post.customer?.status === 'CUSTOMER_ACTIVE' || (post.plans?.active || []).length > 0;
-}
-
-// A bat quote in the shape pricing.priceFor returns, so the templates and
-// checks treat it like any other quote.
-function batPriceObject(q, config) {
-  return { plan: 'bat', planName: config.batRemediation.name, exclusion: null, tier: 'consult_credit', reason: `${money(q.credit)} consultation credit`, regularInitial: q.list, regularMonthly: 0, initial: q.final, monthly: 0, credit: q.credit, noAnnualInitial: q.final };
-}
-
-// Daniel's approval of a bat draft: his latest reply in the post's thread
-// that says "approve" (and the price, when he changed it).
-function batApproval(post) {
-  // Only a reply that starts with "approve": the routine's own posts in
-  // the thread come from Daniel's account too (the draft says "Reply approve").
-  const replies = (post.thread || []).filter((r) => r.fromDaniel && /^\s*\**approved?\b/i.test(r.text || ''));
-  const last = replies[replies.length - 1];
-  if (!last) return null;
-  const m = /\$\s?([\d,]+)/.exec(last.text);
-  return { ts: last.ts, price: m ? Number(m[1].replace(/,/g, '')) : null, text: last.text };
-}
-
 // The text must quote the computed initial fee and no other price.
 function checkTextPrice(body, model) {
   const amounts = [...String(body).matchAll(/\$\s?([\d,]+)/g)].map((m) => Number(m[1].replace(/,/g, '')));
-  const allowed = new Set([model.price.initial, model.price.regularInitial, ...(model.plan === 'bat' || model.price.tier === 'visit_credit' ? [model.price.credit] : [])]);
+  const allowed = new Set([model.price.initial, model.price.regularInitial, ...(model.price.tier === 'visit_credit' ? [model.price.credit] : [])]);
   if (!amounts.includes(model.price.initial)) return `text.body must quote the initial fee ${model.initial}`;
   const bad = amounts.filter((a) => !allowed.has(a));
   return bad.length ? `text.body has a price that isn't this quote: ${bad.map(money).join(', ')}` : null;
@@ -417,4 +370,4 @@ function checkedSentence(items, visitPhrase = 'the visit', techName = 'our techn
   return `During ${visitPhrase}, ${techName} didn't see any signs of ${joined}.`;
 }
 
-module.exports = { upsellPlan, propertyKey, isBatDraft, batApproval, isExistingCustomer, customerGroups, checkGroupText, checkQuoteMessages, allFindings, stampWhen, checkMerges, isQuoteRequest, ACTIONS, checkDecision, quoteModel, priceCovers, checkTextPrice, checkTextCovers, checkDayNames, checkedSentence, leadKey, money, longDate, shortDate };
+module.exports = { upsellPlan, propertyKey, customerGroups, checkGroupText, checkQuoteMessages, allFindings, stampWhen, checkMerges, isQuoteRequest, ACTIONS, checkDecision, quoteModel, priceCovers, checkTextPrice, checkTextCovers, checkDayNames, checkedSentence, leadKey, money, longDate, shortDate };

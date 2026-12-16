@@ -136,6 +136,7 @@ action per post per plan:
   finding and, say, termites gets two decisions (one `upsell`, one
   `quote`). Missing photo steps zero the bonus here, as on any office
   task.
+  **Bats are an upsell too** (Dec 17): `"plan": "bat"`, see Bats below.
 - **Quote request**: the tech says the customer asked for or wants a
   quote, in any words ("customer wants a quote for termites", "asked
   about mosquito service"; they don't have to write "Quote request",
@@ -192,8 +193,7 @@ Findings keys (config.json `findings`; version 2.0 bonuses since Dec 7):
 `carpenter_bees` ($3, Dec 9), `rodent_droppings` (rodent, wildlife or bat
 droppings, $4), `yard_burrows` (mole, vole or groundhog, $4), `termites`
 ($10), `wood_to_ground` ($2), `moisture_over_20` ($4), `fungi_mold` ($3),
-`bats` ($4: bat droppings fall under
-the v2.0 droppings finding, Daniel Dec 7),
+`bats` ($4, an `upsell` that books a Bat Remediation visit: see Bats),
 `quote_request` ($2-$4 by what the customer asked for, above). Never type a bonus: the scripts compute it.
 **Every finding pays the same on every visit** (Daniel, Dec 8: the 1.5x
 on Inspection / One Time visits is gone). **`exclusion_needed` is
@@ -220,78 +220,32 @@ Control, which covers it. Treat it on their next service.").
 
 **Remediation visits** (Daniel, Dec 8; `config.remediation`, done by
 send.js, nothing for you to write): every home with an encapsulation
-`upsell`, or a Critter Control or Bat Remediation quote that goes out
-with droppings, gets one Remediation & Specialty Services service
-(category 12509, $0) and one "Inspection & Quote" appointment under Daniel
-W, two business days after the visit. The service's instructions say what
+or bat `upsell`, or a Critter Control quote that goes out with
+droppings, gets one Remediation & Specialty Services service
+(category 12509, $0) and one unassigned "Inspection & Quote" appointment,
+two business days after the visit (before remediation starts, on one of
+Jan 4-8, 2027: `remediation.bookFrom`). The service's instructions say what
 the tech found (your `found` sentences, so make them specific: what, where,
 how much, readings) and what to quote: encapsulation, whole-home
-exclusion, or both on one visit. The office moves it to the right tech and
+exclusion, Bat Remediation, or several on one visit. The office moves it to the right tech and
 day and calls the customer. No new visit when the home already had a 12509
-service in the last 180 days. A bat draft books nothing until Daniel
-approves it.
+service in the last 180 days.
 
-**Bats** (rare, 5-10 jobs a year; Daniel, Nov 11): any evidence counts
-(seen, heard, or droppings piled in one line under a roof edge or porch
-ceiling): `"findings": ["bats"]`, `"plan": "bat"`, `"action": "quote"`,
-the $4 droppings bonus (v2.0: bat droppings fall under droppings; Daniel,
-Dec 7). It's still a Bat Remediation quote, a one-time charge with a
-1-year bat-free guarantee (the one-way doors, sealing the bats' entry
-points and sanitation; once it goes out, the remediation visit quotes the
-whole-home exclusion), whether or not they have Critter Control
-(bats aren't covered). A business: `commercial` as usual. **Daniel
-approves every bat quote before it goes out**, so the first run makes a
-draft and a later run sends it:
-
-1. **Size the home.** Search the web for the service address (WebSearch:
-   "<street>, <city> NC" plus "Zillow" or "Redfin") for square footage
-   and stories. No listing: estimate from the photos and say so in
-   `sqftSource` ("estimate from photos"). Ask the tech (an `ask`
-   question is fine alongside the draft: post it in the thread) only for
-   what the photos can't show; don't hold the draft for it.
-2. **Write the decision** like any quote (headline, photos, found, text,
-   email) plus `"bat"`:
-   `{ "sqft": 2200, "sqftSource": "Zillow listing", "stories": 2,
-   "heavyActivity": true, "hardAccess": false, "exterior": "vinyl siding",
-   "attic": "true attic (tech)", "foundation": "crawl space",
-   "checks": ["major_evidence", "entry_point", "nesting_inside"],
-   "entryPoints": "Gap at the roofline above the back porch" }`.
-   `heavyActivity`: live bats, major guano or nesting inside. `hardAccess`:
-   3 stories, a steep or high roofline, a log home, lots of trim. `checks`
-   (the PDF's boxes): `live_bats`, `minor_evidence`, `major_evidence`,
-   `entry_point`, `no_signs`, `adjacent`, `nesting_inside`,
-   `nesting_exterior`. Leave `linearFeet`, `exclusionArea`,
-   `oneWayDoors` and `attic` off unless the tech says (the defaults: about
-   200 ft, about 30-50 ft in multiple areas, 1-3, "see technician notes").
-   The price comes from the scripts (`lib/bat.js`); render.js prints the
-   price to use in the text if yours is wrong. Text: "...your technician,
-   Dustin, found signs of bats getting in along your roofline. We can take
-   care of it for $1,595 after your $250 consultation credit, which covers
-   <covers words> (details in the picture). We also emailed you the photos
-   and details. Would you like us to schedule this? Reply YES ...". The email says we'll need to get inside on the
-   first visit to check the attic and any voids. Year-round: May-July
-   jobs are quoted the same (the PDF explains the August 1 door).
-3. **Draft.** Without `bat.approved`, send.js sends nothing to the
-   customer, Briostack or Steve: it writes the draft to
-   `$S/bat-drafts.json`. Post each draft's `message` as a reply in the
-   bat post's thread (Slack connector), then tell Daniel with
-   PushNotification ("Bat quote draft for Jane Smith ready: $1,595. Reply
-   approve in the thread."). The tech's note says it's with Daniel.
-4. **Approval.** Each run, a bat post with a draft comes back as
-   "waiting". Read the thread: Daniel replying `approve` sends it at the
-   draft price (`"bat": { ..., "approved": true }`), `approve $1,795` at
-   his price (`"approved": true, "approvedPrice": 1795`; write the text
-   with that price). Anything else from him is a change: make it and post
-   a new draft. No reply yet: write the same draft decision again but
-   don't post the draft or the tech's note again (they're already in the
-   thread); after 3 days, remind Daniel in your report.
-
-Every time: post one line to #office-only (`C09LNB93MQW`, Slack
-connector) through the decision's `officeAlert` when the bat quote goes
-out (not for the draft), e.g. "Bat quote sent to Jane Smith #12345
-(Dustin, Nov 12): $1,595." Missing photos don't cancel the bat bonus (no
-`missingSteps`), but the `techMessage` asks for close-ups of the
-droppings and where they get in, and a wide shot of that side.
+**Bats** (rare, 5-10 jobs a year; Daniel, Dec 17): any evidence counts
+(seen, heard, or guano piled in one line under a roof edge, gable vent
+or porch ceiling): `"action": "upsell"`, `"findings": ["bats"]`,
+`"plan": "bat"`, the $4 bonus. **Never price or draft a bat quote**: the
+routine no longer makes them. The upsell books an unassigned Remediation
+& Specialty Services "Inspection & Quote" visit whose instructions say
+"bats: quote Bat Remediation in the app", and the rep builds the quote
+on site in the remediation quote app (whole-home exclusion, one-way
+tubes, nesting sites, attic cleanup). Nothing goes to the customer.
+Book it whether or not they have Critter Control (no plan covers bats).
+A business: `commercial` as usual. Write `found` sentences the rep can
+use: where the guano is, where the bats get in, how much. Missing photos
+don't cancel the bonus (no `missingSteps`), but the `techMessage` asks
+for close-ups of the guano and where they get in, and a wide shot of
+that side.
 
 **WDIR posts** (wood-destroying insect reports; Daniel, Nov 24): a post
 with `wdir: true` (the tech wrote "WDIR", "WDI" or "wood destroying", or
@@ -428,7 +382,7 @@ Joey", and say plainly that the office will schedule it.
   - `visit_credit`: "$200 (normally $447, less the $247 you paid for your
     visit)".
   Never write "credit" for these, and never the credit amount on its own
-  (except `visit_credit` as above, and the bat consultation credit). The
+  (except `visit_credit` as above). The
   scripts refuse any other dollar amount.
 - **Price deadline**: give a reason to answer now: "This price is good
   through Feb 22." Use the date render.js shows on the card (90 days from
@@ -556,9 +510,7 @@ whose appointment failed needs the appointment added by hand; never
 create one through the API yourself).
 
 Post each decision's `officeAlert` (if any) to #office-only
-(`C09LNB93MQW`) as one message. Post each new bat draft from
-`$S/bat-drafts.json` in its post's thread and push-notify Daniel (see
-Bats).
+(`C09LNB93MQW`) as one message.
 
 Then the notes to the techs:
 
@@ -618,5 +570,5 @@ posted (tech: customers),
 WDIR reports emailed to the office (customer, address),
 remediation visits booked (customer, scopes, date) or not booked and why,
 techs who missed the weekly minimum (Thursdays),
-skipped and why, questions asked, bat drafts waiting for him, anything
+skipped and why, questions asked, anything
 that failed.
