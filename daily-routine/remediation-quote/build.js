@@ -25,7 +25,7 @@ function build(opts = {}) {
   // Only what the page needs (no internal notes).
   const book = strip(config.pricing);
   const checklist = config.checklist.map((c) => ({
-    key: c.key, area: c.area, scope: c.scope, label: c.label, hint: c.hint, reading: c.reading, hidden: c.hidden,
+    key: c.key, area: c.area, scope: c.scope, plan: c.plan, label: c.label, hint: c.hint, reading: c.reading, hidden: c.hidden,
   }));
 
   let page = source

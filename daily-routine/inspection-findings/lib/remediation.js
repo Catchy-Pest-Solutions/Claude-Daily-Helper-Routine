@@ -53,14 +53,23 @@ function scopesOf(decision, config) {
 }
 
 // Two business days after the tech's visit, but never before the next
-// business day (a Monday run catching up on Saturday's posts).
-function visitDate(foundDate, today, config) {
+// business day (a Monday run catching up on Saturday's posts). Before
+// remediation starts (config.remediation.bookFrom, Daniel Dec 16: the first
+// week of January 2027) the visit goes on one of the first five business
+// days from bookFrom instead, spread by customer ID so they don't all land
+// on one day.
+function visitDate(foundDate, today, config, customerId) {
   let d = foundDate || today;
   for (let n = 0; n < (config.remediation.businessDays ?? 2); ) {
     d = cal.addDays(d, 1);
     if (cal.isBusinessDay(d)) n++;
   }
-  return d > today ? d : cal.nextBusinessDay(today);
+  d = d > today ? d : cal.nextBusinessDay(today);
+  const from = config.remediation.bookFrom;
+  if (!from || d >= from) return d;
+  const days = [cal.isBusinessDay(from) ? from : cal.nextBusinessDay(from)];
+  while (days.length < 5) days.push(cal.nextBusinessDay(days[days.length - 1]));
+  return days[(Number(String(customerId || '').replace(/\D/g, '')) || 0) % days.length];
 }
 
 const label = (k, config) => config.findings.find((f) => f.key === k)?.sheetLabel || k;

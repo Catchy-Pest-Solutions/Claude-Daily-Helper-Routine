@@ -222,8 +222,9 @@ Control, which covers it. Treat it on their next service.").
 send.js, nothing for you to write): every home with an encapsulation
 or bat `upsell`, or a Critter Control quote that goes out with
 droppings, gets one Remediation & Specialty Services service
-(category 12509, $0) and one "Inspection & Quote" appointment under Daniel
-W, two business days after the visit. The service's instructions say what
+(category 12509, $0) and one unassigned "Inspection & Quote" appointment,
+two business days after the visit (before remediation starts, on one of
+Jan 4-8, 2027: `remediation.bookFrom`). The service's instructions say what
 the tech found (your `found` sentences, so make them specific: what, where,
 how much, readings) and what to quote: encapsulation, whole-home
 exclusion, Bat Remediation, or several on one visit. The office moves it to the right tech and

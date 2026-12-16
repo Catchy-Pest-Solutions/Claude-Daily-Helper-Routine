@@ -11,6 +11,7 @@ const { nameMatch, findVisit, parseOfferLog, openOffers } = require('../collect'
 const cal = require('../../src/callReview/calendar');
 
 const config = loadConfig();
+const cfgBase = config; // for tests that shadow config
 const svc = (serviceCategoryId, statusId, extra = {}) => ({ serviceCategoryId, statusId, serviceCategoryName: serviceCategoryId, initialAmount: 0, ...extra });
 
 // A test customer on Nov 6: a scratched one-time, a completed inspection ($149)
@@ -669,11 +670,22 @@ test('remediation visits: which decisions book one, and which scope', () => {
 
 test('remediation visit date: 2 business days after the visit, never before the next business day', () => {
   const Rem = require('../lib/remediation');
+  const config = { ...cfgBase, remediation: { ...cfgBase.remediation, bookFrom: null } };
   assert.equal(Rem.visitDate('2026-12-07', '2026-12-08', config), '2026-12-09'); // Mon -> Wed
   assert.equal(Rem.visitDate('2026-12-10', '2026-12-11', config), '2026-12-14'); // Thu -> Mon
   assert.equal(Rem.visitDate('2026-12-05', '2026-12-07', config), '2026-12-08'); // Sat -> Tue
   assert.equal(Rem.visitDate('2026-12-01', '2026-12-08', config), '2026-12-09'); // late: next business day
   assert.equal(Rem.visitDate('2026-12-22', '2026-12-23', config), '2026-12-28'); // skips Christmas
+});
+
+test('remediation visit date: before bookFrom (Jan 4, 2027) it goes on Jan 4-8, spread by customer ID', () => {
+  const Rem = require('../lib/remediation');
+  assert.equal(cfgBase.remediation.bookFrom, '2027-01-04');
+  assert.equal(Rem.visitDate('2026-12-16', '2026-12-17', cfgBase, '19995'), '2027-01-04'); // 19995 % 5 = 0
+  assert.equal(Rem.visitDate('2026-12-16', '2026-12-17', cfgBase, '19997'), '2027-01-06');
+  assert.equal(Rem.visitDate('2026-12-16', '2026-12-17', cfgBase, 16109), '2027-01-08');
+  assert.equal(Rem.visitDate('2026-12-29', '2026-12-30', cfgBase, '19996'), '2027-01-04'); // Dec 30 + Jan 4 (Dec 31, Jan 1 off): on bookFrom, normal timing
+  assert.equal(Rem.visitDate('2027-01-04', '2027-01-05', cfgBase, '19999'), '2027-01-06'); // on or after: normal timing
 });
 
 test('remediation visit: instructions say why and what to quote; booking checks for an existing visit first', async () => {

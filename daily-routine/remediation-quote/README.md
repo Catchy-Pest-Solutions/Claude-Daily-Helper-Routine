@@ -71,8 +71,10 @@ and Quote stop on the rep's route.
 5a. **Attic insulation**: attic floor sq ft, remove the old insulation or
    top it up, sanitize or not.
 5b. **Core services**: add Signature Pest, Critter Control or TermiteShield
-   (home size for TermiteShield) to the quote. A plan the customer already
-   has (or Catchy Club) isn't offered; the app shows each price.
+   (home size for TermiteShield) to the quote; the app shows each price.
+   A plan the customer already has (or Catchy Club) is hidden from the
+   rep: its checklist item and card don't show, and the step is skipped
+   when no plan is left (Daniel, Dec 16).
 6. **The quote**: both options live, plus ladder, hazards (brittle shingles,
    tight crawl) and crew notes.
 7. **Show the customer** (only when the homeowner is home): a clean full

@@ -137,8 +137,10 @@ bees $2, exclusion $2, wood to ground $2, stinging nest $1, burrows $1.
   water) and droppings (bats too) on a quote that went out book one
   Remediation & Specialty Services (12509) service, $0, with instructions
   saying why and what to quote (encapsulation and exclusion together when
-  both were found), and an "Inspection & Quote" (13028) appointment under
-  Daniel W two business days after the visit. The office moves it and
+  both were found), and an unassigned "Inspection & Quote" (13028)
+  appointment two business days after the visit (until remediation starts,
+  one of Jan 4-8, 2027, spread by customer ID: `remediation.bookFrom`,
+  Daniel Dec 16). The office moves it and
   books the customer. Nothing about it goes to the customer. Not again
   for a home with a 12509 service in the last 180 days. Bats (Dec 17)
   book the visit too, with "bats: quote Bat Remediation in the app": the
