@@ -185,6 +185,10 @@ They already know us. No welcome, no pleasantries, no company intro: thank them 
 
 > Hi Tom, it's Shelley from Catchy Pest. Thanks for adding termite protection! Your first treatment is set for Thursday. Keep an eye out for an email to e-sign the service agreement. Text me here with any questions.
 
+Added over text or email (no call): thank them for the message, not the conversation.
+
+> Hi Tom, it's Shelley from Catchy Pest. Thanks for getting back to me about the moles. Critter Control is set to start Thursday. Keep an eye out for an email to e-sign the service agreement. Text me here with any questions.
+
 - Email (booked): subject "Your TermiteShield is set, Tom." One short paragraph: thanks for adding it, the date, the attached summary, and to watch for the e-sign email. Then "Just reply to this email or text me at (828) 263-4804." and the signature.
 - Unbooked (a quote on their account): the same shape as an unbooked text, minus the personal opener: the option(s) and price, what it covers in a few words, the either/or close and the quick reply.
 

@@ -110,13 +110,27 @@ Prints exactly one line: `already_sent`, `no_call`, `no_contact`, `waiting`,
    - **Communications entries** that aren't ATS call copies or our own log:
      texts the customer sent (status "Received") and texts, emails or notes
      someone at the office logged.
+   - **Emails with the customer** in the office@ inbox (Daniel, Dec 16;
+     `lib/emailThread.js`): mail from, to or cc'd to the customer's
+     address, quoted replies stripped, Trash included, Spam left out.
+     Existing customers often add a plan by email or text with no call.
+     If Gmail can't be read, `emailError` says why. When the customer and
+     the office wrote back and forth (Briostack texts/emails or office@
+     emails), `written` describes the exchange: it stands in for a call
+     (no `no_call`, and the office person who last wrote signs). ATS
+     Texting (Textable) messages aren't readable yet: that API has no
+     history endpoint, and the ATS phone API's `sms-inbound`/`sms-outbound`
+     came back empty for the last 30 days (Dec 16).
    - **Open Briostack tasks** for the customer (the API has no account,
      appointment or tech notes; tasks are the closest thing).
 6. **ready** when the main call's transcript is in, any other conversation
    has its transcript (or ended 20+ minutes ago), and at least
    one service is on the record. Otherwise **waiting**. **no_call** only if
    no conversation has shown up 10 minutes after the record was created
-   (the routine then sends the short note).
+   and there's no `written` exchange (the routine then sends the short note).
+   If the ATS phone API fails (Dec 16: "ATS auth failed: 502"), the run
+   doesn't stop: `atsError` says why, `waitingFor` lists the ATS phone
+   system, and the status stays `waiting` so the next check tries again.
    **no_contact** if there's no phone and no email 5 minutes after creation.
 
 It writes `$S/lead.json` on every status:
@@ -130,8 +144,10 @@ It writes `$S/lead.json` on every status:
   call: { staff, start, end, direction, talkSec, callId },
   calls: [ { callId, direction, start, end, talkSec, outcome, conversation, staff, transcriptFrom, summary } ],   // 24h+ (see 4), oldest first
   voicemails: [ { at, mailbox, staff, transcription } ],
-  notes: [ { at, from ('customer' or who logged it), type (text/email/note), subject, text } ],
+  notes: [ { at, from ('customer' or who logged/sent it), type (text/email/note), subject, text } ],  // Briostack + office@ emails
   tasks: [ { title, description, created } ],
+  written: { channel, staff, lastFromCustomer, lastFromOffice },  // a text/email back-and-forth, else null
+  atsError, emailError,                 // only when ATS calls or office@ emails couldn't be read
   voicemailError,                       // only when Gmail couldn't be read
   transcript: { summary, path },        // summary = main call's; path = $S/transcript.txt, the whole history, newest last
   createdBy: { employeeId, name, person },  // from the payload's initiator-uri; person false = automatic web/Google lead

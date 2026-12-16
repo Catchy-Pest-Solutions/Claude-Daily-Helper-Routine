@@ -803,3 +803,50 @@ test('skipped category: Remediation & Specialty Services gets no follow-up, by I
   assert.strictEqual(lead.skippedCategory(JSON.stringify({ resource: { customerId: '19999' }, event: 'WHEVENT_CUSTOMER_CREATE' }), skip), null);
   assert.strictEqual(lead.skippedCategory(payload({ serviceCategoryId: '12509' }), []), null);
 });
+
+test('written conversation: customer and office texted or emailed (Dec 16)', () => {
+  const config = { staff: { 101: { name: 'Daniel' }, 102: { name: 'Shelley' }, 103: { name: 'Steve' } } };
+  const customer = { at: 2000, inbound: true, type: 'text', text: 'Yes, add the mole plan' };
+  const shelley = { at: 1000, inbound: false, by: 'Shelley', type: 'text', text: 'Want me to add moles?' };
+  // Both sides wrote: Shelley signs.
+  const w = lead.writtenConversation([shelley, customer], config);
+  assert.strictEqual(w.channel, 'text');
+  assert.strictEqual(w.staff, 'Shelley');
+  assert.deepStrictEqual(lead.pickSigner({ written: w, calls: [], createdBy: { person: true, name: 'Steve' } }, config), { name: 'Shelley', reason: 'texted with them' });
+  // A main call still wins.
+  assert.deepStrictEqual(lead.pickSigner({ main: { direction: 'inbound' }, mainStaff: 'Steve', written: w }, config).name, 'Steve');
+  // Only one side, a tech's text, or an office note: no conversation.
+  assert.strictEqual(lead.writtenConversation([customer], config), null);
+  assert.strictEqual(lead.writtenConversation([{ ...shelley, type: 'note' }, customer], config), null);
+  assert.strictEqual(lead.writtenConversation([{ ...shelley, by: 'system' }, customer], config), null);
+  const tech = lead.writtenConversation([{ ...shelley, by: 'Aaron' }, customer], config);
+  assert.strictEqual(tech.staff, null);
+  // Briostack usernames and email From names map to office first names.
+  assert.strictEqual(lead.officeStaffFromLabel('DanielWilde', config), 'Daniel');
+  assert.strictEqual(lead.officeStaffFromLabel('Steve at Catchy Pest Solutions', config), 'Steve');
+  assert.strictEqual(lead.officeStaffFromLabel('Catchy Pest Solutions', config), null);
+  // An office@ email signed in the body; text + email channel.
+  const email = { at: 3000, inbound: false, by: 'Catchy Pest Solutions', type: 'email', text: 'Hi Tom,\nAll set.\nThanks,\nSteve\nCatchy Pest Solutions' };
+  const both = lead.writtenConversation([shelley, customer, email], config);
+  assert.strictEqual(both.channel, 'text and email');
+  assert.strictEqual(both.staff, 'Steve');
+});
+
+test('office@ emails: direction, sender and quoted reply stripped', () => {
+  const { parseThreadEmail, emailQuery } = require('../lib/emailThread');
+  const inbound = parseThreadEmail(
+    { from: 'Tom Smith <Tom@Example.com>', subject: 'Re: Termites', text: 'Yes please add it.\n\nOn Mon, Dec 14, 2026 at 9:00 AM Catchy <office@x.com> wrote:\n> Want TermiteShield?', internalDate: '1797000000000' },
+    'tom@example.com',
+  );
+  assert.deepStrictEqual(inbound, { at: 1797000000000, inbound: true, by: 'customer', type: 'email', subject: 'Re: Termites', text: 'Yes please add it.', source: 'gmail' });
+  const out = parseThreadEmail({ from: '"Shelley at Catchy Pest Solutions" <office@x.com>', subject: 'Termites', html: '<p>Hi Tom</p>', internalDate: '1' }, 'tom@example.com');
+  assert.strictEqual(out.inbound, false);
+  assert.strictEqual(out.by, 'Shelley at Catchy Pest Solutions');
+  assert.strictEqual(out.text, 'Hi Tom');
+  assert.match(emailQuery(' Tom@Example.com ', 1797000000000), /^\{from:tom@example\.com to:tom@example\.com cc:tom@example\.com\} after:1797000000 -in:spam/);
+});
+
+test('history: office@ emails are labeled as email', () => {
+  const text = lead.historyText({ calls: [], transcripts: new Map(), notes: [{ at: 1, inbound: true, type: 'email', subject: 'Re: moles', text: 'Yes', source: 'gmail' }] }, { staff: {} });
+  assert.match(text, /email from the customer \(office@ email\)/);
+});

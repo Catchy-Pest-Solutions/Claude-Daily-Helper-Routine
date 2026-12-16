@@ -207,7 +207,7 @@ async function listMessages(q, max = 100, { includeSpamTrash = false } = {}) {
 // One message's subject, received time and HTML/plain body (attachments
 // skipped). subjectOnly fetches just the headers (html comes back empty).
 async function getMessage(id, { subjectOnly = false } = {}) {
-  const format = subjectOnly ? 'format=metadata&metadataHeaders=Subject' : 'format=full';
+  const format = subjectOnly ? 'format=metadata&metadataHeaders=Subject&metadataHeaders=From' : 'format=full';
   const msg = await google('GET', `https://gmail.googleapis.com/gmail/v1/users/me/messages/${id}?${format}`);
   const header = (name) => (msg.payload?.headers || []).find((h) => h.name.toLowerCase() === name)?.value || '';
   const find = (part, type) => (part?.mimeType === type && part.body?.data ? part : (part?.parts || []).map((p) => find(p, type)).find(Boolean));
@@ -215,7 +215,7 @@ async function getMessage(id, { subjectOnly = false } = {}) {
     const part = find(msg.payload, type);
     return part ? Buffer.from(part.body.data, 'base64url').toString('utf8') : '';
   };
-  return { id, internalDate: Number(msg.internalDate), subject: header('subject'), html: body('text/html') || body('text/plain') };
+  return { id, internalDate: Number(msg.internalDate), subject: header('subject'), from: header('from'), html: body('text/html') || body('text/plain'), text: body('text/plain') };
 }
 
 module.exports = { listMessages, getMessage, accessToken, uploadShared, uploadPrivate, downloadFile, imageUrl, shareUrl, checkPublicImage, randomName, buildMime, sendMail, encodeHeader };
