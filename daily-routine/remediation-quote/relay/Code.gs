@@ -3,7 +3,7 @@
  * office@ / Execute as: Me / Who has access: Anyone).
  *
  * The rep page (wordpress/quote-page.dist.html) POSTs text/plain JSON
- * { action, key, ... } here. key is the rep's own secret (REP_KEYS) and
+ * { action, key, ... } here. key is the rep's own secret (rep-links.json in Drive) and
  * decides who they are. Actions:
  *   init      the rep, their open Inspection & Quote visits, their sent quotes
  *   customer  name, address, active plans, open 12509 service, 90-day credit
@@ -19,8 +19,14 @@
  * quote's record into the same folder with appProperties kind=record,
  * rep, name, sent, essential, complete, status; init lists those.
  *
+ * Rep links: each rep's secret key lives in Drive, "Remediation Quotes/
+ * rep-links.json" ({"joey": "<key>", ...}), so the daily route DM can put
+ * the link in their Slack. authorize (run once) makes a key for every rep
+ * in REPS that has none and logs each rep's link; showRepLinks logs them
+ * again. To cut a link off, delete that rep's line in the file (as office@)
+ * and run authorize for a new one.
+ *
  * Script Properties (Project Settings > Script Properties):
- *   REP_KEYS              {"<long random key>": "joey", ...}  (ids from REPS below)
  *   BRIOSTACK_API_KEY     read-only use here (appointments, customers, invoices)
  *   GOOGLE_CLIENT_ID      the routine's office@ OAuth client (GMAIL_CLIENT_ID)
  *   GOOGLE_CLIENT_SECRET  (GMAIL_CLIENT_SECRET)
@@ -48,6 +54,8 @@ var MAX_ATTEMPTS = 5;
 var ID_RE = /^[a-z0-9]{12,40}$/;
 var QUOTE_RE = /^RQ-[A-Za-z0-9-]{4,40}$/;
 var TZ = 'America/New_York';
+var PAGE_URL = 'https://catchypestsolutions.com/rep-quote/';
+var LINKS_FILE = 'rep-links.json';
 
 // Keep in step with config.json "reps" (a test checks).
 var REPS = {
@@ -90,9 +98,53 @@ function doPost(e) {
 
 function repFor_(key) {
   if (!key || String(key).length < 16) return null;
-  var map = JSON.parse(PropertiesService.getScriptProperties().getProperty('REP_KEYS') || '{}');
-  var id = map[String(key)];
+  var links = repLinks_();
+  var id = Object.keys(links).filter(function (r) { return links[r] === String(key); })[0];
   return id ? REPS[id] || null : null;
+}
+
+// { repId: key } from Drive (cached 10 minutes).
+function repLinks_() {
+  var cache = CacheService.getScriptCache();
+  var hit = cache.get('rep_links');
+  if (hit) return JSON.parse(hit);
+  var file = linksFile_();
+  var links = file ? JSON.parse(driveText_(file.id) || '{}') : {};
+  cache.put('rep_links', JSON.stringify(links), 600);
+  return links;
+}
+
+function linksFile_() {
+  var q = "name='" + LINKS_FILE + "' and '" + rootFolder_() + "' in parents and trashed=false";
+  return (drive_('get', 'files?fields=files(id)&q=' + encodeURIComponent(q)).files || [])[0] || null;
+}
+
+function driveText_(id) {
+  var res = UrlFetchApp.fetch(DRIVE + 'files/' + id + '?alt=media', { headers: { Authorization: 'Bearer ' + accessToken_() }, muteHttpExceptions: true });
+  if (res.getResponseCode() !== 200) throw new Error('Drive read ' + id + ' -> ' + res.getResponseCode());
+  return res.getContentText();
+}
+
+// Makes a key for every rep without one; returns { repId: key }.
+function ensureRepLinks_() {
+  var file = linksFile_();
+  var links = file ? JSON.parse(driveText_(file.id) || '{}') : {};
+  var added = false;
+  Object.keys(REPS).forEach(function (id) {
+    if (links[id]) return;
+    links[id] = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '').slice(0, 8);
+    added = true;
+  });
+  if (added || !file) {
+    var bytes = Utilities.newBlob(JSON.stringify(links, null, 1)).getBytes();
+    if (file) {
+      UrlFetchApp.fetch(UPLOAD + 'files/' + file.id + '?uploadType=media', { method: 'patch', contentType: 'application/json', payload: bytes, headers: { Authorization: 'Bearer ' + accessToken_() } });
+    } else {
+      driveUpload_(LINKS_FILE, 'application/json', bytes, rootFolder_());
+    }
+  }
+  CacheService.getScriptCache().remove('rep_links');
+  return links;
 }
 
 // ---------- init ----------
@@ -425,22 +477,27 @@ function testMode_() {
 
 function health_() {
   var p = PropertiesService.getScriptProperties();
-  var need = ['REP_KEYS', 'BRIOSTACK_API_KEY', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_REFRESH_TOKEN', 'ROUTINE_URL', 'ROUTINE_TOKEN'];
+  var need = ['BRIOSTACK_API_KEY', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_REFRESH_TOKEN', 'ROUTINE_URL', 'ROUTINE_TOKEN'];
   var missing = need.filter(function (k) { return !p.getProperty(k); });
-  var reps = Object.keys(JSON.parse(p.getProperty('REP_KEYS') || '{}')).length;
-  return (missing.length ? 'Quote app is up. Missing Script Properties: ' + missing.join(', ') + '.' : 'Quote app is up and configured.') + ' Rep links: ' + reps + '. Test mode: ' + (testMode_() ? 'on' : 'off') + '.';
+  return (missing.length ? 'Quote app is up. Missing Script Properties: ' + missing.join(', ') + '.' : 'Quote app is up and configured.') + ' Test mode: ' + (testMode_() ? 'on' : 'off') + '.';
 }
 
-// Run once from the editor: grants fetch access and checks Drive and Briostack.
+// Run once from the editor: grants fetch access, checks Drive and Briostack,
+// makes the rep links and logs them (they are secrets: share each only with
+// its rep).
 function authorize() {
   console.log(health_());
   console.log('Drive folder: ' + rootFolder_());
   console.log('Open Inspection & Quote visits: ' + stops_(REPS.daniel).length);
+  ensureRepLinks_();
+  showRepLinks();
 }
 
-// Run from the editor to make a new rep link key (then add it to REP_KEYS).
-function newRepKey() {
-  console.log(Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '').slice(0, 8));
+function showRepLinks() {
+  var links = repLinks_();
+  Object.keys(links).forEach(function (id) {
+    console.log((REPS[id] ? REPS[id].name : id) + ': ' + PAGE_URL + '?k=' + links[id]);
+  });
 }
 
 function addDays_(d, n) {

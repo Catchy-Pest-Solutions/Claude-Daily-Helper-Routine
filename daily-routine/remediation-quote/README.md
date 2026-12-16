@@ -120,10 +120,10 @@ the PDF can never disagree).
    `relay/Code.gs`, set the Script Properties listed at the top of the file
    (the Google client ID, secret and refresh token are the routine's
    `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`), run
-   `authorize` once, then Deploy > Web app (Execute as: Me, Who has access:
-   Anyone). Run `newRepKey` once per rep and put
-   `{"<key>": "joey", "<key>": "aaron", "<key>": "steve", "<key>": "daniel"}`
-   in `REP_KEYS`.
+   `authorize` once (it makes each rep's link and logs them), then Deploy >
+   Web app (Execute as: Me, Who has access: Anyone). The links live in
+   Drive "Remediation Quotes/rep-links.json"; the daily route DM puts each
+   rep's link in their Slack.
 3. **The routine**: a new Claude routine with `ROUTINE_PROMPT.md` as its
    instructions, the same environment as the cancel form (Briostack, Google,
    Textable, INSPECTION_TEST_PHONE/EMAIL) and the Slack connector. Put its
