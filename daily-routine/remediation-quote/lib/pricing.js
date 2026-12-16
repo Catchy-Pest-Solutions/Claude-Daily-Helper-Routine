@@ -16,7 +16,8 @@
 //   exclusion: { on, length, width, stories ("1"|"1.5"|"2"|"3"),
 //     condition ("light"|"standard"|"heavy"), garageDoors, digDefenseFt,
 //     foundationVents (vent guards), replaceVents, exhaustVents,
-//     gableVents, ridgeVentFt, roof ("shingle"|"steep"|"metal") }
+//     gableVents, ridgeVentFt, roof ("shingle"|"metal"), steepRoof (bool) }
+//     (roof "steep" from an older page = a steep shingle roof)
 // book: config.json "pricing".
 (function (root, factory) {
   var api = factory();
@@ -149,8 +150,10 @@
       vars.foundationVents = 0;
       vars.replaceVents = 0;
     }
-    var roof = r.roof[x.roof] ? x.roof : 'shingle';
-    vars.roofName = roof;
+    var roof = r.roof[x.roof] !== undefined ? x.roof : 'shingle';
+    var steep = x.steepRoof === true || x.roof === 'steep';
+    vars.roofName = (steep ? 'steep ' : '') + roof;
+    var roofPay = r.roof[roof] + (steep ? r.steepRoof : 0);
     var S = 'exclusion';
 
     var essential = [line(S, 'ground', perimeter * r.groundPerFt * condition, t.ground)];
@@ -164,12 +167,12 @@
     complete.push(line(S, 'upper', perimeter * r.upperPerFt * storyFactor * condition, t.upper));
     if (vars.gableVents) complete.push(line(S, 'gableVents', vars.gableVents * r.gableVent, fill(t.gableVents, vars)));
     if (vars.ridgeVentFt) complete.push(line(S, 'ridgeVent', vars.ridgeVentFt * r.ridgeVentPerFt, fill(t.ridgeVent, vars)));
-    if (r.roof[roof]) complete.push(line(S, 'roof', r.roof[roof], fill(t.roof, vars)));
+    if (roofPay) complete.push(line(S, 'roof', roofPay, fill(t.roof, vars)));
 
     var big = perimeter > 220 ? 1 : 0;
     return {
       errors: errors,
-      metrics: { perimeterFt: Math.round(perimeter), stories: String(x.stories || '1'), condition: x.condition || 'standard', roof: roof },
+      metrics: { perimeterFt: Math.round(perimeter), stories: String(x.stories || '1'), condition: x.condition || 'standard', roof: roof, steepRoof: steep },
       essential: finishScope(essential, book.exclusion.minimum, book.roundTo, 1 + big),
       complete: finishScope(complete, book.exclusion.minimum, book.roundTo, 1 + big + (storyFactor > 1 ? 1 : 0)),
     };

@@ -20,7 +20,7 @@
 #cps-q h2{margin:0;font-size:18px;line-height:1.3;font-weight:800}
 #cps-q h3{margin:0;font-size:15px;font-weight:700}
 #cps-q p{margin:0}
-#cps-q button{font:inherit;cursor:pointer;-webkit-appearance:none;appearance:none;text-transform:none;letter-spacing:normal}
+#cps-q button{font:inherit;cursor:pointer;-webkit-appearance:none;appearance:none;text-transform:none;letter-spacing:normal;color:#0E120E;box-shadow:none;text-shadow:none}
 #cps-q .stack{display:flex;flex-direction:column;gap:12px}
 #cps-q .row{display:flex;gap:8px;align-items:center}
 #cps-q .card{background:#fff;border:1.5px solid #D5DCD5;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px}
@@ -43,7 +43,7 @@
 #cps-q .pill.on.bad{border-color:#C2410C;background:#FDEBE1;color:#8A2D07}
 #cps-q .pill.on.gray{border-color:#5C665D;background:#EEF1EE;color:#2B332C}
 #cps-q .chips{display:flex;flex-wrap:wrap;gap:6px}
-#cps-q .chip{min-height:40px;border:1.5px solid #D5DCD5;border-radius:99px;background:#fff;font-weight:600;font-size:13px;padding:0 12px}
+#cps-q .chip{min-height:40px;border:1.5px solid #D5DCD5;border-radius:99px;background:#fff;color:#0E120E;font-weight:600;font-size:13px;padding:0 12px}
 #cps-q .chip.on{border:2px solid #0B7A06;background:#E3F6E2;color:#075204}
 #cps-q label.lbl{font-size:14px;font-weight:600;display:block;margin-bottom:4px}
 #cps-q .field,#cps-q textarea{width:100%;min-height:46px;border:1.5px solid #D5DCD5;border-radius:12px;padding:10px 12px;font:inherit;font-size:16px;color:#0E120E;background:#fff;margin:0}
@@ -68,7 +68,7 @@
 #cps-q .steps{font-size:12px;color:#5C665D;font-weight:600}
 #cps-q .rec-dot{width:14px;height:14px;border-radius:99px;background:#C2410C;display:inline-block}
 #cps-q .points{background:#F4F7F4;border-radius:12px;padding:12px 14px;font-size:15px;line-height:1.5}
-#cps-q .stop{width:100%;text-align:left;background:#fff;border:1.5px solid #D5DCD5;border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:2px}
+#cps-q .stop{width:100%;text-align:left;background:#fff;color:#0E120E;border:1.5px solid #D5DCD5;border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:2px}
 #cps-q .stop b{font-size:16px}
 #cps-q .pres h1{font-size:26px}
 #cps-q .pres .band{background:#0B7A06;color:#fff;border-radius:18px;padding:18px 16px;display:flex;flex-direction:column;gap:4px}
@@ -82,6 +82,12 @@
 #cps-q .pres .badge{align-self:flex-start;background:#0B7A06;color:#fff;font-size:12px;font-weight:700;border-radius:99px;padding:3px 10px}
 #cps-q .pres .plus{font-size:13px;font-weight:700;color:#2B332C}
 #cps-q .pres .yes{background:#E3F6E2;border:2px solid #0B7A06}
+#cps-q .lblrow{display:flex;align-items:center;gap:6px;margin-bottom:4px}
+#cps-q .lblrow label.lbl,#cps-q .lblrow h3{margin:0}
+#cps-q .tipb{width:22px;height:22px;min-width:22px;border-radius:99px;border:1.5px solid #0B7A06;background:#fff;color:#0B7A06;font-weight:800;font-size:13px;line-height:1;padding:0;display:inline-flex;align-items:center;justify-content:center}
+#cps-q .tipwrap{position:fixed;inset:0;background:rgba(14,18,14,.45);z-index:10000;display:flex;align-items:flex-end;justify-content:center;padding:12px}
+#cps-q .tipbox{background:#fff;border-radius:18px;padding:18px;max-width:520px;width:100%;display:flex;flex-direction:column;gap:10px;margin-bottom:env(safe-area-inset-bottom)}
+#cps-q .tipbox p{font-size:15px;line-height:1.5}
 #cps-q .sigpad{width:100%;height:160px;border:2px dashed #3E473F;border-radius:12px;background:#fff;touch-action:none;display:block}
 #cps-q .sigimg{width:100%;max-height:120px;object-fit:contain;background:#fff;border-radius:10px;border:1px solid #D5DCD5}
 #cps-q .ftc{font-weight:800;font-size:13px;line-height:1.4}
@@ -144,7 +150,15 @@
 
   // ---------- saving the draft on the phone ----------
   function save() { if (S) localStorage.setItem('cpsq-draft', JSON.stringify(S)); }
-  function load() { try { return JSON.parse(localStorage.getItem('cpsq-draft') || 'null'); } catch (e) { return null; } }
+  function load() {
+    var d = null;
+    try { d = JSON.parse(localStorage.getItem('cpsq-draft') || 'null'); } catch (e) { return null; }
+    // Drafts from before Dec 16 had roof 'steep' (now shingle or metal, plus steep yes/no).
+    var x = d ? d.exc : null;
+    if (x ? x.roof === 'steep' : false) { x.roof = 'shingle'; x.steepRoof = true; }
+    if (x ? x.steepRoof === undefined : false) x.steepRoof = false;
+    return d;
+  }
   function clearDraft() { localStorage.removeItem('cpsq-draft'); S = null; }
 
   function newDraft(customer) {
@@ -157,7 +171,7 @@
       home: null,
       checklist: checklist,
       enc: { on: false, sections: [{ length: '', width: '' }], heightIn: '', insulation: false, debris: 'none', vents: '', piers: '', trenchFt: '', accessDoor: 'good', drain: 'condensate pump' },
-      exc: { on: false, length: '', width: '', stories: '1', condition: 'standard', foundation: 'crawl', siding: 'vinyl', roof: 'shingle', garageDoors: '', digDefenseFt: '', foundationVents: '', replaceVents: '', exhaustVents: '', gableVents: '', ridgeVentFt: '' },
+      exc: { on: false, length: '', width: '', stories: '1', condition: 'standard', foundation: 'crawl', siding: 'vinyl', roof: 'shingle', steepRoof: false, garageDoors: '', digDefenseFt: '', foundationVents: '', replaceVents: '', exhaustVents: '', gableVents: '', ridgeVentFt: '' },
       ladder: 'none',
       hazards: [],
       notes: '',
@@ -195,7 +209,7 @@
       return true;
     });
   }
-  function go(screen) { app.screen = screen; app.error = null; render(); window.scrollTo(0, 0); }
+  function go(screen) { app.screen = screen; app.error = null; app.tip = null; render(); window.scrollTo(0, 0); }
   function next() {
     var f = flow();
     var problem = validate(app.screen);
@@ -239,6 +253,7 @@
     var fn = SCREENS[app.screen] || SCREENS.home;
     add(root, fn());
     if (app.error) add(root, h('p', { class: 'err', style: 'margin-top:12px', text: app.error }));
+    add(root, tipBox());
   }
 
   function bar(opts) {
@@ -263,10 +278,48 @@
     save();
   }
 
+  // "?" next to a label opens a short explanation (Daniel, Dec 16).
+  var HELP = {
+    crawlSize: ['Crawl space size', 'Measure the crawl space footprint in feet. It is usually the same as the part of the house above it (not the porch or garage). For an L-shaped crawl, tap "Add a section" and enter each rectangle.'],
+    height: ['Average height', 'Inches from the dirt to the bottom of the floor joists, averaged over the crawl. Under 24 inches is a tight crawl and prices higher because the work is slower.'],
+    encVents: ['Foundation vents (encapsulation)', 'The vents in the foundation wall around the crawl space. With encapsulation they get sealed shut, because the crawl is closed off from outside air.'],
+    piers: ['Piers', 'The brick or block columns inside the crawl that hold up the beams. Count them. On Complete, each one gets wrapped with the liner.'],
+    insulation: ['Old insulation', 'Yes if there is fiberglass between the floor joists that is wet, sagging or falling down. It has to come out before the crawl is sealed.'],
+    debris: ['Debris', 'Trash, old wood, rocks or building leftovers on the crawl floor. Some = a few loads. Heavy = a lot, or bulky items.'],
+    accessDoor: ['Access door', 'The door or hatch into the crawl. Needs a new one if it is rotted, missing or does not close tight. Complete installs a sealed, insulated door.'],
+    trench: ['Drain trench', 'Feet of shallow trench to dig so water runs to the sump pump (Complete only). Measure from the low spots to where the sump will go. Enter 0 if the floor already drains to one spot.'],
+    drain: ['Dehumidifier drain', 'Where the dehumidifier water goes: a small pump that pushes it outside, into the sump pump pit, or a gravity line that runs downhill to the outside.'],
+    houseSize: ['House size', 'Length and width of the house in feet, measured outside (a laser measure or a measuring wheel). For an L-shaped house, use the rectangle that covers it. The price uses the distance all the way around.'],
+    stories: ['Stories', 'Floors above ground on the tallest side. 1.5 = a story-and-a-half (bonus room or dormers in the roof). Taller walls mean longer ladders and slower work above the windows.'],
+    condition: ['Condition', 'Light: newer home, tight trim, few gaps. Standard: a typical house. Heavy: lots of gaps, old or damaged siding and trim, or chewed areas. Take a photo of why for Heavy.'],
+    garageDoors: ['Garage doors', 'Garage doors that get rodent-proof seals (bottom and sides). A double-wide door counts as one.'],
+    exhaustVents: ['Dryer and exhaust vents', 'Dryer vents and bath, kitchen or range hood vents on the outside walls. Each gets a steel guard: animals stay out and air still flows.'],
+    foundationVents: ['Foundation vents to cover', 'The rectangular vents in the foundation wall (usually 8 x 16 in). If the vent still works, we screw a steel vent guard over it (about 11 x 18.5 in). Count each vent that needs one.'],
+    replaceVents: ['Foundation vents to replace', 'Vents that are broken, rusted through or missing. We replace the whole vent with a new screened vent. Do not count these again under "to cover".'],
+    digDefense: ['Dig barrier', 'Feet of edge along decks, porches, stoops and steps where animals dig underneath. Measure along the ground where the barrier goes (walk it or use a wheel).'],
+    gableVents: ['Gable vents', 'The attic vents high on the end walls of the house, under the peak of the roof (the triangle part of the wall). Usually louvered, triangle, round or rectangle. Count each one: we screen it so animals cannot get into the attic.'],
+    ridgeVent: ['Ridge vent', 'The vent strip along the very top peak of the roof: a slightly raised cap running along the ridge. Enter its length in feet, not the whole roof. From the ground: it usually runs the length of the ridge minus 1 to 2 feet at each end, so start with the house length. Enter 0 if there is no ridge vent.'],
+    roof: ['Roof', 'Pick what the roof is covered with (shingle or metal), then whether it is steep: too steep to walk comfortably, about 8/12 or more (it rises 8 inches for every foot). A shingle roof can be steep too. Metal and steep each add roof safety pay to Complete (harnesses and anchors); a steep metal roof gets both.'],
+    ladder: ['Ladder', 'The longest ladder the crew needs for this house. The most we use is 32 ft.'],
+    hazards: ['Hazards', 'Anything that makes the job harder or riskier for the crew. Put any details in the notes below.'],
+  };
+  function tip(key) {
+    return h('button', { class: 'tipb', 'aria-label': 'What is this?', onclick: function (ev) { ev.preventDefault(); app.tip = key; render(); }, text: '?' });
+  }
+  function lbl(text, key) { return h('div', { class: 'lblrow' }, h('label', { class: 'lbl', text: text }), key ? tip(key) : null); }
+  function heading(text, key) { return h('div', { class: 'lblrow' }, h('h3', { text: text }), key ? tip(key) : null); }
+  function tipBox() {
+    var t = HELP[app.tip];
+    if (!t) return null;
+    var close = function () { app.tip = null; render(); };
+    return h('div', { class: 'tipwrap', onclick: function (ev) { if (ev.target === ev.currentTarget) close(); } },
+      h('div', { class: 'tipbox' }, h('h3', { text: t[0] }), h('p', { text: t[1] }), h('button', { class: 'primary', onclick: close, text: 'Got it' })));
+  }
+
   function field(label, obj, key, opts) {
     opts = opts || {};
     return h('div', null,
-      h('label', { class: 'lbl', text: label }),
+      lbl(label, opts.help),
       h('input', { class: 'field', type: opts.type || 'text', inputmode: opts.inputmode || 'decimal', placeholder: opts.placeholder || '', value: obj[key] == null ? '' : String(obj[key]),
         oninput: function (ev) { obj[key] = ev.target.value; refreshTotals(); } }));
   }
@@ -428,21 +481,21 @@
         crawlProblems ? h('p', { class: 'muted', text: crawlProblems + ' crawl space problem(s) marked.' }) : null,
         pills(e, 'on', [[true, 'Yes'], [false, 'No']], 'two')));
     if (e.on) {
-      var sec = h('div', { class: 'card' }, h('h3', { text: 'Crawl space size (feet)' }));
+      var sec = h('div', { class: 'card' }, heading('Crawl space size (feet)', 'crawlSize'));
       e.sections.forEach(function (s, i) {
         add(sec, h('div', { class: 'grid2' }, field(i ? 'Section ' + (i + 1) + ' length' : 'Length', s, 'length'), field('Width', s, 'width')));
       });
       add(sec, h('button', { class: 'link', onclick: function () { e.sections.push({ length: '', width: '' }); save(); render(); }, text: '+ Add a section (L-shaped crawl)' }));
       add(out, sec);
       add(out, h('div', { class: 'card' },
-        field('Average height (inches, dirt to joists)', e, 'heightIn', { placeholder: 'e.g. 30' }),
-        h('div', { class: 'grid2' }, field('Foundation vents', e, 'vents', { inputmode: 'numeric' }), field('Piers', e, 'piers', { inputmode: 'numeric' }))));
-      add(out, h('div', { class: 'card' }, h('h3', { text: 'Old insulation under the floor to remove?' }), pills(e, 'insulation', [[true, 'Yes'], [false, 'No']], 'two'),
-        h('h3', { text: 'Debris to haul out' }), pills(e, 'debris', [['none', 'None'], ['some', 'Some'], ['heavy', 'Heavy']]),
-        h('h3', { text: 'Access door' }), pills(e, 'accessDoor', [['good', 'Good'], ['replace', 'Needs a new one']], 'two')));
+        field('Average height (inches, dirt to joists)', e, 'heightIn', { placeholder: 'e.g. 30', help: 'height' }),
+        h('div', { class: 'grid2' }, field('Foundation vents', e, 'vents', { inputmode: 'numeric', help: 'encVents' }), field('Piers', e, 'piers', { inputmode: 'numeric', help: 'piers' }))));
+      add(out, h('div', { class: 'card' }, heading('Old insulation under the floor to remove?', 'insulation'), pills(e, 'insulation', [[true, 'Yes'], [false, 'No']], 'two'),
+        heading('Debris to haul out', 'debris'), pills(e, 'debris', [['none', 'None'], ['some', 'Some'], ['heavy', 'Heavy']]),
+        heading('Access door', 'accessDoor'), pills(e, 'accessDoor', [['good', 'Good'], ['replace', 'Needs a new one']], 'two')));
       add(out, h('div', { class: 'card' }, h('h3', { text: 'Sump pump (Complete option)' }),
-        field('Drain trench to dig (feet, 0 if none)', e, 'trenchFt', { inputmode: 'numeric' }),
-        h('h3', { text: 'Dehumidifier drains to' }), pills(e, 'drain', [['condensate pump', 'Pump outside'], ['sump', 'The sump'], ['gravity', 'Gravity line']])));
+        field('Drain trench to dig (feet, 0 if none)', e, 'trenchFt', { inputmode: 'numeric', help: 'trench' }),
+        heading('Dehumidifier drains to', 'drain'), pills(e, 'drain', [['condensate pump', 'Pump outside'], ['sump', 'The sump'], ['gravity', 'Gravity line']])));
     }
     add(out, bar({ totals: true }));
     return out;
@@ -457,20 +510,21 @@
         probs ? h('p', { class: 'muted', text: probs + ' entry point or activity problem(s) marked.' }) : null,
         pills(x, 'on', [[true, 'Yes'], [false, 'No']], 'two')));
     if (x.on) {
-      add(out, h('div', { class: 'card' }, h('h3', { text: 'House size (feet)' }),
+      add(out, h('div', { class: 'card' }, heading('House size (feet)', 'houseSize'),
         h('div', { class: 'grid2' }, field('Length', x, 'length'), field('Width', x, 'width')),
-        h('h3', { text: 'Stories' }), pills(x, 'stories', [['1', '1'], ['1.5', '1.5'], ['2', '2'], ['3', '3+']], 'four'),
-        h('h3', { text: 'Condition' }), pills(x, 'condition', [['light', 'Light'], ['standard', 'Standard'], ['heavy', 'Heavy']]),
+        heading('Stories', 'stories'), pills(x, 'stories', [['1', '1'], ['1.5', '1.5'], ['2', '2'], ['3', '3+']], 'four'),
+        heading('Condition', 'condition'), pills(x, 'condition', [['light', 'Light'], ['standard', 'Standard'], ['heavy', 'Heavy']]),
         h('p', { class: 'muted', text: 'Heavy = lots of gaps, old or damaged siding and trim. Take a photo of why.' })));
       add(out, h('div', { class: 'card' }, h('h3', { text: 'Up to the windows (both options)' }),
-        h('div', { class: 'grid2' }, field('Garage doors', x, 'garageDoors', { inputmode: 'numeric' }), field('Dryer/exhaust vents', x, 'exhaustVents', { inputmode: 'numeric' })),
-        h('div', { class: 'grid2' }, field('Foundation vents to cover (steel guard)', x, 'foundationVents', { inputmode: 'numeric' }), field('Foundation vents to replace', x, 'replaceVents', { inputmode: 'numeric' })),
-        field('Dig barrier (ft of decks, porches)', x, 'digDefenseFt', { inputmode: 'numeric' }),
+        h('div', { class: 'grid2' }, field('Garage doors', x, 'garageDoors', { inputmode: 'numeric', help: 'garageDoors' }), field('Dryer/exhaust vents', x, 'exhaustVents', { inputmode: 'numeric', help: 'exhaustVents' })),
+        h('div', { class: 'grid2' }, field('Foundation vents to cover (steel guard)', x, 'foundationVents', { inputmode: 'numeric', help: 'foundationVents' }), field('Foundation vents to replace', x, 'replaceVents', { inputmode: 'numeric', help: 'replaceVents' })),
+        field('Dig barrier (ft of decks, porches)', x, 'digDefenseFt', { inputmode: 'numeric', help: 'digDefense' }),
         S.enc.on ? h('p', { class: 'muted', text: 'Foundation vents are sealed by the encapsulation, so they are not charged twice.' }) : h('p', { class: 'muted', text: 'A steel guard goes over a vent that still works. Replace only vents that are broken or rusted through.' })));
       add(out, h('div', { class: 'card' }, h('h3', { text: 'Windows to the roof (Complete only)' }),
-        h('div', { class: 'grid2' }, field('Gable vents', x, 'gableVents', { inputmode: 'numeric' }), field('Ridge vent (ft)', x, 'ridgeVentFt', { inputmode: 'numeric' })),
-        h('label', { class: 'lbl', text: 'Roof' }), pills(x, 'roof', [['shingle', 'Shingle'], ['steep', 'Steep'], ['metal', 'Metal']]),
-        h('p', { class: 'muted', text: 'Steep or metal adds the roof safety setup (harnesses, anchors) to Complete. Metal is the most dangerous: slick, even dry.' })));
+        h('div', { class: 'grid2' }, field('Gable vents', x, 'gableVents', { inputmode: 'numeric', help: 'gableVents' }), field('Ridge vent (ft)', x, 'ridgeVentFt', { inputmode: 'numeric', help: 'ridgeVent' })),
+        lbl('Roof', 'roof'), pills(x, 'roof', [['shingle', 'Shingle'], ['metal', 'Metal']], 'two'),
+        h('label', { class: 'lbl', text: 'Steep (too steep to walk comfortably)?' }), pills(x, 'steepRoof', [[false, 'No'], [true, 'Yes, steep']], 'two'),
+        h('p', { class: 'muted', text: 'Metal and steep each add roof safety pay to Complete (harnesses, anchors).' })));
       add(out, h('div', { class: 'card' }, h('h3', { text: 'For the crew' }),
         h('label', { class: 'lbl', text: 'Foundation' }), pills(x, 'foundation', [['crawl', 'Crawl'], ['slab', 'Slab'], ['basement', 'Basement'], ['mixed', 'Mixed']], 'four'),
         h('label', { class: 'lbl', text: 'Siding' }), pills(x, 'siding', [['vinyl', 'Vinyl'], ['brick', 'Brick'], ['wood', 'Wood'], ['mixed', 'Other']], 'four')));
@@ -490,7 +544,7 @@
       }));
   }
 
-  var HAZARDS = ['Steep pitch', 'Power lines', 'Brittle shingles', 'Tight crawl', 'Wasps or bees', 'Dog in the yard', 'Bring a respirator'];
+  var HAZARDS = ['Brittle shingles', 'Tight crawl'];
 
   SCREENS.price = function () {
     var q = priced();
@@ -501,8 +555,8 @@
       add(out, optionCard(q.options.complete, true));
       add(out, optionCard(q.options.essential, false));
     }
-    add(out, h('div', { class: 'card' }, h('h3', { text: 'Ladder' }), pills(S, 'ladder', [['none', 'None'], ['24', '24 ft'], ['32', '32 ft']]),
-      h('h3', { text: 'Hazards' }), h('div', { class: 'chips' }, HAZARDS.map(function (z) {
+    add(out, h('div', { class: 'card' }, heading('Ladder', 'ladder'), pills(S, 'ladder', [['none', 'None'], ['24', '24 ft'], ['32', '32 ft']]),
+      heading('Hazards', 'hazards'), h('div', { class: 'chips' }, HAZARDS.map(function (z) {
         var on = S.hazards.indexOf(z) >= 0;
         return h('button', { class: 'chip' + (on ? ' on' : ''), onclick: function () { if (on) S.hazards.splice(S.hazards.indexOf(z), 1); else S.hazards.push(z); save(); render(); }, text: z });
       })),

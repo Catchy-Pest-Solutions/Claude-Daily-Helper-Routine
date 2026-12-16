@@ -72,6 +72,10 @@ test('exclusion: roof safety on Complete for steep and metal roofs; vent guards 
   assert.ok(!metal.options.essential.lines.some((l) => l.key === 'roof'));
   assert.equal(P.quote({ exclusion: { ...house, roof: 'steep' } }, book).options.complete.lines.find((l) => l.key === 'roof').amount, 200);
   assert.ok(!P.quote({ exclusion: { ...house, roof: 'shingle' } }, book).options.complete.lines.some((l) => l.key === 'roof'));
+  assert.equal(P.quote({ exclusion: { ...house, roof: 'shingle', steepRoof: true } }, book).options.complete.lines.find((l) => l.key === 'roof').amount, 200);
+  const steepMetal = P.quote({ exclusion: { ...house, roof: 'metal', steepRoof: true } }, book).options.complete.lines.find((l) => l.key === 'roof');
+  assert.equal(steepMetal.amount, 500);
+  assert.match(steepMetal.text, /steep metal roof/);
   const e = metal.options.essential.lines;
   assert.match(e.find((l) => l.key === 'foundationVents').text, /steel vent guards \(4\)/);
   assert.equal(e.find((l) => l.key === 'replaceVents').amount, 190);
@@ -393,4 +397,11 @@ test('PDF: signed on site adds the agreement and the notice of cancellation', ()
   assert.match(m.signed.sellerAddress, /Hendersonville Rd/);
   assert.equal(m.signed.copies.length, 2);
   assert.equal(pdfModel(R.buildRecord({ submission: submissionFor({ exclusion: house }), config, customer, now: NOW }), words, config, { photoFile: () => null, testMode: false, today: '2026-12-15' }).signed, null);
+});
+
+test('work order: a steep metal roof is one hazard line with both', () => {
+  const r = R.buildRecord({ submission: submissionFor({ exclusion: { ...house, roof: 'metal', steepRoof: true } }), config, customer, now: NOW });
+  assert.match(S.workOrder(r, 'complete', 'completion', { soldDate: '2026-12-16' }), /HAZARD: STEEP METAL roof \(slick/);
+  const plan = R.soldPlan(r, 'complete', 'completion', config, { today: '2026-12-16', soldBy: 'x' });
+  assert.match(S.soldSummary(r, 'complete', 'completion', plan), /STEEP METAL roof, harness/);
 });

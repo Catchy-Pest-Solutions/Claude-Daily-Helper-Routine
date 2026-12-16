@@ -63,9 +63,9 @@ function exclusionSteps(record, optionKey) {
   if (n(x.exhaustVents)) steps.push(`Guard the ${fmt(x.exhaustVents)} dryer and exhaust vents.`);
   if (n(x.garageDoors)) steps.push(`Rodent-proof seals on the ${fmt(x.garageDoors)} garage door(s).`);
   if (n(x.digDefenseFt)) steps.push(`Dig barrier along ${fmt(x.digDefenseFt)} ft of decks, porches and stoops.`);
-  const roof = record.metrics.exclusion?.roof;
-  if (complete && (roof === 'metal' || roof === 'steep')) {
-    steps.push(`HAZARD: ${roof === 'metal' ? 'METAL roof (slick, more dangerous than shingles)' : 'STEEP roof'}. Harness and roof anchor for anyone on the roof, ladder stabilizer, never alone on the roof, and stay off it when it's wet, frosty or windy.`);
+  const hazard = roofHazard(record);
+  if (complete && hazard) {
+    steps.push(`HAZARD: ${hazard}. Harness and roof anchor for anyone on the roof, ladder stabilizer, never alone on the roof, and stay off it when it's wet, frosty or windy.`);
   }
   if (complete) {
     steps.push('Windows up to the roof: soffits, fascia, roof-line gaps and corners. Metal flashing or hardware cloth. No drilling into the roof.');
@@ -77,13 +77,23 @@ function exclusionSteps(record, optionKey) {
   return steps;
 }
 
+// "STEEP METAL roof (slick, ...)" or null for an ordinary shingle roof.
+// Older records have roof "steep" (a steep shingle roof).
+function roofHazard(record) {
+  const m = record.metrics.exclusion || {};
+  const metal = m.roof === 'metal';
+  const steep = m.steepRoof === true || m.roof === 'steep';
+  if (!metal && !steep) return null;
+  return `${steep ? 'STEEP ' : ''}${metal ? 'METAL ' : ''}roof${metal ? ' (slick, more dangerous than shingles)' : ''}`;
+}
+
 // Ladder, hazards the rep noted, and a steep or metal roof (Complete
 // exclusion only: Essential stays below the windows).
 function safetyText(record, optionKey) {
-  const roof = record.scopes?.includes('exclusion') && optionKey === 'complete' ? record.metrics.exclusion?.roof : null;
+  const hazard = record.scopes?.includes('exclusion') && optionKey === 'complete' ? roofHazard(record) : null;
   return [
     record.inputs.ladder && record.inputs.ladder !== 'none' ? `${record.inputs.ladder} ft ladder` : null,
-    roof === 'metal' ? 'METAL roof, harness' : roof === 'steep' ? 'steep roof, harness' : null,
+    hazard ? `${hazard.replace(/ \(.*\)$/, '')}, harness` : null,
     ...(record.inputs.hazards || []),
   ].filter(Boolean).join(', ');
 }
@@ -190,7 +200,7 @@ function shortLine(record, l) {
     upper: () => 'windows to roof',
     gableVents: () => `${fmt(x.gableVents)} gable screens`,
     ridgeVent: () => `${fmt(x.ridgeVentFt)}ft ridge guard`,
-    roof: () => `${String(mx.roof || '').toUpperCase()} ROOF harness`,
+    roof: () => `${(roofHazard(record) || 'roof').replace(/ \(.*\)$/, '').toUpperCase()} harness`,
   };
   return names[l.key] ? names[l.key]() : null;
 }

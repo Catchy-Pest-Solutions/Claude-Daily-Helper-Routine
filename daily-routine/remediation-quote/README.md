@@ -51,9 +51,12 @@ and Quote stop on the rep's route.
 5. **Exclusion**: length x width, stories, condition, counts (garage doors,
    exhaust vents, foundation vents to cover with a steel guard, foundation
    vents to replace, dig barrier feet, gable vents, ridge vent feet), the
-   roof (shingle, steep, metal: steep and metal add roof safety pay to
-   Complete), foundation and siding for the crew.
-6. **The quote**: both options live, plus ladder, hazards and crew notes.
+   roof (shingle or metal, plus steep yes/no: steep and metal each add roof
+   safety pay to Complete), foundation and siding for the crew. A "?" next
+   to a field opens a short explanation (what a gable or ridge vent is, how
+   to measure the ridge vent, and so on).
+6. **The quote**: both options live, plus ladder, hazards (brittle shingles,
+   tight crawl) and crew notes.
 7. **Show the customer** (only when the homeowner is home): a clean full
    screen of both options for the customer to look at on the rep's phone:
    what was found (with photos), Complete (recommended) and Essential,
@@ -93,8 +96,9 @@ Starting numbers, Daniel's calls from Dec 15, 2026 unless marked:
   vent $45 (HY-Guard VentGuard style, Daniel Dec 16), a new screened
   foundation vent $95, dig barrier $18/ft). Complete adds the windows to the
   roof ($8/ft x stories x condition, gable vents $75, ridge vent guard
-  $4/ft) and roof safety pay: steep roof $200, metal roof $300 (harnesses
-  and anchors; metal is slick even dry), $0 for an ordinary shingle roof.
+  $4/ft) and roof safety pay: steep $200, metal $300, a steep metal roof
+  both ($500) (harnesses and anchors; metal is slick even dry), $0 for an
+  ordinary shingle roof.
   No drilling into the roof, 32 ft ladder limit, no door sweeps, one-way
   doors never quoted. Foundation vents aren't charged twice when
   encapsulation is quoted too.

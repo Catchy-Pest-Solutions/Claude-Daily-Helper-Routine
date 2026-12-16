@@ -66,7 +66,7 @@
 
   "pricing": {
     "_about": "Starting price book (Daniel, Dec 15, 2026). Material costs: SiteOne bid 8983837 (Nov 24, 2026). Labor: 2-man crew at about $32/hr loaded. Encapsulation lands near 52% margin on a typical job; exclusion is calibrated to a competitor's quote Daniel shared and published prices. The web page has this price book built in: after a change, run node daily-routine/remediation-quote/build.js and paste the new page into WordPress (the routine refuses a quote whose prices don't match).",
-    "version": "2026-12-16",
+    "version": "2026-12-16b",
     "roundTo": 10,
     "deposit": { "percent": 25, "minJob": 1000, "_doc": "25% to get on the schedule, jobs of $1,000 or more; none under (Daniel, Dec 15)." },
     "monthly": { "minJob": 1000, "atCompletionPercent": 50, "months": 3, "_doc": "In-house plan, no interest, card and checking account on file: deposit, about 50% when the work is done, the rest in 3 equal monthly payments (Briostack payment plans charge the same amount each month, Daniel Dec 16); the payment at completion takes the odd dollars." },
@@ -106,8 +106,9 @@
         "exhaustVent": 60,
         "gableVent": 75,
         "ridgeVentPerFt": 4,
-        "_roof": "Roof safety on Complete (the work above the windows): steep and metal roofs take harnesses, anchors and slower work (Daniel, Dec 16: hazard pay, metal is more dangerous than shingles; kept modest).",
-        "roof": { "shingle": 0, "steep": 200, "metal": 300 }
+        "_roof": "Roof safety on Complete (the work above the windows): steep and metal roofs take harnesses, anchors and slower work (Daniel, Dec 16: hazard pay, metal is more dangerous than shingles). The roof is a material plus steep or not (Dec 16: a shingle roof can be steep too); a steep metal roof gets both.",
+        "roof": { "shingle": 0, "metal": 300 },
+        "steepRoof": 200
       }
     },
     "text": {
