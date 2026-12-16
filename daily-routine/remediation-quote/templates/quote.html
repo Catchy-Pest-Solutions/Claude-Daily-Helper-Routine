@@ -45,6 +45,20 @@
   table.cmp tr.grp td { background: #EEF7EE; font-weight: 700; color: #0B3D0A; font-size: 12.5px; }
   table.cmp .yes { color: #11960B; font-weight: 900; font-size: 15px; }
   table.cmp .no { color: #A9B1AA; font-size: 15px; }
+  table.cmp.tight { font-size: 11px; margin-top: 8px; }
+  table.cmp.tight td { padding: 3px 10px; }
+  table.cmp.tight th { padding: 5px 10px; }
+  table.cmp.tight .yes, table.cmp.tight .no { font-size: 13px; }
+  table.cmp .grade { color: #11960B; font-weight: 800; font-size: 12px; }
+  .plans { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 18px; }
+  .plan { border: 1.5px solid #CBD5CB; border-radius: 14px; padding: 16px; }
+  .plan h4 { font-size: 14px; color: #0B3D0A; }
+  .plan .amt { font-size: 26px; font-weight: 800; margin-top: 6px; }
+  .plan .then { font-size: 12px; color: #4A554B; }
+  .plan ul { list-style: none; margin-top: 10px; font-size: 11.5px; line-height: 1.45; }
+  .plan li { position: relative; padding-left: 15px; margin-bottom: 4px; }
+  .plan li::before { content: "\2713"; position: absolute; left: 0; color: #11960B; font-weight: 900; }
+  .plan .save { margin-top: 10px; font-size: 11px; font-weight: 700; color: #0B7A06; }
   table.cmp tr.tot td { font-weight: 700; font-size: 14px; border-bottom: 0; padding-top: 12px; }
   .pays { margin-top: 12px; border-top: 1px solid #E2E8E2; padding-top: 10px; }
   .pay { font-size: 11.5px; margin-bottom: 7px; }
@@ -152,16 +166,16 @@
   <footer><span>Catchy Pest Solutions · {{officePhone}} · catchypestsolutions.com</span><span>Quote {{quoteId}}</span></footer>
 </section>
 
-<section class="page">
+<section class="page flow">
   <div class="body" style="padding-top:36px">
     <p class="kicker">Side by side</p>
     <h3 class="sec heavy">What each option includes</h3>
     <p class="lead">Every item below is done by our own crew, with before and after photos.</p>
-    <table class="cmp">
+    <table class="cmp{{#compactTable}} tight{{/compactTable}}">
       <tr><th>The work</th><th class="c">Essential</th><th class="c">Complete</th></tr>
       {{#compare}}
       {{#group}}<tr class="grp"><td colspan="3">{{group}}</td></tr>{{/group}}
-      {{#text}}<tr><td>{{text}}</td><td class="c">{{#e}}<span class="yes">&#10003;</span>{{/e}}{{^e}}<span class="no">&#8211;</span>{{/e}}</td><td class="c"><span class="yes">&#10003;</span></td></tr>{{/text}}
+      {{#text}}<tr><td>{{text}}</td><td class="c">{{#e}}<span class="yes">&#10003;</span>{{/e}}{{^e}}{{#eText}}<span class="grade">{{eText}}</span>{{/eText}}{{^eText}}<span class="no">&#8211;</span>{{/eText}}{{/e}}</td><td class="c"><span class="yes">&#10003;</span></td></tr>{{/text}}
       {{/compare}}
       <tr><td>{{years}}-year warranty, years 2 to {{years}} paid in the price</td><td class="c"><span class="yes">&#10003;</span></td><td class="c"><span class="yes">&#10003;</span></td></tr>
       <tr class="tot"><td>Your price</td><td class="c">{{essentialTotal}}</td><td class="c">{{completeTotal}}</td></tr>
@@ -189,6 +203,28 @@
   </div>
 </section>
 
+{{#corePlans}}
+<section class="page">
+  <div class="body" style="padding-top:36px">
+    <p class="kicker">Add to your protection</p>
+    <h3 class="sec heavy">Plan{{#plural}}s{{/plural}} you can add</h3>
+    <p class="lead">Separate from the work above. The first fee covers your first 3 months; after that it's a set amount every 4 weeks on a 12-month agreement. Tell {{repFirst}} or the office if you'd like to add {{#plural}}one{{/plural}}{{^plural}}it{{/plural}}.</p>
+    <div class="plans">
+      {{#cards}}
+      <div class="plan">
+        <h4>{{name}}</h4>
+        <p class="amt">{{initial}}</p>
+        <p class="then">to start, then {{every4Weeks}} every 4 weeks</p>
+        <ul>{{#covers}}<li>{{.}}</li>{{/covers}}</ul>
+        {{#savings}}<p class="save">{{savings}}</p>{{/savings}}
+      </div>
+      {{/cards}}
+    </div>
+  </div>
+  <footer><span>{{quoteId}} · {{customerName}}</span><span>{{officePhone}}</span></footer>
+</section>
+{{/corePlans}}
+
 <section class="page">
   <div class="body" style="padding-top:36px">
     <p class="kicker">Your warranty</p>
@@ -201,6 +237,7 @@
           <li>If something we installed or sealed fails, we come back and fix it</li>
           {{#hasEncapsulation}}<li>The liner, sealed seams and dehumidifier install we did</li>{{/hasEncapsulation}}
           {{#hasExclusion}}<li>Every entry point we sealed</li>{{/hasExclusion}}
+          {{#hasAttic}}<li>The attic insulation we installed: coverage and depth</li>{{/hasAttic}}
         </ul>
       </div>
       <div class="box">
@@ -256,6 +293,7 @@
         {{#planSteps}}<li>· {{.}}</li>{{/planSteps}}
         <li><b>Warranty:</b> {{years}}-year warranty included, then {{annualFee}} a year, which you can stop at any time</li>
         <li><b>The work:</b> everything listed for {{optionName}} in this quote, on the terms in this quote</li>
+        {{#addedPlans}}<li><b>Also adding:</b> {{.}} (12-month plan; its own plan agreement comes to sign electronically)</li>{{/addedPlans}}
       </ul>
     </div>
     <p style="margin-top:16px;font-size:12.5px">I accept {{optionName}} for {{total}} as described in this quote, with the payment plan and warranty above and the terms in this quote. I agree to sign electronically.</p>

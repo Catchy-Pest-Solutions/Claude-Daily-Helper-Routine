@@ -42,12 +42,17 @@ and Quote stop on the rep's route.
    two weeks back and ahead; Daniel sees all), any customer by ID, their
    sent quotes with a "Customer said yes" button.
 2. **Customer**: plans, the 90-day credit, homeowner home or not.
-3. **Checklist**: every item Clear / Problem / Couldn't check. A problem
-   needs at least one photo (lots are better: they go on the PDF) and a
-   note; moisture needs the reading. Clear items need no photo.
+3. **Checklist**, by service (Daniel, Dec 16): Crawl Space Encapsulation,
+   Professional Exclusion, Attic Insulation Replacement, then Core services
+   (insects, animals inside, termites: what Signature Pest, Critter Control
+   and TermiteShield take care of). Every item Clear / Problem / Couldn't
+   check. A problem needs at least one photo (lots are better: they go on
+   the PDF) and a note; moisture needs the reading. Clear items need no
+   photo.
 4. **Encapsulation**: length x width (extra sections for L-shaped
    crawls), height, vents, piers, old insulation, debris, access door,
-   drain trench, where the dehumidifier drains.
+   drain trench, where the dehumidifier drains. "Remove section" takes an
+   added L section off.
 5. **Exclusion**: length x width, stories, condition, counts (garage doors,
    exhaust vents, foundation vents to cover with a steel guard, foundation
    vents to replace, dig barrier feet, gable vents, ridge vent feet), the
@@ -55,12 +60,18 @@ and Quote stop on the rep's route.
    safety pay to Complete), foundation and siding for the crew. A "?" next
    to a field opens a short explanation (what a gable or ridge vent is, how
    to measure the ridge vent, and so on).
+5a. **Attic insulation**: attic floor sq ft, remove the old insulation or
+   top it up, sanitize or not.
+5b. **Core services**: add Signature Pest, Critter Control or TermiteShield
+   (home size for TermiteShield) to the quote. A plan the customer already
+   has (or Catchy Club) isn't offered; the app shows each price.
 6. **The quote**: both options live, plus ladder, hazards (brittle shingles,
    tight crawl) and crew notes.
 7. **Show the customer** (only when the homeowner is home): a clean full
    screen of both options for the customer to look at on the rep's phone:
    what was found (with photos), Complete (recommended) and Essential,
-   warranty, payment plans. The customer can tap an option, pick how to
+   warranty, payment plans, and any core plans under "Add to your
+   protection" (tap to add). The customer can tap an option, pick how to
    pay and say yes right there; or "Not today, send the quote". After a
    yes, the customer signs with a finger (name, signature, the 3-day
    cancellation statement in bold). The PDF they get is then the signed
@@ -78,7 +89,7 @@ and Quote stop on the rep's route.
    the rep changes a measurement after the customer said yes, the app makes
    them show the customer again.
 
-Steve H only sees the encapsulation steps (`reps[].scopes`). The page
+Steve H only sees the encapsulation and attic steps (`reps[].scopes`). The page
 saves the draft on the phone, so a dropped signal or a closed tab loses
 nothing; photos upload as they're taken (shrunk to 1600 px).
 
@@ -106,6 +117,23 @@ Starting numbers, Daniel's calls from Dec 15, 2026 unless marked:
   No drilling into the roof, 32 ft ladder limit, no door sweeps, one-way
   doors never quoted. Foundation vents aren't charged twice when
   encapsulation is quoted too.
+- **Attic insulation replacement** (minimum $2,500; Claude's starting
+  numbers, Daniel Dec 16 "use these to start"), per sq ft of attic floor:
+  vacuum out the old insulation $1.75, sanitize and deodorize $0.50, blow in
+  R-38 $1.85 (Essential) or R-49 $2.35 (Complete). Complete also air seals
+  the top plates and openings ($1.00/sq ft) and adds an insulated hatch
+  cover ($395). Every rep quotes it. Jobs from Jan 4, 2027.
+- **Core plans** (`pricing.core`, Daniel Dec 16): Signature Pest, Critter
+  Control and TermiteShield at the price sheet's 12-month prices,
+  separate from the remediation price (not in the warranty, credit,
+  deposit or monthly plan). Buy one, get any other 50% off: a customer with
+  a plan already gets the added-plan price on each; otherwise the priciest
+  one picked is full price and the rest added. Critter Control uses the
+  no-exclusion price when Professional Exclusion is on the quote.
+  TermiteShield by home size (over 5,000 sq ft: custom, left off). The PDF
+  gives them their own "Plans you can add" page; a plan the customer takes
+  goes in the office task (add it on a 12-month agreement and send its plan
+  agreement for e-signature; the remediation agreement doesn't cover it).
 - **Warranty renewal price** (Daniel, Dec 16: "simple good system"): 10%
   of the work, rounded to a price ending in 9, never under $99 or over
   $299 ($2,160 of work renews at $219; $8,000 at $299). Jobs of $1,000+:
@@ -198,4 +226,3 @@ photo or outside the picture.
 
 - AI nurture texts and emails after the quote (educational, not salesy).
 - Every new Critter Control customer gets an Inspection & Quote visit.
-- Attic insulation (blown-in, sanitize) as a third scope.

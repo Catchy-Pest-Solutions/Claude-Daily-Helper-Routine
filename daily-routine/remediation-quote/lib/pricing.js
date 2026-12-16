@@ -18,6 +18,10 @@
 //     foundationVents (vent guards), replaceVents, exhaustVents,
 //     gableVents, ridgeVentFt, roof ("shingle"|"metal"), steepRoof (bool) }
 //     (roof "steep" from an older page = a steep shingle roof)
+//   attic: { on, sqft (attic floor), removeOld (bool, default true),
+//     sanitize (bool, default true) }
+//   core: { signature, critter, termite (bools: core plans to add),
+//     homeSqft (for TermiteShield) }
 // book: config.json "pricing".
 (function (root, factory) {
   var api = factory();
@@ -178,6 +182,97 @@
     };
   }
 
+  // ---------- attic insulation replacement ----------
+
+  function attic(a, book) {
+    var r = book.attic.rates;
+    var t = book.text.attic;
+    var sqft = whole(a.sqft);
+    var errors = [];
+    if (!sqft) errors.push('Attic: enter the attic floor size (sq ft).');
+    var removeOld = a.removeOld !== false;
+    var sanitize = a.sanitize !== false;
+    var S = 'attic';
+    var build = function (o) {
+      var rv = book.attic.rValue[o];
+      var lines = [];
+      if (removeOld) lines.push(line(S, 'removal', sqft * r.removal, fill(t.removal, { sqft: sqft })));
+      if (sanitize) lines.push(line(S, 'sanitize', sqft * r.sanitize, t.sanitize));
+      if (o === 'complete') lines.push(line(S, 'airSeal', sqft * r.airSeal, t.airSeal));
+      lines.push(line(S, 'blowIn', sqft * (o === 'complete' ? r.blowInComplete : r.blowInEssential), fill(t.blowIn, { sqft: sqft, rValue: rv })));
+      if (o === 'complete') lines.push(line(S, 'hatch', r.hatchCover, t.hatch));
+      return lines;
+    };
+    var days = Math.max(1, Math.ceil(sqft / book.attic.sqftPerDay));
+    return {
+      errors: errors,
+      metrics: { sqft: sqft, removeOld: removeOld, sanitize: sanitize, rValue: book.attic.rValue },
+      essential: finishScope(build('essential'), book.attic.minimum, book.roundTo, days),
+      complete: finishScope(build('complete'), book.attic.minimum, book.roundTo, Math.max(1, Math.ceil((sqft * 1.5) / book.attic.sqftPerDay))),
+    };
+  }
+
+  // ---------- core plans (added to the quote, priced on their own) ----------
+
+  // c: { signature, critter, termite, homeSqft }; opts: { plans (the
+  // customer's active plan names), exclusionOn }. Buy one, get any other
+  // 50% off: with a plan already, every added plan gets the added price;
+  // without one, the priciest picked is full price and the rest added.
+  function corePlans(c, book, opts) {
+    c = c || {};
+    opts = opts || {};
+    var cfg = book.core;
+    var errors = [];
+    var names = (opts.plans || []).map(function (n) {
+      return String(n).toLowerCase();
+    });
+    var has = function (words) {
+      return names.some(function (n) {
+        return words.some(function (w) {
+          return n.indexOf(w) >= 0;
+        });
+      });
+    };
+    var all = has(cfg.coversAll);
+    var available = {};
+    var rows = [];
+    Object.keys(cfg.plans).forEach(function (k) {
+      var p = cfg.plans[k];
+      available[k] = all ? false : !has(p.match);
+      if (!both(c[k] === true, available[k])) return;
+      var price = { initial: p.initial, added: p.added };
+      if (k === 'critter') {
+        if (opts.exclusionOn) price = p.noExclusion;
+      }
+      if (k === 'termite') {
+        var sq = whole(c.homeSqft);
+        var tier = p.tiers.filter(function (x) {
+          return sq <= x.maxSqft;
+        })[0];
+        if (!sq) errors.push('TermiteShield: enter the home size (sq ft).');
+        else if (!tier) errors.push('TermiteShield: over 5,000 sq ft is a custom quote. Take it off here and tell the office.');
+        price = sq ? tier || { initial: 0, added: 0 } : { initial: 0, added: 0 };
+      }
+      rows.push({ key: k, name: p.name, short: p.short, covers: p.covers, fullInitial: price.initial, addedInitial: price.added, fullEvery4Weeks: p.every4Weeks, addedEvery4Weeks: p.addedEvery4Weeks });
+    });
+    var fullKey = null;
+    if (!names.length) {
+      var top = null;
+      rows.forEach(function (r) {
+        if (!top) top = r;
+        else if (r.fullInitial > top.fullInitial) top = r;
+      });
+      fullKey = top ? top.key : null;
+    }
+    rows.forEach(function (r) {
+      r.added = r.key !== fullKey;
+      r.initial = r.added ? r.addedInitial : r.fullInitial;
+      r.every4Weeks = r.added ? r.addedEvery4Weeks : r.fullEvery4Weeks;
+      r.savings = r.fullInitial - r.initial;
+    });
+    return { available: available, plans: rows, errors: errors };
+  }
+
   // The scope's price: its lines, at least the minimum, rounded up.
   function finishScope(lines, minimum, roundTo, crewDays) {
     var raw = sum(lines);
@@ -245,7 +340,7 @@
   // (scopes: the rep's allowed scopes; anything else is ignored).
   function quote(inputs, book, opts) {
     opts = opts || {};
-    var allowed = opts.scopes || ['encapsulation', 'exclusion'];
+    var allowed = opts.scopes || ['encapsulation', 'exclusion', 'attic'];
     var on = function (s) {
       return both(inputs[s] ? inputs[s].on : false, allowed.indexOf(s) >= 0);
     };
@@ -253,10 +348,13 @@
     var errors = [];
     if (on('encapsulation')) parts.encapsulation = encapsulation(inputs.encapsulation, book);
     if (on('exclusion')) parts.exclusion = exclusion(inputs.exclusion, book, on('encapsulation'));
+    if (on('attic')) parts.attic = attic(inputs.attic, book);
     var scopes = Object.keys(parts);
     scopes.forEach(function (s) {
       errors = errors.concat(parts[s].errors);
     });
+    var core = corePlans(inputs.core, book, { plans: opts.plans, exclusionOn: on('exclusion') });
+    errors = errors.concat(core.errors);
     if (!scopes.length) errors.push('Pick at least one service to quote.');
 
     var options = {};
@@ -293,7 +391,7 @@
     scopes.forEach(function (s) {
       metrics[s] = parts[s].metrics;
     });
-    return { version: book.version, ok: errors.length === 0, errors: errors, scopes: scopes, metrics: metrics, options: options };
+    return { version: book.version, ok: errors.length === 0, errors: errors, scopes: scopes, metrics: metrics, options: options, core: core };
   }
 
   function dollars(n) {
@@ -302,5 +400,5 @@
     return '$' + s;
   }
 
-  return { quote: quote, encapsulation: encapsulation, exclusion: exclusion, warrantyFor: warrantyFor, creditFor: creditFor, paymentsFor: paymentsFor, dollars: dollars, OPTIONS: OPTIONS };
+  return { quote: quote, encapsulation: encapsulation, exclusion: exclusion, attic: attic, corePlans: corePlans, warrantyFor: warrantyFor, creditFor: creditFor, paymentsFor: paymentsFor, dollars: dollars, OPTIONS: OPTIONS };
 });

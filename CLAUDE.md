@@ -31,7 +31,8 @@ Reference docs, read the relevant one before touching an integration:
   task -> texted link -> WordPress form with rules-based retention offers ->
   results task for Steve B). Routine instructions: `cancel-flow/ROUTINE_PROMPT.md`.
 - `daily-routine/remediation-quote/README.md`: the remediation quote app
-  (reps quote encapsulation and exclusion on site in a WordPress page backed
+  (reps quote encapsulation, exclusion and attic insulation, plus core plans,
+  on site in a WordPress page backed
   by an Apps Script relay; the routine sends the PDF quote, logs it in
   Briostack and books sold jobs). Price book in `remediation-quote/config.json`.
   Routine instructions: `remediation-quote/ROUTINE_PROMPT.md`.

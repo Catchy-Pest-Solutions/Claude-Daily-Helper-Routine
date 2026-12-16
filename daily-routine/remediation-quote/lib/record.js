@@ -38,11 +38,15 @@ function buildRecord({ submission, config, customer, now = Date.now() }) {
   const shown = submission.shown || {};
   if (shown.version !== book.version) throw new Error(`the app used price book ${shown.version}, the routine has ${book.version}: rebuild and repaste the WordPress page (build.js)`);
   const inputs = submission.inputs || {};
-  const q = P.quote(inputs, book, { creditAvailable: shown.creditAvailable || 0, scopes: rep.scopes });
+  const q = P.quote(inputs, book, { creditAvailable: shown.creditAvailable || 0, scopes: rep.scopes, plans: customer.plans || [] });
   if (!q.ok) throw new Error(`the quote doesn't add up: ${q.errors.join(' ')}`);
   for (const k of P.OPTIONS) {
     if (q.options[k].total !== shown[k]) throw new Error(`${k} came to ${$(q.options[k].total)} here but the rep showed ${$(shown[k])}`);
   }
+  // Core plans: the same plans at the same prices the rep showed.
+  const shownPlans = (shown.plans || []).map((p) => `${p.key} ${p.initial}+${p.every4Weeks}`).join(', ');
+  const ourPlans = q.core.plans.map((p) => `${p.key} ${p.initial}+${p.every4Weeks}`).join(', ');
+  if (shownPlans !== ourPlans) throw new Error(`the core plans came to "${ourPlans || 'none'}" here but the rep showed "${shownPlans || 'none'}" (their active plans may have changed)`);
   const sentDate = cal.toEastern(now).date;
   const checklist = (submission.checklist || []).map((c) => {
     const item = config.checklist.find((x) => x.key === c.key) || { key: c.key, label: c.key };
@@ -52,6 +56,7 @@ function buildRecord({ submission, config, customer, now = Date.now() }) {
       label: item.label,
       area: item.area,
       scope: item.scope,
+      plan: item.plan || null,
       status: c.status,
       note: String(c.note || '').trim(),
       reading: c.reading ? Number(c.reading) : null,
@@ -68,7 +73,8 @@ function buildRecord({ submission, config, customer, now = Date.now() }) {
   if (a && P.OPTIONS.includes(a.option)) {
     const plan = q.options[a.option].payments.find((p) => p.key === a.plan);
     if (!plan) throw new Error(`the customer picked ${a.plan} payments, which aren't offered on ${$(q.options[a.option].total)}`);
-    accepted = { option: a.option, plan: a.plan, at: a.at || submission.submitted || null, signature: null };
+    const plans = (Array.isArray(a.plans) ? a.plans : []).filter((k) => q.core.plans.some((p) => p.key === k));
+    accepted = { option: a.option, plan: a.plan, plans, at: a.at || submission.submitted || null, signature: null };
     // Signed with a finger on the rep's phone: the PDF becomes the signed
     // agreement (with the notice of cancellation), and the office doesn't
     // send an e-signature.
@@ -103,9 +109,10 @@ function buildRecord({ submission, config, customer, now = Date.now() }) {
     scopes: q.scopes,
     metrics: q.metrics,
     options: q.options,
+    core: { plans: q.core.plans },
     priceBook: book.version,
     creditAvailable: shown.creditAvailable || 0,
-    inputs: { encapsulation: inputs.encapsulation, exclusion: inputs.exclusion, ladder: inputs.ladder, hazards: inputs.hazards || [] },
+    inputs: { encapsulation: inputs.encapsulation, exclusion: inputs.exclusion, attic: inputs.attic, core: inputs.core, ladder: inputs.ladder, hazards: inputs.hazards || [] },
     checklist,
     notes: String(submission.notes || '').trim(),
     memo: submission.memo?.id ? { fileId: submission.memo.id, seconds: submission.memo.seconds } : null,
@@ -183,13 +190,15 @@ function messages(record, links, config) {
   const first = record.customer.first || 'there';
   const c = record.options.complete;
   const e = record.options.essential;
-  const what = record.scopes.map((s) => (s === 'encapsulation' ? 'crawl space encapsulation' : 'exclusion')).join(' and ');
+  const what = andList(record.scopes.map((s) => SCOPE_WORDS[s] || s));
   const yes = record.accepted ? record.options[record.accepted.option] : null;
   if (yes) return acceptedMessages(record, links, config, { first, what, yes });
+  const quotedPlans = record.core?.plans || [];
+  const planNames = andList(quotedPlans.map((p) => p.name));
   const text = [
     `Hi ${first}, this is ${record.rep.first} with Catchy Pest Solutions. Here's your ${what} quote from today's visit: ${links.pdf}`,
     links.memo ? `I also recorded a quick voice memo about what I found: ${links.memo}` : null,
-    `Two options: Complete Protection ${$(c.total)} or Essential Protection ${$(e.total)}, both with a ${c.warranty.years}-year warranty. I'll give you a call to go over it. Questions? Call or text ${config.officePhone}.`,
+    `Two options: Complete Protection ${$(c.total)} or Essential Protection ${$(e.total)}, both with a ${c.warranty.years}-year warranty.${quotedPlans.length ? ` It also has pricing for ${planNames}, if you'd like to add ${quotedPlans.length > 1 ? 'them' : 'it'}.` : ''} I'll check in with you in a few days to answer any questions. Questions sooner? Call or text ${config.officePhone}.`,
   ].filter(Boolean).join('\n\n');
   const subject = `Your ${what} quote from Catchy Pest Solutions`;
   const email = {
@@ -199,7 +208,8 @@ function messages(record, links, config) {
       `Thank you for having ${record.rep.first} out today. Your quote is attached, with the photos from the visit.`,
       links.memo ? `${record.rep.first} also recorded a short voice memo about the visit: ${links.memo}` : null,
       `You have two options: Complete Protection at ${$(c.total)} (what we recommend) or Essential Protection at ${$(e.total)}. Both include a ${c.warranty.years}-year warranty${c.payments.some((p) => p.key === 'monthly') ? ', and you can pay when the work is done or on our monthly plan' : ''}. The quote is good through ${fmtDate(record.validUntil)}.`,
-      `${record.rep.first} will call you to go over it. If you have questions before then, reply to this email or call or text us at ${config.officePhone}.`,
+      quotedPlans.length ? `The quote also has pricing for ${andList(quotedPlans.map(planPhrase))}, if you'd like to add ${quotedPlans.length > 1 ? 'them' : 'it'}.` : null,
+      `${record.rep.first} will check in with you in a few days to go over it. If you have questions before then, reply to this email or call or text us at ${config.officePhone}.`,
       'Catchy Pest Solutions',
     ].filter(Boolean),
   };
@@ -207,11 +217,19 @@ function messages(record, links, config) {
   const slack = [
     `*Quote sent: ${record.customer.name}* (#${record.customer.customerId}) ${record.quoteId}`,
     `Complete ${$(c.total)} · Essential ${$(e.total)}${c.credit ? ` (with a ${$(c.credit)} credit)` : ''}`,
+    quotedPlans.length ? `Plans quoted too: ${quotedPlans.map((p) => `${p.short} ${$(p.initial)} + ${$(p.every4Weeks)}/4 wk`).join(', ')}` : null,
     `PDF: ${links.pdf}`,
     `If you have time, call them now while you're on site. ${reminders.length ? `We'll remind you ${reminders.join(' and ')} in your route DM to follow up and get it confirmed. ` : ''}Answer their questions; when they say yes, open the quote app and tap "Customer said yes". The office confirms the day and takes payment.`,
-  ].join('\n');
+  ].filter(Boolean).join('\n');
   return { text, email, slack };
 }
+
+const SCOPE_WORDS = { encapsulation: 'crawl space encapsulation', exclusion: 'exclusion', attic: 'attic insulation' };
+function andList(items) {
+  if (items.length < 2) return items.join('');
+  return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+}
+const planPhrase = (p) => `${p.name} (${$(p.initial)} to start, then ${$(p.every4Weeks)} every 4 weeks)`;
 
 function fmtDate(ymd) {
   const [y, m, d] = ymd.split('-').map(Number);
@@ -228,9 +246,11 @@ function fmtDate(ymd) {
 function acceptedMessages(record, links, config, { first, what, yes }) {
   const plan = yes.payments.find((p) => p.key === record.accepted.plan);
   const signed = !!record.accepted.signature;
+  const added = scope.soldPlans(record);
+  const addedText = added.length ? ` and adding ${andList(added.map((p) => p.name))}` : '';
   const deposit = plan.deposit ? ` Our office will call you about the ${$(plan.deposit)} deposit and to set your start date.` : ' Our office will call you to set your start date.';
   const text = [
-    `Hi ${first}, this is ${record.rep.first} with Catchy Pest Solutions. Thank you for choosing ${yes.name} for your ${what}! Here's your ${signed ? 'signed agreement' : 'copy of the quote'}: ${links.pdf}`,
+    `Hi ${first}, this is ${record.rep.first} with Catchy Pest Solutions. Thank you for choosing ${yes.name} for your ${what}${addedText}! Here's your ${signed ? 'signed agreement' : 'copy of the quote'}: ${links.pdf}`,
     links.memo ? `I also recorded a quick voice memo about what I found: ${links.memo}` : null,
     `${deposit.trim()} Questions? Call or text ${config.officePhone}.`,
   ].filter(Boolean).join('\n\n');
@@ -240,6 +260,7 @@ function acceptedMessages(record, links, config, { first, what, yes }) {
       `Hi ${first},`,
       `Thank you for choosing ${yes.name} (${$(yes.total)}, with a ${yes.warranty.years}-year warranty). ${signed ? `Your signed agreement is attached, with the photos from the visit and the notice of cancellation (you can cancel through ${fmtDate(record.accepted.signature.cancelBy)}).` : 'Your copy of the quote is attached, with the photos from the visit.'}`,
       links.memo ? `${record.rep.first} also recorded a short voice memo about the visit: ${links.memo}` : null,
+      added.length ? `You're also adding ${andList(added.map(planPhrase))}. You'll get ${added.length > 1 ? 'their' : 'its'} 12-month plan agreement to sign electronically, and our office will set up your first visit.` : null,
       `${deposit.trim()}${signed ? '' : ' You\'ll also get the service agreement to sign electronically.'}`,
       `If you have questions, reply to this email or call or text us at ${config.officePhone}.`,
       'Catchy Pest Solutions',
@@ -247,7 +268,7 @@ function acceptedMessages(record, links, config, { first, what, yes }) {
   };
   const slack = [
     `*Sold on site: ${record.customer.name}* (#${record.customer.customerId}) ${record.quoteId}`,
-    `${yes.name} ${$(yes.total)}, ${plan.label.toLowerCase()}. The job, work order and office task are set up next.`,
+    `${yes.name} ${$(yes.total)}, ${plan.label.toLowerCase()}.${added.length ? ` Plus ${added.map((p) => `${p.short} ${$(p.initial)} + ${$(p.every4Weeks)}/4 wk`).join(', ')}.` : ''} The job, work order and office task are set up next.`,
     `PDF: ${links.pdf}`,
     signed ? `Signed on site by ${record.accepted.signature.name}. Nothing else to send, no follow-up calls.` : 'Not signed yet: the office sends the agreement for e-signature. No follow-up calls needed.',
   ].join('\n');
@@ -280,7 +301,7 @@ function soldPlan(record, optionKey, planKey, config, { today, soldBy }) {
   const deposit = plan.deposit;
   const sig = record.accepted?.option === optionKey ? record.accepted.signature : null;
   const task = {
-    title: `Remediation job sold: ${record.customer.name}, ${o.name} ${$(o.total)}`.slice(0, 100),
+    title: `Remediation job sold: ${record.customer.name}, ${o.name} ${$(o.total)}${scope.soldPlans(record).length ? ' + plans' : ''}`.slice(0, 100),
     description: [
       `${soldBy} sold ${o.name} (${record.quoteId}) for ${$(o.total)}. ${scope.paymentLine(o, planKey)}.`,
       sig
@@ -288,6 +309,7 @@ function soldPlan(record, optionKey, planKey, config, { today, soldBy }) {
         : `1. Agreement: send the service agreement for e-signature now, with ${o.name}, ${$(o.total)}, ${planKey === 'monthly' ? 'the monthly plan' : 'payment when done'} (${scope.paymentLine(o, planKey)}) and the ${o.warranty.years}-year warranty (renews at ${$(o.warranty.annualFee)} a year after). The quote PDF on the Documents tab has the full scope. They can cancel within 3 business days of signing: no work before then.`,
       deposit ? `2. Collect the ${$(deposit)} deposit (card and checking account on file for the monthly plan).` : '2. No deposit (under $1,000).',
       `3. Schedule the ${days} crew day(s): they're unassigned from ${start}.`,
+      ...scope.soldPlans(record).map((p, i) => `${4 + i}. Add ${p.name} on a 12-month agreement: ${$(p.initial)} to start (first 3 months), then ${$(p.every4Weeks)} every 4 weeks from month 4${p.added ? ` (buy one, get one 50% off price)` : ''}. Send its plan agreement for e-signature (the remediation agreement doesn't cover it) and schedule the first visit.`),
       `The crew's full work order is a technicians-only PDF on the Documents tab ("Work order ${record.quoteId}"), and each crew day it goes to the assigned tech in their morning Slack route message. Nothing to copy.`,
     ].join('\n'),
   };
@@ -318,6 +340,8 @@ function sheetRow(record) {
     'Sold price': record.sold ? record.options[record.sold.option].total : '',
     'Sold date': record.sold ? record.sold.date : '',
     Test: record.test ? 'yes' : '',
+    'Plans quoted': (record.core?.plans || []).map((p) => `${p.short} ${$(p.initial)}+${$(p.every4Weeks)}`).join('; '),
+    'Plans sold': record.sold ? scope.soldPlans(record).map((p) => p.short).join('; ') : '',
   };
 }
 

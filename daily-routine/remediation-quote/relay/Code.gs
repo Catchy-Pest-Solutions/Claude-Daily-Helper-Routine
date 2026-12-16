@@ -48,6 +48,7 @@ var CREDIT_DAYS = 90;
 var STOP_DAYS_BACK = 14;
 var STOP_DAYS_AHEAD = 14;
 var NOT_PLANS = ['quote -', 'leads marketing', 'one time', 'remediation'];
+var PLAN_SHORT = { signature: 'Signature Pest', critter: 'Critter Control', termite: 'TermiteShield' };
 var MAX_UPLOAD_CHARS = 14 * 1024 * 1024; // base64, about 10 MB
 var MAX_TEXT = 65000;
 var MAX_ATTEMPTS = 5;
@@ -59,10 +60,10 @@ var LINKS_FILE = 'rep-links.json';
 
 // Keep in step with config.json "reps" (a test checks).
 var REPS = {
-  joey: { id: 'joey', name: 'Joey J', first: 'Joey', employeeId: '19570', scopes: ['encapsulation', 'exclusion'] },
-  steve: { id: 'steve', name: 'Steve H', first: 'Steve', employeeId: '17047', scopes: ['encapsulation'] },
-  aaron: { id: 'aaron', name: 'Aaron W', first: 'Aaron', employeeId: '15783', scopes: ['encapsulation', 'exclusion'] },
-  daniel: { id: 'daniel', name: 'Daniel W', first: 'Daniel', employeeId: '12883', scopes: ['encapsulation', 'exclusion'], seesAllStops: true },
+  joey: { id: 'joey', name: 'Joey J', first: 'Joey', employeeId: '19570', scopes: ['encapsulation', 'exclusion', 'attic'] },
+  steve: { id: 'steve', name: 'Steve H', first: 'Steve', employeeId: '17047', scopes: ['encapsulation', 'attic'] },
+  aaron: { id: 'aaron', name: 'Aaron W', first: 'Aaron', employeeId: '15783', scopes: ['encapsulation', 'exclusion', 'attic'] },
+  daniel: { id: 'daniel', name: 'Daniel W', first: 'Daniel', employeeId: '12883', scopes: ['encapsulation', 'exclusion', 'attic'], seesAllStops: true },
 };
 
 // ---------- entry points ----------
@@ -184,7 +185,11 @@ function quotes_(rep) {
   var res = drive_('get', 'files?pageSize=30&orderBy=createdTime desc&fields=files(id,name,appProperties)&q=' + encodeURIComponent(q));
   return (res.files || []).map(function (f) {
     var p = f.appProperties || {};
-    return { quoteId: p.quoteId || f.name.replace(/\.json$/, ''), name: p.name || '', sentDate: p.sent || '', essential: Number(p.essential || 0), complete: Number(p.complete || 0), status: p.status || 'sent', rep: p.rep || '' };
+    var plans = String(p.plans || '').split(',').filter(Boolean).map(function (x) {
+      var kv = x.split(':');
+      return { key: kv[0], short: PLAN_SHORT[kv[0]] || kv[0], initial: Number(kv[1] || 0) };
+    });
+    return { quoteId: p.quoteId || f.name.replace(/\.json$/, ''), name: p.name || '', sentDate: p.sent || '', essential: Number(p.essential || 0), complete: Number(p.complete || 0), status: p.status || 'sent', rep: p.rep || '', plans: plans };
   });
 }
 
@@ -335,6 +340,8 @@ function sold_(rep, req) {
   var quoteId = String(req.quoteId || '');
   var option = String(req.option || '');
   var plan = String(req.plan || '');
+  // Core plans the customer is adding too (Signature, Critter, TermiteShield).
+  var plans = (Array.isArray(req.plans) ? req.plans : []).map(String).filter(function (k) { return ['signature', 'critter', 'termite'].indexOf(k) >= 0; });
   if (!QUOTE_RE.test(quoteId)) return { ok: false, error: 'bad quote' };
   if (['essential', 'complete'].indexOf(option) < 0 || ['completion', 'monthly'].indexOf(plan) < 0) return { ok: false, error: 'pick an option and a payment plan' };
   var q = "appProperties has { key='kind' and value='record' } and appProperties has { key='quoteId' and value='" + quoteId + "' } and trashed=false";
@@ -344,7 +351,7 @@ function sold_(rep, req) {
   if (p.rep !== rep.id && !rep.seesAllStops) return { ok: false, error: 'that quote belongs to another rep' };
   if (p.status === 'sold' || p.status === 'selling') return { ok: true, already: true, message: 'Already marked sold.' };
   drive_('patch', 'files/' + file.id + '?fields=id', { appProperties: { status: 'selling' } });
-  send_(JSON.stringify({ event: 'remediation_quote_sold', quoteId: quoteId, recordFileId: file.id, option: option, plan: plan, rep: rep.id }));
+  send_(JSON.stringify({ event: 'remediation_quote_sold', quoteId: quoteId, recordFileId: file.id, option: option, plan: plan, plans: plans, rep: rep.id }));
   return { ok: true, message: 'It goes on their account in a few minutes. The office schedules it once the deposit is in.' };
 }
 

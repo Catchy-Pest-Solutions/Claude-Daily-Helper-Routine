@@ -32,6 +32,31 @@ const ENCAPSULATION_SUPPLIES = [
   'Respirator, Tyvek suit, knee pads, headlamps, contractor bags, shop vac',
 ];
 
+const ATTIC_SUPPLIES = [
+  'Insulation removal vacuum, hoses and removal bags',
+  'Disinfectant/deodorizer and sprayer',
+  'Blown insulation and blowing machine (enough for the R-value sold)',
+  'Rulers (depth markers) and an attic card for the R-value and depth',
+  'Air sealing: fire-rated foam and caulk for top plates and openings, foam board',
+  'Insulated hatch or attic stair cover',
+  'Respirator (P100), Tyvek suit, gloves, eye protection, knee pads, headlamps, work lights, walk boards',
+];
+
+function atticSteps(record, optionKey) {
+  const a = record.inputs.attic || {};
+  const m = record.metrics.attic || {};
+  const complete = optionKey === 'complete';
+  const r = (m.rValue || {})[optionKey] || (complete ? 49 : 38);
+  const steps = ['Photos of the attic before you start. Cover the hatch area and the path through the house; walk on the joists or walk boards only.'];
+  if (a.removeOld !== false) steps.push(`Vacuum out the old insulation (${fmt(m.sqft)} sq ft), droppings and nesting, and haul it off.`);
+  if (a.sanitize !== false) steps.push('Spray the attic floor with disinfectant/deodorizer and let it dry.');
+  if (complete) steps.push('Air seal the top plates and every wire, pipe, flue (fire-rated) and light-box opening before insulating.');
+  steps.push(`Blow in new insulation to R-${r} over ${fmt(m.sqft)} sq ft, even depth (set rulers), keep soffit vents clear; put up the attic card.`);
+  if (complete) steps.push('Install the insulated, sealed cover on the hatch or pull-down stairs.');
+  steps.push('After photos, then clean up the path through the house.');
+  return steps;
+}
+
 function encapsulationSteps(record, optionKey) {
   const e = record.inputs.encapsulation || {};
   const m = record.metrics.encapsulation || {};
@@ -116,6 +141,15 @@ function paymentLine(option, planKey) {
   return `${plan.label}: ${plan.steps.map((s) => `${s.when} ${$(s.amount)}${s.monthly ? ` (${s.monthly.map($).join(', ')})` : ''}`).join('; ')}`;
 }
 
+// Core plans quoted with the remediation (or the ones the customer took).
+function planText(p) {
+  return `${p.name}: ${$(p.initial)} to start (first 3 months), then ${$(p.every4Weeks)} every 4 weeks${p.added ? ` (added-plan price, saves ${$(p.savings)})` : ''}`;
+}
+function planLines(core, title) {
+  const plans = core?.plans || [];
+  return plans.length ? ['', `${title}:`, ...plans.map((p) => `- ${planText(p)}`)] : [];
+}
+
 // When the quote goes out.
 function quoteText(record) {
   const L = [
@@ -129,6 +163,7 @@ function quoteText(record) {
     L.push('');
   }
   L.push('FINDINGS:', ...findingsLines(record));
+  L.push(...planLines(record.core, 'ADD-ON PLANS QUOTED'));
   if (record.notes) L.push('', `REP NOTES: ${record.notes}`);
   if (record.photosUrl) L.push('', `Photos and PDF: ${record.photosUrl}`);
   L.push('', 'When the customer says yes, the rep (or office) marks it sold in the quote app and this becomes the crew work order.');
@@ -158,7 +193,14 @@ function workOrder(record, optionKey, planKey, { soldDate, soldBy } = {}) {
     exclusionSteps(record, optionKey).forEach((s, i) => L.push(`${i + 1}. ${s}`));
     L.push(`Bring: ${EXCLUSION_SUPPLIES.join('; ')}.`);
   }
+  if (record.scopes.includes('attic')) {
+    const m = record.metrics.attic;
+    L.push('', `ATTIC INSULATION: ${fmt(m.sqft)} sq ft of attic floor, R-${(m.rValue || {})[optionKey] || ''}.`);
+    atticSteps(record, optionKey).forEach((s, i) => L.push(`${i + 1}. ${s}`));
+    L.push(`Bring: ${ATTIC_SUPPLIES.join('; ')}.`);
+  }
   L.push('', 'WHAT THE CUSTOMER WAS PROMISED:', ...optionLines(o));
+  L.push(...planLines({ plans: soldPlans(record) }, 'CORE PLANS ALSO SOLD (the office sets these up, not crew work)'));
   L.push('', 'FINDINGS:', ...findingsLines(record));
   if (record.notes) L.push('', `REP NOTES: ${record.notes}`);
   if (record.photosUrl) L.push('', `Photos and quote PDF: ${record.photosUrl}`);
@@ -201,11 +243,16 @@ function shortLine(record, l) {
     gableVents: () => `${fmt(x.gableVents)} gable screens`,
     ridgeVent: () => `${fmt(x.ridgeVentFt)}ft ridge guard`,
     roof: () => `${(roofHazard(record) || 'roof').replace(/ \(.*\)$/, '').toUpperCase()} harness`,
+    removal: () => `old insul out ${fmt(record.metrics.attic?.sqft)}sf`,
+    sanitize: () => 'sanitize',
+    airSeal: () => 'air seal',
+    blowIn: () => `blow-in ${(String(l.text).match(/R-\d+/) || ['new'])[0]}`,
+    hatch: () => 'hatch cover',
   };
   return names[l.key] ? names[l.key]() : null;
 }
 
-const SCOPE_SHORT = { encapsulation: 'ENCAP', exclusion: 'EXCL' };
+const SCOPE_SHORT = { encapsulation: 'ENCAP', exclusion: 'EXCL', attic: 'ATTIC' };
 
 // "ENCAP: a, b; EXCL: c, d" for an option's lines (only: a key filter).
 function scopeParts(record, option, only = () => true) {
@@ -233,16 +280,30 @@ function fitParts(make, groups) {
 function quoteSummary(record) {
   const o = record.options;
   const ess = scopeParts(record, o.essential);
-  const essKeys = new Set(o.essential.lines.map((l) => `${l.scope}:${l.key}`));
-  const extra = scopeParts(record, o.complete, (l) => !essKeys.has(`${l.scope}:${l.key}`));
-  return fitParts(([e, c]) => `QUOTE ${record.quoteId} ${record.rep.name} ${mdy(record.sentDate)}-${mdy(record.validUntil)}, not sold. Essential ${$(o.essential.total)} ${e}. Complete ${$(o.complete.total)} adds ${c || 'nothing'}. PDF in Documents.`, [ess, extra]);
+  const essKeys = new Set(o.essential.lines.map((l) => `${l.scope}:${l.key}:${l.text}`));
+  const extra = scopeParts(record, o.complete, (l) => !essKeys.has(`${l.scope}:${l.key}:${l.text}`));
+  const plans = planShort(record.core);
+  return fitParts(([e, c]) => `QUOTE ${record.quoteId} ${record.rep.name} ${mdy(record.sentDate)}-${mdy(record.validUntil)}, not sold. Essential ${$(o.essential.total)} ${e}. Complete ${$(o.complete.total)} adds ${c || 'nothing'}.${plans ? ` Plans: ${plans}.` : ''} PDF in Documents.`, [ess, extra]);
 }
 
 function soldSummary(record, optionKey, planKey, plan) {
   const o = record.options[optionKey];
   const safety = safetyText(record, optionKey);
   const parts = scopeParts(record, o);
-  return fitParts(([work]) => `SOLD ${o.name.replace(' Protection', '')} ${$(o.total)} ${record.quoteId}${plan.deposit ? `, ${$(plan.deposit)} dep first` : ''}. ${work}. ${plan.days} crew day(s).${safety ? ` SAFETY: ${safety}.` : ''} Work order: Documents + tech DM.`, [parts]);
+  const plans = planShort({ plans: soldPlans(record) });
+  return fitParts(([work]) => `SOLD ${o.name.replace(' Protection', '')} ${$(o.total)} ${record.quoteId}${plan.deposit ? `, ${$(plan.deposit)} dep first` : ''}. ${work}. ${plan.days} crew day(s).${safety ? ` SAFETY: ${safety}.` : ''}${plans ? ` +${plans} (office sets up).` : ''} Work order: Documents + tech DM.`, [parts]);
 }
 
-module.exports = { quoteSummary, soldSummary, MAX_INSTRUCTIONS, quoteText, workOrder, EXCLUSION_SUPPLIES, ENCAPSULATION_SUPPLIES, paymentLine };
+// "Signature $174+$44/4wk, Critter $224+$34/4wk"
+function planShort(core) {
+  return (core?.plans || []).map((p) => `${p.short.replace(' Pest', '').replace(' Control', '')} ${$(p.initial)}+${$(p.every4Weeks)}/4wk`).join(', ');
+}
+
+// The core plans the customer said yes to (record.sold.plans keys, or the
+// on-site acceptance), priced as quoted.
+function soldPlans(record) {
+  const keys = record.sold?.plans || record.accepted?.plans || [];
+  return (record.core?.plans || []).filter((p) => keys.includes(p.key));
+}
+
+module.exports = { quoteSummary, soldSummary, MAX_INSTRUCTIONS, quoteText, workOrder, EXCLUSION_SUPPLIES, ENCAPSULATION_SUPPLIES, ATTIC_SUPPLIES, paymentLine, planText, soldPlans };

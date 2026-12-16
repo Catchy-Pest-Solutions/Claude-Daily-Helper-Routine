@@ -30,43 +30,47 @@
     "regularTypeId": "13024",
     "reserviceTypeId": "13025",
     "_jobsFrom": "Earliest day a sold job's appointments are created on (unassigned; the office drags them onto the schedule). Encapsulation jobs start March 1, 2027; exclusion jobs Jan 1, 2027 (Daniel, Dec 15).",
-    "jobsFrom": { "encapsulation": "2027-03-01", "exclusion": "2027-01-04" },
+    "jobsFrom": { "encapsulation": "2027-03-01", "exclusion": "2027-01-04", "attic": "2027-01-04" },
     "jobDayHours": 8,
     "officeTask": { "employeeId": null, "_employeeId": "Unassigned: any office staff can do it (Daniel, Dec 16). Test mode assigns it to Daniel.", "taskTypeId": "BID_FOLLOWUP", "testEmployeeId": "12883" }
   },
 
   "reps": [
-    { "id": "joey", "name": "Joey J", "first": "Joey", "fullName": "Joey Jargo", "employeeId": "19570", "slack": "U0C6QBF7491", "scopes": ["encapsulation", "exclusion"] },
-    { "id": "steve", "name": "Steve H", "first": "Steve", "fullName": "Steve Hayden", "employeeId": "17047", "slack": "U0A6N1FUYG3", "scopes": ["encapsulation"] },
-    { "id": "aaron", "name": "Aaron W", "first": "Aaron", "fullName": "Aaron White", "employeeId": "15783", "slack": "U09NRTFNAG2", "scopes": ["encapsulation", "exclusion"] },
-    { "id": "daniel", "name": "Daniel W", "first": "Daniel", "fullName": "Daniel Wilde", "employeeId": "12883", "slack": "U09LQDUPQTC", "scopes": ["encapsulation", "exclusion"], "seesAllStops": true }
+    { "id": "joey", "name": "Joey J", "first": "Joey", "fullName": "Joey Jargo", "employeeId": "19570", "slack": "U0C6QBF7491", "scopes": ["encapsulation", "exclusion", "attic"] },
+    { "id": "steve", "name": "Steve H", "first": "Steve", "fullName": "Steve Hayden", "employeeId": "17047", "slack": "U0A6N1FUYG3", "scopes": ["encapsulation", "attic"] },
+    { "id": "aaron", "name": "Aaron W", "first": "Aaron", "fullName": "Aaron White", "employeeId": "15783", "slack": "U09NRTFNAG2", "scopes": ["encapsulation", "exclusion", "attic"] },
+    { "id": "daniel", "name": "Daniel W", "first": "Daniel", "fullName": "Daniel Wilde", "employeeId": "12883", "slack": "U09LQDUPQTC", "scopes": ["encapsulation", "exclusion", "attic"], "seesAllStops": true }
   ],
 
+  "_checklist": "Step 2 in the rep app, by service (Daniel, Dec 16): area is the section (encapsulation, exclusion, attic, core). scope is the quote the problem supports; plan (core items) is the core plan it points to. coveredBy: the customer's active plan already covers it (Catchy Club covers Signature, Critter and Termite).",
   "checklist": [
-    { "key": "moisture", "area": "crawl", "scope": "encapsulation", "label": "Moisture in the crawl space", "reading": true, "hint": "Wood moisture reading on the framing. Over 20% is a problem." },
-    { "key": "mold", "area": "crawl", "scope": "encapsulation", "label": "Mold or fungi on the wood" },
-    { "key": "water", "area": "crawl", "scope": "encapsulation", "label": "Standing water or drainage problems" },
-    { "key": "barrier", "area": "crawl", "scope": "encapsulation", "label": "Vapor barrier (missing, torn or wet)" },
-    { "key": "crawlInsulation", "area": "crawl", "scope": "encapsulation", "label": "Crawl space insulation (fallen, wet or damaged)" },
-    { "key": "crawlDroppings", "area": "crawl", "scope": "exclusion", "label": "Rodent or wildlife droppings in the crawl space" },
-    { "key": "termites", "area": "crawl", "scope": null, "label": "Signs of termites", "coveredBy": ["termite"] },
-    { "key": "woodDamage", "area": "crawl", "scope": null, "label": "Wood rot or structural damage", "outOfScope": "This isn't part of our work. We recommend having a contractor look at it." },
-    { "key": "groundGaps", "area": "exterior", "scope": "exclusion", "label": "Entry points from the foundation up to the windows" },
-    { "key": "upperGaps", "area": "exterior", "scope": "exclusion", "label": "Entry points from the windows up to the roof" },
-    { "key": "activity", "area": "exterior", "scope": "exclusion", "label": "Rodent or wildlife activity outside (droppings, gnaw marks, burrows, nests)", "coveredBy": ["critter"] },
-    { "key": "atticDroppings", "area": "attic", "scope": "attic", "label": "Droppings or nesting in the attic", "hidden": true },
-    { "key": "atticInsulation", "area": "attic", "scope": "attic", "label": "Attic insulation (soiled, compressed or thin)", "hidden": true }
+    { "key": "moisture", "area": "encapsulation", "scope": "encapsulation", "label": "Moisture in the crawl space", "reading": true, "hint": "Wood moisture reading on the framing. Over 20% is a problem." },
+    { "key": "mold", "area": "encapsulation", "scope": "encapsulation", "label": "Mold or fungi on the wood" },
+    { "key": "water", "area": "encapsulation", "scope": "encapsulation", "label": "Standing water or drainage problems" },
+    { "key": "barrier", "area": "encapsulation", "scope": "encapsulation", "label": "Vapor barrier (missing, torn or wet)" },
+    { "key": "crawlInsulation", "area": "encapsulation", "scope": "encapsulation", "label": "Crawl space insulation (fallen, wet or damaged)" },
+    { "key": "woodDamage", "area": "encapsulation", "scope": null, "label": "Wood rot or structural damage", "outOfScope": "This isn't part of our work. We recommend having a contractor look at it." },
+    { "key": "crawlDroppings", "area": "exclusion", "scope": "exclusion", "label": "Rodent or wildlife droppings in the crawl space" },
+    { "key": "groundGaps", "area": "exclusion", "scope": "exclusion", "label": "Entry points from the foundation up to the windows" },
+    { "key": "upperGaps", "area": "exclusion", "scope": "exclusion", "label": "Entry points from the windows up to the roof" },
+    { "key": "activity", "area": "exclusion", "scope": "exclusion", "label": "Rodent or wildlife activity outside (droppings, gnaw marks, burrows, nests)", "coveredBy": ["critter"] },
+    { "key": "atticDroppings", "area": "attic", "scope": "attic", "label": "Droppings, urine or nesting in the attic insulation" },
+    { "key": "atticInsulation", "area": "attic", "scope": "attic", "label": "Attic insulation (soiled, compressed, thin or missing)" },
+    { "key": "insects", "area": "core", "scope": "core", "plan": "signature", "label": "Insect activity (ants, spiders, roaches, wasps or other bugs)", "coveredBy": ["signature"] },
+    { "key": "critters", "area": "core", "scope": "core", "plan": "critter", "label": "Mice, rats or other animals inside the home (needs trapping)", "coveredBy": ["critter"] },
+    { "key": "termites", "area": "core", "scope": "core", "plan": "termite", "label": "Signs of termites", "coveredBy": ["termite"] }
   ],
   "_coveredPlans": "Active plans that cover a checklist item, matched on the Briostack service category name (lower case, contains). Quote categories never count.",
   "coveredPlans": {
     "termite": { "match": ["termite"], "name": "TermiteShield" },
-    "critter": { "match": ["critter", "wildlife / rodent"], "name": "Critter Control" }
+    "critter": { "match": ["critter", "wildlife / rodent"], "name": "Critter Control" },
+    "signature": { "match": ["signature"], "name": "Signature Pest Control" }
   },
   "notPlanCategories": ["quote -", "leads marketing", "one time", "remediation"],
 
   "pricing": {
     "_about": "Starting price book (Daniel, Dec 15, 2026). Material costs: SiteOne bid 8983837 (Nov 24, 2026). Labor: 2-man crew at about $32/hr loaded. Encapsulation lands near 52% margin on a typical job; exclusion is calibrated to a competitor's quote Daniel shared and published prices. The web page has this price book built in: after a change, run node daily-routine/remediation-quote/build.js and paste the new page into WordPress (the routine refuses a quote whose prices don't match).",
-    "version": "2026-12-16b",
+    "version": "2026-12-17",
     "roundTo": 10,
     "deposit": { "percent": 25, "minJob": 1000, "_doc": "25% to get on the schedule, jobs of $1,000 or more; none under (Daniel, Dec 15)." },
     "monthly": { "minJob": 1000, "atCompletionPercent": 50, "months": 3, "_doc": "In-house plan, no interest, card and checking account on file: deposit, about 50% when the work is done, the rest in 3 equal monthly payments (Briostack payment plans charge the same amount each month, Daniel Dec 16); the payment at completion takes the odd dollars." },
@@ -111,6 +115,27 @@
         "steepRoof": 200
       }
     },
+    "attic": {
+      "_doc": "Attic Insulation Replacement (Daniel, Dec 16: Claude's starting numbers, 'use these to start'). Per sq ft of attic floor: vacuum out the old insulation, sanitize and deodorize, blow in new insulation to R-38 (Essential) or R-49 (Complete). Complete also air seals the top plates and openings and puts an insulated cover on the hatch or pull-down stairs.",
+      "minimum": 2500,
+      "rValue": { "essential": 38, "complete": 49 },
+      "rates": { "removal": 1.75, "sanitize": 0.5, "blowInEssential": 1.85, "blowInComplete": 2.35, "airSeal": 1.0, "hatchCover": 395 },
+      "sqftPerDay": 1500
+    },
+    "core": {
+      "_doc": "Core plans a rep can add to a remediation quote (Daniel, Dec 16), 12-month agreement prices from the price sheet (lead-followup/KNOWLEDGE_BASE.md sections 8 and 16). Not part of the remediation price, warranty, credit or payment plan: the plan's first fee covers the first 3 months, then every 4 weeks from month 4. Buy one, get any other 50% off: a customer who already has a plan gets the added price on each; otherwise the priciest one picked is full price and the rest get the added price. Critter: the no-exclusion price when Professional Exclusion is on the quote (Daniel, Dec 16). A plan the customer already has (match, or Catchy Club) isn't offered. TermiteShield over 5,000 sq ft is a custom quote.",
+      "coversAll": ["catchy club"],
+      "plans": {
+        "signature": { "name": "HomeShield - Signature Pest Control", "short": "Signature Pest", "match": ["signature"], "initial": 347, "added": 174, "every4Weeks": 59, "addedEvery4Weeks": 44,
+          "covers": ["Your first 3 treatments, over the first 3 months", "Covers and treats 30+ pests, inside and out", "Free return visits if pests come back between treatments"] },
+        "critter": { "name": "HomeShield - Critter Control", "short": "Critter Control", "match": ["critter", "wildlife / rodent"], "initial": 647, "added": 324, "noExclusion": { "initial": 447, "added": 224 }, "every4Weeks": 49, "addedEvery4Weeks": 34,
+          "covers": ["Inspection, plus full trap and station setup", "7 days of daily visits: remove animals, reset bait, clean traps", "Two-week follow-up visit", "3 months of coverage: free return visits if they come back"] },
+        "termite": { "name": "Carolina TermiteShield", "short": "TermiteShield", "match": ["termite"],
+          "tiers": [{ "maxSqft": 1199, "initial": 697, "added": 349 }, { "maxSqft": 3000, "initial": 797, "added": 399 }, { "maxSqft": 5000, "initial": 897, "added": 449 }],
+          "every4Weeks": 29, "addedEvery4Weeks": 19,
+          "covers": ["Liquid soil treatment around the home", "Termite bait station system, installed", "Retreatment and damage warranty"] }
+      }
+    },
     "text": {
       "options": { "essential": "Essential Protection", "complete": "Complete Protection" },
       "encapsulation": {
@@ -137,6 +162,13 @@
         "gableVents": "Screen the gable vents ({gableVents})",
         "ridgeVent": "Ridge vent guard ({ridgeVentFt} ft)",
         "roof": "Roof safety setup for the {roofName} roof: harnesses and roof anchors"
+      },
+      "attic": {
+        "removal": "Vacuum out the old attic insulation ({sqft} sq ft) and haul it away",
+        "sanitize": "Sanitize and deodorize the attic floor",
+        "blowIn": "Blow in new insulation to R-{rValue} ({sqft} sq ft)",
+        "airSeal": "Air seal the top plates and the wire, pipe and light openings before the new insulation goes in",
+        "hatch": "Insulated, sealed cover for the attic hatch or pull-down stairs"
       }
     }
   }
