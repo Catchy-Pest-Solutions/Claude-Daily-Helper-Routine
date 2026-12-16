@@ -501,3 +501,11 @@ test('freeze results: always a pause for Steve, no cancel steps, freeze markers'
   assert.match(noLen.task.description, /without a length\. Call them/);
   assert.match(noLen.confirmation, /We'll be in touch to confirm the dates/);
 });
+
+test('page script has no ampersand (WordPress rewrites it to &#038; and the script dies)', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'wordpress', 'cancel-page.html'), 'utf8');
+  const script = html.slice(html.indexOf('<script>'), html.indexOf('</script>'));
+  assert.ok(script.length > 1000);
+  const bad = script.split('\n').filter((l) => l.includes(String.fromCharCode(38)));
+  assert.deepStrictEqual(bad, []);
+});
