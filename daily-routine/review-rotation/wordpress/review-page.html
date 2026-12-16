@@ -1,0 +1,108 @@
+<!--
+  Google review rotation page: catchypestsolutions.com/review/
+  Paste into one Custom HTML block on a WordPress page with the slug "review".
+  APPS_SCRIPT_URL below is the live Apps Script web app (Dec 14, 2026).
+
+  Link format (Briostack "Review - ..." notifications): see README.md.
+  The script must never contain an ampersand: WordPress turns it into an
+  HTML entity inside page content and the whole script stops running
+  (Dec 14, 2026: the page sat on "Opening Google..." until this was fixed).
+  The page asks the Apps Script which Business Profile to open and goes
+  there. If the Apps Script doesn't answer in 5 seconds, it picks from
+  FALLBACK itself (same profile as this phone's last visit if within 21
+  days, else one this phone hasn't been sent to). Keep FALLBACK to the
+  active profiles in the Sheet; "from" leaves a profile out before that
+  date (Waynesville is paused until Jan 1, 2027).
+-->
+<div id="cps-review" style="max-width:520px;margin:48px auto;padding:0 20px;text-align:center;font-family:inherit;">
+  <h2 style="margin:0 0 12px;">Thank you for choosing Catchy Pest Solutions!</h2>
+  <p id="cps-review-msg" style="font-size:18px;margin:0 0 24px;">Opening Google so you can leave a quick review&hellip;</p>
+  <a id="cps-review-btn" href="https://catchypestsolutions.com/" style="display:none;padding:14px 28px;background:#2e7d32;color:#fff;border-radius:6px;text-decoration:none;font-size:18px;">Leave a review on Google</a>
+</div>
+<script>
+(function () {
+  var APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbx48hziFYojnWaw2Lua1mQTSMNBUTY9rDNh2NqYvp7rH-UnFrHRaBnYmtIV2B_EqaTS/exec';
+  var REVIEW_URL = 'https://search.google.com/local/writereview?placeid=';
+  var FALLBACK = [
+    { name: 'Arden', placeId: 'ChIJ6RhzYyztWYgRhj284RQefhw' },
+    { name: 'Asheville', placeId: 'ChIJ0ddq3ybmcEIRBxt0WSFQzok' },
+    { name: 'Black Mountain', placeId: 'ChIJW2-eXru8bEkRmL-K5OGauEQ' },
+    { name: 'Hendersonville', placeId: 'ChIJY2qJ9UnDWYgR67cIUDZpqwg' },
+    { name: 'Morganton', placeId: 'ChIJ32QwiY7CYQ8R6KXUMMlWo_E' },
+    { name: 'Waynesville', placeId: 'ChIJ-5DPFHntWYgRPjc9x5kXISY', from: '2027-01-01' }
+  ];
+  var STORE = 'cpsReview';
+  var STICKY_DAYS = 21;
+
+  var q = new URLSearchParams(window.location.search);
+  var c = (q.get('c') || '').replace(/\D/g, '').slice(0, 12);
+  var s = (q.get('s') || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40);
+
+  function load() {
+    try { return JSON.parse(window.localStorage.getItem(STORE) || '{}') || {}; } catch (e) { return {}; }
+  }
+  function save(v) {
+    try { window.localStorage.setItem(STORE, JSON.stringify(v)); } catch (e) {}
+  }
+  var mem = load();
+  if (!/^[A-Za-z0-9]{10,40}$/.test(mem.device || '')) {
+    mem.device = '';
+    var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+    for (var i = 0; i < 20; i++) mem.device += chars.charAt(Math.floor(Math.random() * chars.length));
+    save(mem);
+  }
+  var today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+  FALLBACK = FALLBACK.filter(function (p) { return !p.from || p.from <= today; });
+  var days = function (a, b) { return Math.round((Date.parse(b) - Date.parse(a)) / 86400000); };
+
+  var done = false;
+  function go(url, name) {
+    if (done) return;
+    done = true;
+    var lastName = mem.last ? mem.last.name : '';
+    if (name ? lastName !== name : false) {
+      mem.used = (mem.used || []).filter(function (n) { return n !== name; }).concat([name]);
+      mem.last = { name: name, date: today };
+      save(mem);
+    }
+    var btn = document.getElementById('cps-review-btn');
+    btn.href = url;
+    btn.style.display = 'inline-block';
+    document.getElementById('cps-review-msg').textContent = 'If Google doesn’t open by itself, tap the button below.';
+    window.location.replace(url);
+  }
+
+  function fallback() {
+    if (done) return;
+    var names = FALLBACK.map(function (p) { return p.name; });
+    var pickName = null;
+    if (mem.last) {
+      if (names.indexOf(mem.last.name) >= 0) {
+        if (days(mem.last.date, today) < STICKY_DAYS) pickName = mem.last.name;
+      }
+    }
+    if (!pickName) {
+      var used = mem.used || [];
+      var fresh = names.filter(function (n) { return used.indexOf(n) < 0; });
+      var lastName = mem.last ? mem.last.name : '';
+      if (!fresh.length) { fresh = names.filter(function (n) { return n !== lastName; }); mem.used = []; }
+      pickName = fresh[Math.floor(Math.random() * fresh.length)];
+    }
+    var p = FALLBACK.filter(function (x) { return x.name === pickName; })[0];
+    go(REVIEW_URL + p.placeId, p.name);
+  }
+
+  var timer = setTimeout(fallback, 5000);
+  var AMP = String.fromCharCode(38); // no ampersand in the script (see top)
+  var url = APPS_SCRIPT_URL + '?' + ['action=pick', 's=' + encodeURIComponent(s), 'c=' + encodeURIComponent(c), 'd=' + encodeURIComponent(mem.device)].join(AMP);
+  fetch(url)
+    .then(function (r) { return r.json(); })
+    .then(function (j) {
+      clearTimeout(timer);
+      var ok = j ? (typeof j.url === 'string' ? j.url.indexOf(REVIEW_URL) === 0 : false) : false;
+      if (ok) go(j.url, j.profile);
+      else fallback();
+    })
+    .catch(function () { clearTimeout(timer); fallback(); });
+})();
+</script>

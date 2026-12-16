@@ -19,6 +19,14 @@
 //   send_failed    text and email both failed: link written on the task
 // --dry-run reads everything and builds the text and page data, but saves,
 // sends and writes nothing.
+//
+// start.json always carries the task's `title` and `officeNote` (what the office
+// wrote in the description, minus [AI TASK] notes). The routine reads it on a
+// dry run first (Daniel, Dec 14, 2026) and passes what it asks for:
+//   --sign-company  sign the text, email and confirmation "Catchy Pest Solutions",
+//                   not the first name of whoever created the task
+//   --no-fee        show no early-cancel fee on the page and bill none
+// The note itself always goes to Steve B's results task and Daniel's Slack.
 require('../lead-followup/lib/proxy');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
@@ -43,13 +51,14 @@ function taskIdFromPayload(raw) {
 }
 
 async function main() {
-  const args = parseArgs(process.argv.slice(2), { values: ['payload', 'out', 'task'], flags: ['dry-run'] });
-  if (!args.out || (!args.payload && !args.task)) throw new Error('usage: start.js --payload payload.json --out DIR [--dry-run]');
+  const args = parseArgs(process.argv.slice(2), { values: ['payload', 'out', 'task'], flags: ['dry-run', 'sign-company', 'no-fee'] });
+  if (!args.out || (!args.payload && !args.task)) throw new Error('usage: start.js --payload payload.json --out DIR [--dry-run] [--sign-company] [--no-fee]');
   const dry = !!args['dry-run'];
   const raw = args.payload ? fs.readFileSync(args.payload, 'utf8') : '';
   const taskId = args.task || taskIdFromPayload(raw);
+  let about = {};
   const out = (o) => {
-    const result = { ...o, dryRun: dry, testMode: config.testMode };
+    const result = { ...o, ...about, signCompany: !!args['sign-company'], noFee: !!args['no-fee'], dryRun: dry, testMode: config.testMode };
     fs.writeFileSync(path.join(args.out, 'start.json'), JSON.stringify(result, null, 2));
     console.log(JSON.stringify(result, null, 2));
   };
@@ -58,6 +67,7 @@ async function main() {
   const brio = createBriostack({ apiKey: requireEnv(['BRIOSTACK_API_KEY']).BRIOSTACK_API_KEY });
   const nowMs = Date.now();
   const task = await brio.getTask(taskId).catch((e) => (e.status === 404 ? null : Promise.reject(e)));
+  if (task) about = { title: String(task.title || '').trim(), officeNote: rules.officeNote(task) || null };
   const check = rules.isCancelTask(task, config);
   if (!check.ok) return out({ status: 'skipped', taskId, why: check.why });
 
@@ -91,11 +101,11 @@ async function main() {
 
   const [services, appointments, employees] = [await brio.getServices(customerId), await brio.getAppointments(customerId), await brio.listEmployees()];
   const creator = employees.find((e) => String(e.userName || '').toLowerCase() === String(task.createdBy || '').toLowerCase());
-  const signer = creator && String(creator.employeeId) !== config.claudeEmployeeId ? String(creator.firstName || '').trim() || null : null;
+  const signer = !args['sign-company'] && creator && String(creator.employeeId) !== config.claudeEmployeeId ? String(creator.firstName || '').trim() || null : null;
   const name = [customer.firstName, customer.lastName].map((x) => String(x || '').trim()).filter(Boolean).join(' ');
 
   const token = crypto.randomBytes(12).toString('base64url');
-  const snapshot = rules.buildSnapshot({ token, task, customer, services, appointments, signer, nowMs, config, content });
+  const snapshot = rules.buildSnapshot({ token, task, customer, services, appointments, signer, nowMs, config, content, noFee: !!args['no-fee'] });
   if (!snapshot.page.plans.length) {
     const note = await noteOnTask(`${rules.PREFIX} No active plan to cancel.`, `${name || 'This customer'} has no active plan in Briostack, so no cancel link was sent.`);
     return out({ status: 'no_plans', taskId, customerId, name, note });

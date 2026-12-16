@@ -402,3 +402,36 @@ test('emailOf: only a real-looking address', () => {
   assert.strictEqual(rules.emailOf({ primaryEmail: { address: 'none' } }), null);
   assert.strictEqual(rules.emailOf({}), null);
 });
+
+// ---------- office note on the Cancel Request task (Daniel, Dec 14, 2026) ----------
+
+test('officeNote: what the office wrote, without the [AI TASK] notes', () => {
+  const task = { description: 'sign as catchy pest solutions - no cancel fees.\nRefund settled.\n\n\n[AI TASK] Cancel link sent Mon. Closing this task.' };
+  assert.strictEqual(rules.officeNote(task), 'sign as catchy pest solutions - no cancel fees.\nRefund settled.');
+  assert.strictEqual(rules.officeNote({ description: '[AI TASK] No customer on this task.' }), '');
+  assert.strictEqual(rules.officeNote({}), '');
+});
+
+test('buildSnapshot: noFee waives the $50 on the page; the office note stays off the page', () => {
+  const task = { taskId: 77, description: 'Refund already settled. Do not send any cancel fees.' };
+  assert.strictEqual(snapshot([svc()], { task }).page.plans[0].fee, 50);
+  const snap = snapshot([svc()], { task, noFee: true });
+  assert.strictEqual(snap.page.plans[0].fee, 0);
+  assert.strictEqual(snap.page.plans[0].feeThrough, null);
+  assert.match(snap.office[0].feeReason, /waived by the office/);
+  assert.strictEqual(snap.officeNote, 'Refund already settled. Do not send any cancel fees.');
+  assert.ok(!JSON.stringify(snap.page).includes('Refund'));
+  assert.strictEqual(snapshot([svc()]).officeNote, null);
+});
+
+test('formResults: the office note goes to Steve and Slack; company signature on the confirmation', () => {
+  const snap = snapshot([svc()], { task: { taskId: 77, description: 'Refund already settled.' }, signer: null, noFee: true });
+  const r = rules.formResults({
+    raw: { token: snap.token, serviceId: '501', reason: 'price', offers: ['prepay', 'better'], accepted: null, details: { finalDate: '2026-12-10' } },
+    snapshot: snap, customer, nowMs, config: live,
+  });
+  assert.match(r.task.description, /Office note on the Cancel Request task: "Refund already settled\."/);
+  assert.match(r.slack, /Office note on the task: "Refund already settled\."/);
+  assert.match(r.confirmation, / -Catchy Pest Solutions$/);
+  assert.strictEqual(r.bill.fee, 0);
+});

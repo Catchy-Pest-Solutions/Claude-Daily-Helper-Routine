@@ -35,6 +35,12 @@ Reference docs, read the relevant one before touching an integration:
   by an Apps Script relay; the routine sends the PDF quote, logs it in
   Briostack and books sold jobs). Price book in `remediation-quote/config.json`.
   Routine instructions: `remediation-quote/ROUTINE_PROMPT.md`.
+- `daily-routine/review-rotation/README.md`: Google review rotation. The
+  Briostack "Review - ..." notifications link to
+  catchypestsolutions.com/review/, which spreads customers evenly over the
+  active Business Profiles (no customer twice on one profile, same profile
+  for one visit; Waynesville paused until Jan 1, 2027) from the "Review
+  Rotation" Sheet.
 - `daily-routine/daily-summary/ROUTINE_PROMPT.md`: the daily technician
   route DMs (`daily-summary/tech-route.js`: stops in order, trap counts and
   the inspection findings each tech can post at each stop), office
