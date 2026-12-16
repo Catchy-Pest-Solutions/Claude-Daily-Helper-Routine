@@ -29,7 +29,9 @@ Reference docs, read the relevant one before touching an integration:
   sync in the daily summary, `syncCustomerContact` for other scripts).
 - `daily-routine/cancel-flow/README.md`: the cancel form (Cancel Request
   task -> texted link -> WordPress form with rules-based retention offers ->
-  results task for Steve B). Routine instructions: `cancel-flow/ROUTINE_PROMPT.md`.
+  results task for Steve B), plus the freeze form (pause only, `start.js
+  --freeze`) when the customer only asked to put service on hold. Routine
+  instructions: `cancel-flow/ROUTINE_PROMPT.md`.
 - `daily-routine/remediation-quote/README.md`: the remediation quote app
   (reps quote encapsulation and exclusion on site in a WordPress page backed
   by an Apps Script relay; the routine sends the PDF quote, logs it in

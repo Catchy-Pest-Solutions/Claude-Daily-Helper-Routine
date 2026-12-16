@@ -16,6 +16,7 @@
   "danielSlackUserId": "U09LQDUPQTC",
   "driveFolderName": "AI Cancel Form Links",
   "contextDays": 60,
+  "historyDays": 45,
   "feeAmount": 50,
   "feeStartDate": "2026-06-01",
   "loyaltyPercent": {

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Cancel form, part 2: the customer finished the form (the Apps Script
+// Cancel form, part 2: the customer finished the form (cancel or freeze) (the Apps Script
 // relay forwards { event: "cancel_form_submitted", token, answers }).
 // Creates the results task for Steve B (with the exact final bill on a cancel),
 // writes the damage warranty waiver into a TermiteShield service's instructions when
@@ -26,33 +26,9 @@ const { textablePhone } = require('../src/callReview/systemTasks');
 const cal = require('../src/callReview/calendar');
 const rules = require('./lib/rules');
 const drive = require('./lib/drive');
+const { accountHistory } = require('./lib/history');
 
 const config = JSON.parse(fs.readFileSync(path.join(__dirname, 'config.json'), 'utf8'));
-
-// Recent account history for the AI back-office summary (never shown to the customer).
-async function accountContext(brio, customerId, comms, appointments, services, nowMs) {
-  const since = cal.addDays(cal.toEastern(nowMs).date, -config.contextDays);
-  const recent = comms.filter((c) => String(c.date || '').slice(0, 10) >= since).slice(0, 40);
-  const lines = [`Account history for customer ${customerId}, last ${config.contextDays} days (internal only).`, '', 'Active services:'];
-  for (const s of services.filter((x) => x.statusId === 'CSC_ACTIVE' || x.statusId === 'CSC_PENDING')) {
-    lines.push(`- ${s.serviceCategoryName}: ${s.invoiceScheduledAmount ? `$${s.invoiceScheduledAmount}/invoice` : ''} since ${String(s.createdDate || '').slice(0, 10)}`);
-  }
-  lines.push('', 'Appointments:');
-  const appts = appointments.filter((a) => String(a.appointmentDate || '') >= since).sort((a, b) => String(a.appointmentDate).localeCompare(String(b.appointmentDate)));
-  for (const a of appts) lines.push(`- ${a.appointmentDate} ${a.appointmentTypeName || ''} (${a.statusId || ''})${a.technicianName ? `, ${a.technicianName}` : ''}`);
-  if (!appts.length) lines.push('- none');
-  lines.push('', 'Communications (newest first):');
-  for (const c of recent) {
-    let body = '';
-    try {
-      body = String((await brio.getCommunication(customerId, c.communicationId)).content || '');
-    } catch {}
-    body = body.replace(/\s+/g, ' ').trim().slice(0, 1200);
-    lines.push(`- ${String(c.date || '').slice(0, 16)} ${c.communicationTypeId} by ${c.createdBy || '?'}: ${c.subject || ''}${body ? `\n  ${body}` : ''}`);
-  }
-  if (!recent.length) lines.push('- none');
-  return lines.join('\n');
-}
 
 async function main() {
   const args = parseArgs(process.argv.slice(2), { values: ['payload', 'out'], flags: ['dry-run'] });
@@ -80,10 +56,10 @@ async function main() {
   const serviceId = rules.normalizeSubmission(parsed.answers).serviceId;
   const invoices = /^\d+$/.test(serviceId) ? await brio.listInvoices(`serviceId="${serviceId}"`, 6).catch(() => null) : null;
   const results = rules.formResults({ raw: parsed.answers, snapshot, customer, nowMs, config, appointments, invoices });
-  const base = { taskId: snapshot.taskId, customerId, serviceId: results.plan.serviceId, plan: results.plan.name, outcome: results.outcome, saved: results.saved, bill: results.bill, slack: results.slack };
+  const base = { form: results.form, taskId: snapshot.taskId, customerId, serviceId: results.plan.serviceId, plan: results.plan.name, outcome: results.outcome, saved: results.saved, bill: results.bill, slack: results.slack };
   if (comms.some((c) => String(c.subject || '').includes(results.communication.subject))) return out({ status: 'already_done', ...base });
 
-  fs.writeFileSync(path.join(args.out, 'context.txt'), await accountContext(brio, customerId, comms, appointments, services, nowMs));
+  fs.writeFileSync(path.join(args.out, 'context.txt'), await accountHistory({ brio, customerId, comms, appointments, services, nowMs, days: config.contextDays }));
   fs.writeFileSync(path.join(args.out, 'task.txt'), `${results.task.title}\n\n${results.task.description}\n`);
   if (dry) return out({ status: 'done', ...base, resultsTaskId: null, task: results.task, confirmation: { text: results.confirmation, result: 'not sent (dry run)' } });
 
@@ -127,7 +103,7 @@ async function main() {
   let original = 'already closed';
   const task = await brio.getTask(snapshot.taskId).catch(() => null);
   if (task && task.statusId !== rules.DONE) {
-    const note = `${rules.PREFIX} Customer finished the cancel form ${cal.formatDay(nowMs)} ${cal.formatTime(nowMs)}: ${results.outcome} (${results.plan.name}).${resultsTaskId ? ` Next steps are on task ${resultsTaskId}.` : ''}`;
+    const note = `${rules.PREFIX} Customer finished the ${results.form.toLowerCase()} ${cal.formatDay(nowMs)} ${cal.formatTime(nowMs)}: ${results.outcome} (${results.plan.name}).${resultsTaskId ? ` Next steps are on task ${resultsTaskId}.` : ''}`;
     await brio.updateTask(snapshot.taskId, { statusId: rules.DONE, description: `${task.description || task.title || ''}\n\n${note}`.trim() });
     original = 'closed';
   } else if (!task) original = 'not found';
