@@ -375,8 +375,11 @@ function staffName(ext, config) {
 // can be a voicemail greeting, so it reads "called them", not "talked".
 // For a service added to an existing account with no call, the service's
 // primary sales rep (salesRepName, an office first name) signs last.
-function pickSigner({ main, mainStaff, calls = [], voicemails = [], createdBy, salesRepName = null }, config) {
+function pickSigner({ main, mainStaff, written = null, calls = [], voicemails = [], createdBy, salesRepName = null }, config) {
   if (mainStaff) return { name: mainStaff, reason: main?.direction === 'outbound' ? 'called them (main call)' : 'took their call (main call)' };
+  // No call, but they texted or emailed back and forth with someone at the
+  // office (Daniel, Dec 16): that person signs.
+  if (written?.staff) return { name: written.staff, reason: `${written.channel === 'email' ? 'emailed' : written.channel === 'text' ? 'texted' : 'texted and emailed'} with them` };
   const latest = (list) => [...list].sort((a, b) => b.at - a.at)[0];
   const callback = latest(calls.filter((c) => c.direction === 'outbound' && staffName(c.agent, config)).map((c) => ({ at: c.startMs, name: staffName(c.agent, config) })));
   if (callback) return { name: callback.name, reason: 'called them back' };
@@ -425,6 +428,47 @@ function noteText(content, max = 1500) {
 
 const stamp = (ms) => `${cal.formatDay(ms)} ${cal.formatTime(ms)}`;
 
+// An office first name ("Daniel") from a Briostack username ("DanielWilde")
+// or an email From name ("Shelley at Catchy Pest Solutions"). Only office
+// staff (config.staff) count: a tech's text isn't the office's conversation.
+function officeStaffFromLabel(label, config) {
+  const l = String(label || '').toLowerCase().replace(/[^a-z]/g, '');
+  if (!l) return null;
+  const hit = Object.values(config.staff).find((x) => l.startsWith(String(x.name).toLowerCase()));
+  return hit ? hit.name : null;
+}
+
+// A written conversation (Daniel, Dec 16): the customer texted or emailed
+// us AND someone at the office texted or emailed them, in the history
+// window. Existing customers often add a plan this way with no phone call.
+// Returns { channel: 'text'|'email'|'text and email', staff, lastFromCustomer,
+// lastFromOffice } (staff = the office person who last wrote to them, or
+// null when it can't be told) or null.
+function writtenConversation(notes, config) {
+  const msgs = notes.filter((n) => n.type === 'text' || n.type === 'email');
+  const fromCustomer = msgs.filter((n) => n.inbound);
+  const fromOffice = msgs.filter((n) => !n.inbound && n.by && n.by !== 'system');
+  if (!fromCustomer.length || !fromOffice.length) return null;
+  const types = new Set([...fromCustomer, ...fromOffice].map((n) => n.type));
+  const named = fromOffice.map((n) => ({ at: n.at, name: officeStaffFromLabel(n.by, config) || (n.type === 'email' ? officeStaffFromLabel(signatureName(n.text), config) : null) })).filter((x) => x.name);
+  const latest = (list) => Math.max(...list.map((n) => n.at || 0));
+  return {
+    channel: types.size > 1 ? 'text and email' : [...types][0],
+    staff: named.length ? named.sort((a, b) => b.at - a.at)[0].name : null,
+    lastFromCustomer: cal.easternIso(latest(fromCustomer)),
+    lastFromOffice: cal.easternIso(latest(fromOffice)),
+  };
+}
+
+// The sign-off line of an email ("Thanks,\nShelley\nCatchy Pest ..."): the
+// first short line after a closing word, or null.
+function signatureName(text) {
+  const lines = String(text || '').split('\n').map((x) => x.trim()).filter(Boolean);
+  const i = lines.findIndex((x) => /^(thanks|thank you|best|regards|sincerely|cheers|-|—)[,!.]?\s*$/i.test(x));
+  const line = i >= 0 ? lines[i + 1] : null;
+  return line && line.length <= 30 ? line : null;
+}
+
 // The transcript file: everything we know about this customer from the last
 // day, oldest first so the newest is last. Calls (with transcripts),
 // voicemails, entries the office logged on the Communications tab, texts the
@@ -441,8 +485,9 @@ function historyText({ calls, mainId, transcripts, voicemails = [], notes = [], 
     events.push({ at: v.at, text: `=== ${stamp(v.at)}: voicemail they left${v.mailbox ? ` for ${v.mailbox}` : ''} ===\n${v.transcription || '(no transcription)'}` });
   }
   for (const n of notes) {
-    const who = n.inbound ? 'text from the customer' : n.type === 'note' ? `note logged by ${n.by}` : `${n.type} ${n.by} sent`;
-    events.push({ at: n.at, text: `=== ${stamp(n.at)}: ${who} (Briostack Communications) ===\n${n.subject ? `${n.subject}\n` : ''}${n.text}` });
+    const who = n.inbound ? `${n.type === 'email' ? 'email' : 'text'} from the customer` : n.type === 'note' ? `note logged by ${n.by}` : `${n.type} ${n.by} sent`;
+    const where = n.source === 'gmail' ? 'office@ email' : 'Briostack Communications';
+    events.push({ at: n.at, text: `=== ${stamp(n.at)}: ${who} (${where}) ===\n${n.subject ? `${n.subject}\n` : ''}${n.text}` });
   }
   const sorted = events.sort((a, b) => a.at - b.at).map((e) => e.text);
   const taskText = tasks.map((x) => `=== Open Briostack task: ${x.title} ===\n${x.description || '(no description)'}`);
@@ -479,4 +524,7 @@ module.exports = {
   historyText,
   noteText,
   staffName,
+  officeStaffFromLabel,
+  writtenConversation,
+  signatureName,
 };

@@ -27,6 +27,7 @@ const { loadConfig, parseArgs, requireEnv } = require('./lib/env');
 const { createBriostack, parseAtsCommunication } = require('./lib/briostack');
 const google = require('./lib/google');
 const { parseVoicemailEmail, voicemailQuery, subjectPhone } = require('./lib/voicemail');
+const { emailQuery, parseThreadEmail } = require('./lib/emailThread');
 const lead = require('./lib/lead');
 const { schedule } = require('./lib/schedule');
 const cal = require('../src/callReview/calendar');
@@ -167,7 +168,16 @@ async function main() {
     // a weekend or holiday): missed calls and unanswered callbacks too. Only
     // real conversations get transcripts.
     const windowStart = lead.historyStart(createdMs, t.historyHours || 24);
-    const legs = await ats.searchCalls(windowStart, nowMs + MIN);
+    // An ATS outage (Dec 16: "ATS auth failed: 502") doesn't stop the run:
+    // the calls are unknown this check (atsError), everything else is still
+    // gathered, and the status stays waiting so the next check tries again.
+    let atsError = null;
+    let legs = [];
+    try {
+      legs = await ats.searchCalls(windowStart, nowMs + MIN);
+    } catch (err) {
+      atsError = String(err.message || err).slice(0, 160);
+    }
     const allCalls = groupCalls(legs)
       .map((c) => classifyCall(c, officeConfig))
       .filter((c) => c.direction !== 'internal' && info.phones10.includes(c.phone) && c.startMs <= nowMs);
@@ -204,7 +214,7 @@ async function main() {
       if (!transcripts.has(c.id) && state.feed[c.id]) transcripts.set(c.id, { ...state.feed[c.id], source: 'ats' });
     }
     const missing = calls.filter((c) => !transcripts.has(c.id));
-    if (missing.length) {
+    if (missing.length && !atsError) try {
       // The feed's call_time can be a little before the call's first leg.
       const earliest = Math.min(...missing.map((c) => c.startMs)) - 15 * MIN;
       let rows;
@@ -224,6 +234,8 @@ async function main() {
         state.feed[row.cdr_id] = { summary: row.summary || '', transcription: row.transcription || '', ext: null };
         transcripts.set(row.cdr_id, { ...state.feed[row.cdr_id], source: 'ats' });
       }
+    } catch (err) {
+      atsError = String(err.message || err).slice(0, 160);
     }
 
     // Voicemails they left (ATS emails a transcription to office@), entries
@@ -258,9 +270,29 @@ async function main() {
         type: m.communicationTypeId === 'SMS' ? 'text' : m.communicationTypeId === 'EMAIL_COMMUNICATION' ? 'email' : 'note',
         subject: inbound ? '' : String(m.subject || '').trim(),
         text: lead.noteText(d?.content),
+        source: 'briostack',
       };
     }
-    const notes = Object.values(state.notes).filter((n) => !(n.at < notesStart)).sort((a, b) => a.at - b.at);
+    // Emails with the customer in the office@ inbox (Daniel, Dec 16): an
+    // existing customer often adds a plan over email with no call. Each is
+    // downloaded once. If Gmail can't be read, emailError says why.
+    state.emails = state.emails || {};
+    let emailError = null;
+    if (info.email) {
+      try {
+        for (const id of await google.listMessages(emailQuery(info.email, notesStart), 40, { includeSpamTrash: true })) {
+          if (!state.emails[id]) state.emails[id] = parseThreadEmail(await google.getMessage(id), info.email);
+        }
+      } catch (err) {
+        emailError = String(err.message || err).slice(0, 160);
+      }
+    }
+    const notes = [...Object.values(state.notes), ...Object.values(state.emails)]
+      .filter((n) => !(n.at < notesStart) && !(n.at > nowMs))
+      .sort((a, b) => a.at - b.at);
+    // They texted or emailed back and forth with the office: that exchange is
+    // the conversation when there's no call.
+    const written = lead.writtenConversation(notes, officeConfig);
 
     // The list is re-read each check (a task can be added after the record);
     // each task's description is fetched once.
@@ -277,8 +309,9 @@ async function main() {
 
     // What we're still waiting for.
     const waitingFor = [];
-    if (!main) waitingFor.push('a call with this phone number');
-    else if (!transcripts.has(main.id)) waitingFor.push('the call transcript');
+    if (atsError) waitingFor.push(`the ATS phone system (${atsError})`);
+    else if (!main && !written) waitingFor.push('a call with this phone number');
+    else if (main && !transcripts.has(main.id)) waitingFor.push('the call transcript');
     for (const c of recent) {
       if (main && c.id !== main.id && !transcripts.has(c.id) && nowMs - c.endMs < OTHER_CALL_WAIT_MS) waitingFor.push(`the transcript of the ${cal.formatTime(c.startMs)} call`);
     }
@@ -314,11 +347,14 @@ async function main() {
       voicemails: voicemails.map((v) => ({ at: cal.easternIso(v.at), mailbox: v.mailbox, staff: lead.staffName(v.mailboxExt, officeConfig), transcription: v.transcription })),
       notes: notes.map((n) => ({ at: cal.easternIso(n.at), from: n.inbound ? 'customer' : n.by, type: n.type, subject: n.subject, text: n.text })),
       tasks: state.tasks,
+      written,
+      ...(atsError ? { atsError } : {}),
       ...(voicemailError ? { voicemailError } : {}),
+      ...(emailError ? { emailError } : {}),
       transcript,
       createdBy,
       commission: lead.commissionEstimate({ services: svc.services, createdBy }, payrollConfig),
-      signer: lead.pickSigner({ main, mainStaff: staff, calls: allCalls, voicemails, createdBy, salesRepName: officeName(svc.services.find((x) => x.serviceId === triggerServiceId)?.salesRep || svc.services[0]?.salesRep) }, officeConfig),
+      signer: lead.pickSigner({ main, mainStaff: staff, written, calls: allCalls, voicemails, createdBy, salesRepName: officeName(svc.services.find((x) => x.serviceId === triggerServiceId)?.salesRep || svc.services[0]?.salesRep) }, officeConfig),
       schedule: (({ textSendAt, closeDays }) => ({ textSendAt, closeDays }))(
         schedule(Date.now(), { createdByStaff: Boolean(createdBy?.person), quiet: config.textQuietHours }),
       ),
@@ -331,7 +367,9 @@ async function main() {
       data.waitingFor.push('a phone number or email');
       return { status: 'waiting', data };
     }
-    if (!main && nowMs - createdMs >= t.noCallAfterMinutes * MIN) return { status: 'no_call', data };
+    // A written conversation stands in for the call; with ATS down, whether
+    // there was a call is unknown, so keep waiting instead.
+    if (!main && !written && !atsError && nowMs - createdMs >= t.noCallAfterMinutes * MIN) return { status: 'no_call', data };
     if (waitingFor.length) return { status: 'waiting', data };
     return { status: 'ready', data };
   }
