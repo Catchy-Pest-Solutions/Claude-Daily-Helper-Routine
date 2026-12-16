@@ -20,6 +20,9 @@
 //     (roof "steep" from an older page = a steep shingle roof)
 //   attic: { on, sqft (attic floor), removeOld (bool, default true),
 //     sanitize (bool, default true) }
+//   bat: { on, tubes, nestingSites, atticSqft (for Complete's attic
+//     cleanup; not needed when attic is quoted too) }. Needs exclusion on:
+//     a bat job is always the whole-home exclusion, in both options.
 //   core: { signature, critter, termite (bools: core plans to add),
 //     homeSqft (for TermiteShield) }
 // book: config.json "pricing".
@@ -132,7 +135,8 @@
 
   // ---------- exclusion ----------
 
-  function exclusion(x, book, encapsulationOn) {
+  // wholeHome (bat jobs): both options seal from the foundation to the roof.
+  function exclusion(x, book, encapsulationOn, wholeHome) {
     var r = book.exclusion.rates;
     var t = book.text.exclusion;
     var perimeter = 2 * (num(x.length) + num(x.width));
@@ -174,11 +178,12 @@
     if (roofPay) complete.push(line(S, 'roof', roofPay, fill(t.roof, vars)));
 
     var big = perimeter > 220 ? 1 : 0;
+    var completeDays = 1 + big + (storyFactor > 1 ? 1 : 0);
     return {
       errors: errors,
-      metrics: { perimeterFt: Math.round(perimeter), stories: String(x.stories || '1'), condition: x.condition || 'standard', roof: roof, steepRoof: steep },
-      essential: finishScope(essential, book.exclusion.minimum, book.roundTo, 1 + big),
-      complete: finishScope(complete, book.exclusion.minimum, book.roundTo, 1 + big + (storyFactor > 1 ? 1 : 0)),
+      metrics: { perimeterFt: Math.round(perimeter), stories: String(x.stories || '1'), condition: x.condition || 'standard', roof: roof, steepRoof: steep, wholeHome: wholeHome ? true : false },
+      essential: wholeHome ? finishScope(complete.slice(), book.exclusion.minimum, book.roundTo, completeDays) : finishScope(essential, book.exclusion.minimum, book.roundTo, 1 + big),
+      complete: finishScope(complete, book.exclusion.minimum, book.roundTo, completeDays),
     };
   }
 
@@ -209,6 +214,48 @@
       metrics: { sqft: sqft, removeOld: removeOld, sanitize: sanitize, rValue: book.attic.rValue },
       essential: finishScope(build('essential'), book.attic.minimum, book.roundTo, days),
       complete: finishScope(build('complete'), book.attic.minimum, book.roundTo, Math.max(1, Math.ceil((sqft * 1.5) / book.attic.sqftPerDay))),
+    };
+  }
+
+  // ---------- bat remediation ----------
+
+  // The bat work on top of the whole-home exclusion: tubes, nesting sites
+  // (always cleaned and sanitized) and the return visit; Complete also
+  // cleans out the attic (unless the attic insulation scope is quoted too,
+  // which does that work).
+  function bat(b, book, atticOn) {
+    var r = book.bat.rates;
+    var ar = book.attic.rates;
+    var t = book.text.bat;
+    var tubes = whole(b.tubes);
+    var nests = whole(b.nestingSites);
+    var sqft = whole(b.atticSqft);
+    var errors = [];
+    if (!tubes) errors.push('Bats: enter how many one-way tubes (the spots the bats use).');
+    if (!nests) errors.push('Bats: enter how many nesting sites to clean out (at least 1).');
+    if (!atticOn) {
+      if (!sqft) errors.push('Bats: enter the attic floor size (Complete cleans out the attic).');
+    }
+    var vars = { tubes: tubes, nestingSites: nests, sqft: sqft, rValue: book.bat.rValue };
+    var S = 'bat';
+    var essential = [
+      line(S, 'tubes', tubes * r.tube, fill(t.tubes, vars)),
+      line(S, 'nests', nests * r.nestingSite, fill(t.nests, vars)),
+      line(S, 'returnVisit', r.returnVisit, t.returnVisit),
+    ];
+    var complete = essential.slice();
+    var atticDays = 0;
+    if (!atticOn) {
+      complete.push(line(S, 'guanoRemoval', sqft * ar.removal, fill(t.guanoRemoval, vars)));
+      complete.push(line(S, 'atticSanitize', sqft * ar.sanitize, t.atticSanitize));
+      complete.push(line(S, 'batBlowIn', sqft * ar.blowInComplete, fill(t.batBlowIn, vars)));
+      atticDays = Math.max(1, Math.ceil(sqft / book.attic.sqftPerDay));
+    }
+    return {
+      errors: errors,
+      metrics: { tubes: tubes, nestingSites: nests, atticSqft: atticOn ? 0 : sqft, atticCleanup: !atticOn, returnAfterDays: book.bat.returnAfterDays },
+      essential: finishScope(essential, book.bat.minimum, book.roundTo, 1),
+      complete: finishScope(complete, book.bat.minimum, book.roundTo, 1 + atticDays),
     };
   }
 
@@ -340,14 +387,18 @@
   // (scopes: the rep's allowed scopes; anything else is ignored).
   function quote(inputs, book, opts) {
     opts = opts || {};
-    var allowed = opts.scopes || ['encapsulation', 'exclusion', 'attic'];
+    var allowed = opts.scopes || ['encapsulation', 'exclusion', 'bat', 'attic'];
     var on = function (s) {
       return both(inputs[s] ? inputs[s].on : false, allowed.indexOf(s) >= 0);
     };
     var parts = {};
     var errors = [];
     if (on('encapsulation')) parts.encapsulation = encapsulation(inputs.encapsulation, book);
-    if (on('exclusion')) parts.exclusion = exclusion(inputs.exclusion, book, on('encapsulation'));
+    if (on('exclusion')) parts.exclusion = exclusion(inputs.exclusion, book, on('encapsulation'), on('bat'));
+    if (on('bat')) {
+      parts.bat = bat(inputs.bat, book, on('attic'));
+      if (!on('exclusion')) errors.push('Bats: a bat job always includes the whole-home exclusion. Fill in Professional Exclusion too.');
+    }
     if (on('attic')) parts.attic = attic(inputs.attic, book);
     var scopes = Object.keys(parts);
     scopes.forEach(function (s) {
@@ -400,5 +451,5 @@
     return '$' + s;
   }
 
-  return { quote: quote, encapsulation: encapsulation, exclusion: exclusion, attic: attic, corePlans: corePlans, warrantyFor: warrantyFor, creditFor: creditFor, paymentsFor: paymentsFor, dollars: dollars, OPTIONS: OPTIONS };
+  return { quote: quote, encapsulation: encapsulation, exclusion: exclusion, attic: attic, bat: bat, corePlans: corePlans, warrantyFor: warrantyFor, creditFor: creditFor, paymentsFor: paymentsFor, dollars: dollars, OPTIONS: OPTIONS };
 });

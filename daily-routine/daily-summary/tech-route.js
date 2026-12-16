@@ -214,7 +214,7 @@ function soldRecordFor(records, serviceId) {
 // A remediation crew day's work order as DM text, split under MAX_CHARS
 // at line breaks.
 function workOrderTexts(record, customer) {
-  const body = rqScope.workOrder(record, record.sold.option, record.sold.plan, { soldDate: record.sold.date, soldBy: record.sold.by });
+  const body = rqScope.workOrder(record, record.sold.option, record.sold.plan, { soldDate: record.sold.date, soldBy: record.sold.by, start: record.sold.start, pupSeason: RQ_CONFIG.pricing.bat?.pupSeason });
   const head = `🧰 Crew work order: ${customer} (${record.customer.address || ''})`;
   const texts = [];
   let cur = head;

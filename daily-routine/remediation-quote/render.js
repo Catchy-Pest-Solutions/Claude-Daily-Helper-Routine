@@ -44,20 +44,26 @@ const SHORT = {
   hatch: 'Insulated attic hatch cover',
   gableVents: 'Gable vents screened',
   ridgeVent: 'Ridge vent guard',
+  tubes: 'One-way bat tubes',
+  nests: 'Nesting sites cleaned and sanitized',
+  returnVisit: 'Return visit: tubes down, spots sealed',
+  guanoRemoval: 'Guano-soiled attic insulation removed',
+  atticSanitize: 'Whole attic sanitized',
 };
-const SCOPE_NAMES = { encapsulation: 'Crawl space encapsulation', exclusion: 'Exclusion (keeping animals out)', attic: 'Attic insulation replacement' };
-const HEAD_WORDS = { encapsulation: 'crawl space encapsulation', exclusion: 'exclusion', attic: 'attic insulation' };
+const SCOPE_NAMES = { encapsulation: 'Crawl space encapsulation', exclusion: 'Exclusion (keeping animals out)', bat: 'Bat removal', attic: 'Attic insulation replacement' };
+const HEAD_WORDS = { encapsulation: 'crawl space encapsulation', exclusion: 'exclusion', bat: 'bat removal and exclusion', attic: 'attic insulation' };
 
 function headline(record) {
-  const s = record.scopes;
+  // A bat job's exclusion is part of "bat removal and exclusion".
+  const s = record.scopes.filter((x) => !(x === 'exclusion' && record.scopes.includes('bat')));
   if (s.length === 1 && s[0] === 'exclusion') return 'Your home exclusion quote';
-  const w = s.map((x) => (s.length > 1 ? HEAD_WORDS[x].replace('crawl space ', '') : HEAD_WORDS[x]));
+  const w = s.map((x) => (s.length > 1 ? HEAD_WORDS[x].replace('crawl space ', '').replace(' and exclusion', '') : HEAD_WORDS[x]));
   return `Your ${w.length > 1 ? `${w.slice(0, -1).join(', ')} and ${w[w.length - 1]}` : w[0]} quote`;
 }
 
 // A card's short name; blown-in insulation names its R-value.
 function shortName(l) {
-  if (l.key === 'blowIn') return `New blown-in insulation, ${(String(l.text).match(/R-\d+/) || [''])[0]}`.replace(/, $/, '');
+  if (l.key === 'blowIn' || l.key === 'batBlowIn') return `New blown-in insulation, ${(String(l.text).match(/R-\d+/) || [''])[0]}`.replace(/, $/, '');
   return SHORT[l.key] || l.text;
 }
 
@@ -118,6 +124,23 @@ function pdfModel(record, words, config, { photoFile, photoSize = () => null, si
     return e && e.text !== l.text ? (String(e.text).match(/R-\d+/) || ['Basic'])[0] : null;
   };
   const extras = complete.lines.filter((l) => l.text && !inEssential.has(keyOf(l)));
+  // A card holds about 12 lines next to a 3-line summary; the rest are on the side-by-side page.
+  const MAX_HIGHLIGHTS = 12;
+  // Over that, the longest service's smallest lines give way first, so
+  // every service keeps its main lines on the card.
+  const cardList = (o) => {
+    let rows = o.key === 'complete' ? extras : o.lines.filter((l) => l.text);
+    const total = rows.length;
+    if (total <= MAX_HIGHLIGHTS) return { highlights: rows.map(shortName), more: null };
+    while (rows.length > MAX_HIGHLIGHTS - 1) {
+      const count = {};
+      for (const l of rows) count[l.scope] = (count[l.scope] || 0) + 1;
+      const big = Object.keys(count).sort((x, y) => count[y] - count[x])[0];
+      const cheapest = rows.filter((l) => l.scope === big).sort((x, y) => x.amount - y.amount)[0];
+      rows = rows.filter((l) => l !== cheapest);
+    }
+    return { highlights: rows.map(shortName), more: `${total - rows.length} more, all listed side by side on the next page` };
+  };
   const options = [complete, essential].map((o) => ({
     name: o.name,
     rec: o.key === 'complete',
@@ -125,7 +148,7 @@ function pdfModel(record, words, config, { photoFile, photoSize = () => null, si
     years: o.warranty.years,
     credit: o.credit ? $(o.credit) : null,
     plusLabel: o.key === 'complete' ? 'Everything in Essential, plus:' : null,
-    highlights: (o.key === 'complete' ? extras : o.lines.filter((l) => l.text)).map(shortName),
+    ...cardList(o),
     payments: o.payments.map((p) => ({ label: p.label, deposit: p.deposit ? $(p.deposit) : null, rest: paymentText(p) })),
   }));
   const compare = [];
@@ -159,6 +182,7 @@ function pdfModel(record, words, config, { photoFile, photoSize = () => null, si
     options,
     compare,
     compactTable: compare.length > 18,
+    tighterTable: compare.length > 28,
     essentialTotal: $(essential.total),
     completeTotal: $(complete.total),
     depositNote: deposits ? `A 25% deposit gets you on the schedule (jobs of $1,000 or more). ${startNote ? `Our ${startNote}; reserve your spot now.` : 'We schedule your crew as soon as it is in.'}` : null,
@@ -171,7 +195,13 @@ function pdfModel(record, words, config, { photoFile, photoSize = () => null, si
     hasEncapsulation: record.scopes.includes('encapsulation'),
     hasExclusion: record.scopes.includes('exclusion'),
     hasAttic: record.scopes.includes('attic'),
+    hasBat: record.scopes.includes('bat'),
     corePlans: planCards(record.core?.plans || []),
+    // What each service does and doesn't include (config.scopeOfWork).
+    scopeServices: record.scopes.map((sc) => config.scopeOfWork.services[sc]).filter(Boolean),
+    scopeGeneral: config.scopeOfWork.general,
+    termsUrl: config.scopeOfWork.termsUrl,
+    termsText: config.scopeOfWork.termsText,
     startNote,
     plural: days > 1,
     officePhone: config.officePhone,
@@ -217,6 +247,7 @@ function signedModel(record, config, signatureFile) {
     signatureUrl: `file://${signatureFile}`,
     repName: record.rep.name,
     sellerName: seller.name,
+    termsText: config.scopeOfWork.termsText,
     sellerAddress: `${seller.street}, ${seller.city}, ${seller.state} ${seller.zip}`,
     copies: [{ copy: 'Keep this copy' }, { copy: 'Copy to send if you cancel' }],
   };

@@ -60,10 +60,10 @@ var LINKS_FILE = 'rep-links.json';
 
 // Keep in step with config.json "reps" (a test checks).
 var REPS = {
-  joey: { id: 'joey', name: 'Joey J', first: 'Joey', employeeId: '19570', scopes: ['encapsulation', 'exclusion', 'attic'] },
+  joey: { id: 'joey', name: 'Joey J', first: 'Joey', employeeId: '19570', scopes: ['encapsulation', 'exclusion', 'bat', 'attic'] },
   steve: { id: 'steve', name: 'Steve H', first: 'Steve', employeeId: '17047', scopes: ['encapsulation', 'attic'] },
-  aaron: { id: 'aaron', name: 'Aaron W', first: 'Aaron', employeeId: '15783', scopes: ['encapsulation', 'exclusion', 'attic'] },
-  daniel: { id: 'daniel', name: 'Daniel W', first: 'Daniel', employeeId: '12883', scopes: ['encapsulation', 'exclusion', 'attic'], seesAllStops: true },
+  aaron: { id: 'aaron', name: 'Aaron W', first: 'Aaron', employeeId: '15783', scopes: ['encapsulation', 'exclusion', 'bat', 'attic'] },
+  daniel: { id: 'daniel', name: 'Daniel W', first: 'Daniel', employeeId: '12883', scopes: ['encapsulation', 'exclusion', 'bat', 'attic'], seesAllStops: true },
 };
 
 // ---------- entry points ----------

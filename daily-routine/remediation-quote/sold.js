@@ -133,7 +133,7 @@ async function main() {
   }
 
   const sig = record.accepted?.option === event.option ? record.accepted.signature : null;
-  const line = `SOLD: ${record.customer.name} (#${record.customer.customerId}) took ${plan.option.name} for ${$(plan.option.total)}, ${plan.plan.label.toLowerCase()}. ${plan.deposit ? `Deposit ${$(plan.deposit)} before scheduling. ` : ''}${plan.days} crew day(s) unassigned from ${plan.start}.${planKeys.length ? ` Also adding ${scope.soldPlans(record).map((p) => `${p.short} (${$(p.initial)} + ${$(p.every4Weeks)}/4 wk)`).join(', ')}: the office sets ${planKeys.length > 1 ? 'them' : 'it'} up.` : ''}`;
+  const line = `SOLD: ${record.customer.name} (#${record.customer.customerId}) took ${plan.option.name} for ${$(plan.option.total)}, ${plan.plan.label.toLowerCase()}. ${plan.deposit ? `Deposit ${$(plan.deposit)} before scheduling. ` : ''}${plan.days} crew day(s) unassigned from ${plan.start}.${plan.batVisits?.length ? ` Bat ${plan.batVisits.map((v) => `${v.visit.replace('bat ', '')} visit ${v.date}`).join(', ')}.` : ''}${planKeys.length ? ` Also adding ${scope.soldPlans(record).map((p) => `${p.short} (${$(p.initial)} + ${$(p.every4Weeks)}/4 wk)`).join(', ')}: the office sets ${planKeys.length > 1 ? 'them' : 'it'} up.` : ''}`;
   const next = sig ? `Signed on site by ${sig.name}: nothing else to send.` : 'The office sends the agreement for e-signature (it\'s in their task).';
   const dms = config.testMode
     ? [{ to: config.danielSlackUserId, text: `TEST (live, this goes to ${record.rep.name} and you):\n${line}\n${next}` }]

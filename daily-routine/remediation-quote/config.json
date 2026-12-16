@@ -30,19 +30,56 @@
     "regularTypeId": "13024",
     "reserviceTypeId": "13025",
     "_jobsFrom": "Earliest day a sold job's appointments are created on (unassigned; the office drags them onto the schedule). Encapsulation jobs start March 1, 2027; exclusion jobs Jan 1, 2027 (Daniel, Dec 15).",
-    "jobsFrom": { "encapsulation": "2027-03-01", "exclusion": "2027-01-04", "attic": "2027-01-04" },
+    "jobsFrom": { "encapsulation": "2027-03-01", "exclusion": "2027-01-04", "attic": "2027-01-04", "bat": "2027-01-04" },
     "jobDayHours": 8,
+    "_batVisits": "Bat jobs (Daniel, Dec 17): a return visit about 2 weeks after the last crew day takes the tubes down and seals those spots. A job that starts May through July (young bats can't fly) gets a tube visit on the first business day from August 1 and the return visit 2 weeks after that. Both are $0 Initial appointments of batVisitHours, unassigned like the crew days.",
+    "batVisitHours": 2,
     "officeTask": { "employeeId": null, "_employeeId": "Unassigned: any office staff can do it (Daniel, Dec 16). Test mode assigns it to Daniel.", "taskTypeId": "BID_FOLLOWUP", "testEmployeeId": "12883" }
   },
 
   "reps": [
-    { "id": "joey", "name": "Joey J", "first": "Joey", "fullName": "Joey Jargo", "employeeId": "19570", "slack": "U0C6QBF7491", "scopes": ["encapsulation", "exclusion", "attic"] },
+    { "id": "joey", "name": "Joey J", "first": "Joey", "fullName": "Joey Jargo", "employeeId": "19570", "slack": "U0C6QBF7491", "scopes": ["encapsulation", "exclusion", "bat", "attic"] },
     { "id": "steve", "name": "Steve H", "first": "Steve", "fullName": "Steve Hayden", "employeeId": "17047", "slack": "U0A6N1FUYG3", "scopes": ["encapsulation", "attic"] },
-    { "id": "aaron", "name": "Aaron W", "first": "Aaron", "fullName": "Aaron White", "employeeId": "15783", "slack": "U09NRTFNAG2", "scopes": ["encapsulation", "exclusion", "attic"] },
-    { "id": "daniel", "name": "Daniel W", "first": "Daniel", "fullName": "Daniel Wilde", "employeeId": "12883", "slack": "U09LQDUPQTC", "scopes": ["encapsulation", "exclusion", "attic"], "seesAllStops": true }
+    { "id": "aaron", "name": "Aaron W", "first": "Aaron", "fullName": "Aaron White", "employeeId": "15783", "slack": "U09NRTFNAG2", "scopes": ["encapsulation", "exclusion", "bat", "attic"] },
+    { "id": "daniel", "name": "Daniel W", "first": "Daniel", "fullName": "Daniel Wilde", "employeeId": "12883", "slack": "U09LQDUPQTC", "scopes": ["encapsulation", "exclusion", "bat", "attic"], "seesAllStops": true }
   ],
 
-  "_checklist": "Step 2 in the rep app, by service (Daniel, Dec 16): area is the section (encapsulation, exclusion, attic, core). scope is the quote the problem supports; plan (core items) is the core plan it points to. coveredBy: the customer's active plan already covers it (Catchy Club covers Signature, Critter and Termite).",
+  "_scopeOfWork": "The quote PDF's 'What our work covers, and what it doesn't' page (Daniel, Dec 17: make clear what each service doesn't include, to protect the business and build trust; link the website's terms). One box per service quoted, then the general list, which matches the Terms and Conditions page (Service Exclusions and Non Construction/Repair Representation; Scope of Services and No Guarantee). Edit the wording here; have an attorney read it before launch.",
+  "scopeOfWork": {
+    "termsUrl": "https://catchypestsolutions.com/terms-and-conditions/",
+    "termsText": "catchypestsolutions.com/terms-and-conditions",
+    "services": {
+      "encapsulation": {
+        "name": "Crawl space encapsulation",
+        "does": "Seals the crawl space floor and walls with a vapor barrier and keeps the air dry with a dehumidifier, for a sealed, dry crawl space that's hard for pests to live in.",
+        "doesNot": "Repair or replace joists, sill plates, subfloor or any other wood; fix plumbing leaks, gutters, grading or drainage outside the home; work on ducts, HVAC equipment or wiring (the dehumidifier plugs into an existing outlet; a new outlet or circuit is an electrician's job); or test for, remove or certify the removal of mold. The wood treatment is a preventive treatment, not mold remediation."
+      },
+      "exclusion": {
+        "name": "Exclusion",
+        "does": "Seals the gaps and openings animals use to get in, with hardware cloth, copper mesh, metal flashing, vent guards and sealant.",
+        "doesNot": "Trap or remove animals already inside (that's Critter Control, or our bat service when it's on this quote); repair or replace siding, soffits, fascia, trim, gutters or roofing; or seal openings caused by rotted or damaged wood until that's repaired by a contractor."
+      },
+      "bat": {
+        "name": "Bat removal",
+        "does": "Puts one-way tubes where the bats get in so they leave on their own, seals the rest of the home, cleans and sanitizes the nesting sites, and comes back about two weeks later to take the tubes down and seal those spots.",
+        "doesNot": "Harm, trap or kill bats (they're protected in North Carolina); put tubes up from May through July, while young bats can't fly (we seal everything else and come back after August 1); or clean, repair or replace anything beyond the nesting sites and attic work listed."
+      },
+      "attic": {
+        "name": "Attic insulation",
+        "does": "Removes the old insulation, sanitizes the attic floor and blows in new insulation to the R-value listed.",
+        "doesNot": "Repair roof leaks, rafters, roof decking or ceiling drywall; move or replace wiring, lights, fans, ducts or HVAC equipment; or remove vermiculite or other insulation that may contain asbestos (if we find any, we stop and let you know)."
+      }
+    },
+    "general": [
+      "We're a pest control company, not a general contractor, builder, roofer, plumber, electrician or HVAC company, and we don't do their work. We don't repair foundations or change the structure of your home, and we don't replace or alter structural wood, plumbing, electrical or HVAC systems.",
+      "We don't remove, cut into or alter your roof or ceilings. Work at the roof line is done from ladders, with no drilling into the roof.",
+      "We don't promise your home will be free of pests or mold. Our work closes the entry points and fixes the conditions listed in this quote, which makes your home much harder for pests and moisture to get into.",
+      "Your warranty covers the work we did. It doesn't guarantee you'll never see a pest. If pests or moisture get past something we installed or sealed, we come back and fix it at no charge, within the scope of work in this quote.",
+      "Hidden damage or conditions we couldn't see during the visit, and any work not listed in this quote, aren't included. If we find something once the work starts, we'll talk with you before doing anything extra."
+    ]
+  },
+
+  "_checklist": "Step 2 in the rep app, by service (Daniel, Dec 16): area is the section (encapsulation, exclusion, bat, attic, core). scope is the quote the problem supports; plan (core items) is the core plan it points to. coveredBy: the customer's active plan already covers it (Catchy Club covers Signature, Critter and Termite).",
   "checklist": [
     { "key": "moisture", "area": "encapsulation", "scope": "encapsulation", "label": "Moisture in the crawl space", "reading": true, "hint": "Wood moisture reading on the framing. Over 20% is a problem." },
     { "key": "mold", "area": "encapsulation", "scope": "encapsulation", "label": "Mold or fungi on the wood" },
@@ -54,6 +91,7 @@
     { "key": "groundGaps", "area": "exclusion", "scope": "exclusion", "label": "Entry points from the foundation up to the windows" },
     { "key": "upperGaps", "area": "exclusion", "scope": "exclusion", "label": "Entry points from the windows up to the roof" },
     { "key": "activity", "area": "exclusion", "scope": "exclusion", "label": "Rodent or wildlife activity outside (droppings, gnaw marks, burrows, nests)", "coveredBy": ["critter"] },
+    { "key": "bats", "area": "bat", "scope": "bat", "label": "Bats or bat guano (droppings) at the roof line, attic, chimney or porch ceiling", "hint": "Guano piled under a gap, rub stains at an opening, or bats seen or heard." },
     { "key": "atticDroppings", "area": "attic", "scope": "attic", "label": "Droppings, urine or nesting in the attic insulation" },
     { "key": "atticInsulation", "area": "attic", "scope": "attic", "label": "Attic insulation (soiled, compressed, thin or missing)" },
     { "key": "insects", "area": "core", "scope": "core", "plan": "signature", "label": "Insect activity (ants, spiders, roaches, wasps or other bugs)", "coveredBy": ["signature"] },
@@ -70,7 +108,7 @@
 
   "pricing": {
     "_about": "Starting price book (Daniel, Dec 15, 2026). Material costs: SiteOne bid 8983837 (Nov 24, 2026). Labor: 2-man crew at about $32/hr loaded. Encapsulation lands near 52% margin on a typical job; exclusion is calibrated to a competitor's quote Daniel shared and published prices. The web page has this price book built in: after a change, run node daily-routine/remediation-quote/build.js and paste the new page into WordPress (the routine refuses a quote whose prices don't match).",
-    "version": "2026-12-17",
+    "version": "2026-12-18",
     "roundTo": 10,
     "deposit": { "percent": 25, "minJob": 1000, "_doc": "25% to get on the schedule, jobs of $1,000 or more; none under (Daniel, Dec 15)." },
     "monthly": { "minJob": 1000, "atCompletionPercent": 50, "months": 3, "_doc": "In-house plan, no interest, card and checking account on file: deposit, about 50% when the work is done, the rest in 3 equal monthly payments (Briostack payment plans charge the same amount each month, Daniel Dec 16); the payment at completion takes the odd dollars." },
@@ -122,6 +160,14 @@
       "rates": { "removal": 1.75, "sanitize": 0.5, "blowInEssential": 1.85, "blowInComplete": 2.35, "airSeal": 1.0, "hatchCover": 395 },
       "sqftPerDay": 1500
     },
+    "bat": {
+      "_doc": "Bat Remediation (Daniel, Dec 17: Claude's starting numbers, 'use these to start'). Always the whole-home exclusion (foundation to the roof, at the normal exclusion rates, in both options), plus one-way bat tubes at the spots the bats use, cleaning and sanitizing every nesting site (always), and a return visit about 2 weeks later to take the tubes down and seal those spots. Complete also cleans out the attic: vacuums out the guano-soiled insulation, sanitizes the attic and blows in R-49 (attic rates above). The bat work (not the exclusion) is at least the minimum. 5-year warranty like the other services. May through July (young bats can't fly) no tubes go up: the crew seals everything but the nesting entry and comes back after August 1.",
+      "minimum": 750,
+      "rates": { "tube": 75, "nestingSite": 350, "returnVisit": 250 },
+      "rValue": 49,
+      "returnAfterDays": 14,
+      "pupSeason": { "from": "05-01", "to": "07-31", "tubesAfter": "08-01" }
+    },
     "core": {
       "_doc": "Core plans a rep can add to a remediation quote (Daniel, Dec 16), 12-month agreement prices from the price sheet (lead-followup/KNOWLEDGE_BASE.md sections 8 and 16). Not part of the remediation price, warranty, credit or payment plan: the plan's first fee covers the first 3 months, then every 4 weeks from month 4. Buy one, get any other 50% off: a customer who already has a plan gets the added price on each; otherwise the priciest one picked is full price and the rest get the added price. Critter: the no-exclusion price when Professional Exclusion is on the quote (Daniel, Dec 16). A plan the customer already has (match, or Catchy Club) isn't offered. TermiteShield over 5,000 sq ft is a custom quote.",
       "coversAll": ["catchy club"],
@@ -161,7 +207,7 @@
         "upper": "Seal entry points from the windows up to the roof: soffits, fascia, roof-line gaps and corners (no drilling into the roof)",
         "gableVents": "Screen the gable vents ({gableVents})",
         "ridgeVent": "Ridge vent guard ({ridgeVentFt} ft)",
-        "roof": "Roof safety setup for the {roofName} roof: harnesses and roof anchors"
+        "roof": "Roof safety setup for the {roofName} roof: harnesses and fall protection"
       },
       "attic": {
         "removal": "Vacuum out the old attic insulation ({sqft} sq ft) and haul it away",
@@ -169,6 +215,14 @@
         "blowIn": "Blow in new insulation to R-{rValue} ({sqft} sq ft)",
         "airSeal": "Air seal the top plates and the wire, pipe and light openings before the new insulation goes in",
         "hatch": "Insulated, sealed cover for the attic hatch or pull-down stairs"
+      },
+      "bat": {
+        "tubes": "One-way bat tubes at the {tubes} spot(s) the bats use, so they leave on their own and can't get back in",
+        "nests": "Clean out and sanitize the nesting site(s) ({nestingSites}): remove the guano, then disinfect and deodorize",
+        "returnVisit": "Return visit about 2 weeks later: take down the tubes, seal those spots and check that the bats are gone",
+        "guanoRemoval": "Vacuum out the guano-soiled attic insulation ({sqft} sq ft) and haul it away",
+        "atticSanitize": "Sanitize and deodorize the whole attic",
+        "batBlowIn": "Blow in new insulation to R-{rValue} ({sqft} sq ft)"
       }
     }
   }

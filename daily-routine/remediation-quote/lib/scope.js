@@ -42,6 +42,43 @@ const ATTIC_SUPPLIES = [
   'Respirator (P100), Tyvek suit, gloves, eye protection, knee pads, headlamps, work lights, walk boards',
 ];
 
+const BAT_SUPPLIES = [
+  'One-way bat tubes (excluder tubes or cones), one per entry spot plus spares, with mesh and sealant to fit them',
+  'Bat-proof sealant, copper mesh and screen for the gaps around the tubes',
+  'HEPA vacuum, scrapers, contractor bags for the guano',
+  'Disinfectant/deodorizer (enzyme cleaner) and sprayer',
+  'Respirator (P100), Tyvek suit, gloves, eye protection (guano can carry histoplasmosis)',
+];
+
+// Young bats can't fly from May through July: no tubes then (they'd be
+// trapped inside), so the crew seals everything but the nesting entry and
+// comes back after August 1 for the tubes.
+function inPupSeason(ymd, season) {
+  if (!ymd || !season) return false;
+  const md = ymd.slice(5);
+  return md >= season.from && md <= season.to;
+}
+
+function batSteps(record, optionKey, { pupSeason } = {}) {
+  const m = record.metrics.bat || {};
+  const complete = optionKey === 'complete';
+  const steps = [
+    'Never harm, trap or kill a bat (they are protected in North Carolina). Wear the respirator and Tyvek anywhere there is guano.',
+    `Find and photograph every spot the bats use (guano below it, rub stains at the opening). The rep counted ${fmt(m.tubes)}.`,
+  ];
+  if (pupSeason) {
+    steps.push(`PUP SEASON (May through July): young bats can't fly yet, so NO tubes now. Seal everything except the nesting entry spot(s), and come back after ${pupSeason} to put up the tubes, then the return visit 2 weeks after that.`);
+  } else {
+    steps.push(`Install the ${fmt(m.tubes)} one-way bat tube(s) at those spots; seal around each tube so the tube is the only way out. Every other gap is sealed by the whole-home exclusion above.`);
+  }
+  steps.push(`Clean out the ${fmt(m.nestingSites)} nesting site(s): HEPA-vacuum and bag the guano, then spray disinfectant/deodorizer.`);
+  if (complete && m.atticCleanup) {
+    steps.push(`Attic: vacuum out the guano-soiled insulation (${fmt(m.atticSqft)} sq ft) and haul it off, sanitize and deodorize the whole attic floor, let it dry, then blow in new insulation to R-49, even depth (set rulers), soffit vents clear; put up the attic card.`);
+  }
+  steps.push(`Return visit (booked about ${m.returnAfterDays || 14} days later): take down the tubes, seal those spots with the same bat-proof materials, and check for bats and fresh guano. Photos.`);
+  return steps;
+}
+
 function atticSteps(record, optionKey) {
   const a = record.inputs.attic || {};
   const m = record.metrics.attic || {};
@@ -81,6 +118,8 @@ function exclusionSteps(record, optionKey) {
   const x = record.inputs.exclusion || {};
   const complete = optionKey === 'complete';
   const encap = (record.scopes || []).includes('encapsulation');
+  const bats = (record.scopes || []).includes('bat');
+  const wholeHome = complete || bats;
   const steps = ['Walk the whole house first and photograph every entry point before sealing.'];
   steps.push('Foundation up to the windows: seal foundation gaps and voids, pipe, wire and A/C line openings and siding gaps (hardware cloth or copper mesh, then sealant).');
   if (n(x.foundationVents) && !encap) steps.push(`Cover the ${fmt(x.foundationVents)} foundation vents with steel vent guards over the existing vent (screw them to the foundation, no gaps at the edges).`);
@@ -89,15 +128,15 @@ function exclusionSteps(record, optionKey) {
   if (n(x.garageDoors)) steps.push(`Rodent-proof seals on the ${fmt(x.garageDoors)} garage door(s).`);
   if (n(x.digDefenseFt)) steps.push(`Dig barrier along ${fmt(x.digDefenseFt)} ft of decks, porches and stoops.`);
   const hazard = roofHazard(record);
-  if (complete && hazard) {
+  if (wholeHome && hazard) {
     steps.push(`HAZARD: ${hazard}. Harness and roof anchor for anyone on the roof, ladder stabilizer, never alone on the roof, and stay off it when it's wet, frosty or windy.`);
   }
-  if (complete) {
-    steps.push('Windows up to the roof: soffits, fascia, roof-line gaps and corners. Metal flashing or hardware cloth. No drilling into the roof.');
+  if (wholeHome) {
+    steps.push(`Windows up to the roof: soffits, fascia, roof-line gaps and corners. Metal flashing or hardware cloth. No drilling into the roof.${bats ? ' Bat-proof every gap of 1/4 inch or more, but leave the bat tube spots for the tubes.' : ''}`);
     if (n(x.gableVents)) steps.push(`Screen the ${fmt(x.gableVents)} gable vents.`);
     if (n(x.ridgeVentFt)) steps.push(`Ridge vent guard, ${fmt(x.ridgeVentFt)} ft.`);
   }
-  steps.push('No one-way doors unless the office asks (they belong to Critter Control).');
+  if (!bats) steps.push('No one-way doors unless the office asks (they belong to Critter Control).');
   steps.push('After photos of every sealed spot.');
   return steps;
 }
@@ -115,7 +154,8 @@ function roofHazard(record) {
 // Ladder, hazards the rep noted, and a steep or metal roof (Complete
 // exclusion only: Essential stays below the windows).
 function safetyText(record, optionKey) {
-  const hazard = record.scopes?.includes('exclusion') && optionKey === 'complete' ? roofHazard(record) : null;
+  const wholeHome = optionKey === 'complete' || record.scopes?.includes('bat');
+  const hazard = record.scopes?.includes('exclusion') && wholeHome ? roofHazard(record) : null;
   return [
     record.inputs.ladder && record.inputs.ladder !== 'none' ? `${record.inputs.ladder} ft ladder` : null,
     hazard ? `${hazard.replace(/ \(.*\)$/, '')}, harness` : null,
@@ -171,7 +211,7 @@ function quoteText(record) {
 }
 
 // When the customer says yes.
-function workOrder(record, optionKey, planKey, { soldDate, soldBy } = {}) {
+function workOrder(record, optionKey, planKey, { soldDate, soldBy, start, pupSeason } = {}) {
   const o = record.options[optionKey];
   const L = [
     `WORK ORDER: ${o.name.toUpperCase()} (quote ${record.quoteId}), sold ${soldDate || ''}${soldBy ? ` by ${soldBy}` : ''}.`,
@@ -189,9 +229,17 @@ function workOrder(record, optionKey, planKey, { soldDate, soldBy } = {}) {
   }
   if (record.scopes.includes('exclusion')) {
     const m = record.metrics.exclusion;
-    L.push('', `EXCLUSION: ${fmt(m.perimeterFt)} ft around the house, ${m.stories} stor${m.stories === '1' ? 'y' : 'ies'}, condition ${m.condition}${optionKey === 'essential' ? ', foundation up to the windows only' : ', foundation to the roof'}.`);
+    const whole = optionKey === 'complete' || record.scopes.includes('bat');
+    L.push('', `EXCLUSION: ${fmt(m.perimeterFt)} ft around the house, ${m.stories} stor${m.stories === '1' ? 'y' : 'ies'}, condition ${m.condition}${whole ? ', foundation to the roof' : ', foundation up to the windows only'}${record.scopes.includes('bat') ? ' (whole home: bat job)' : ''}.`);
     exclusionSteps(record, optionKey).forEach((s, i) => L.push(`${i + 1}. ${s}`));
     L.push(`Bring: ${EXCLUSION_SUPPLIES.join('; ')}.`);
+  }
+  if (record.scopes.includes('bat')) {
+    const m = record.metrics.bat;
+    const pups = pupSeason && inPupSeason(start, pupSeason) ? 'August 1' : null;
+    L.push('', `BATS: ${fmt(m.tubes)} tube spot(s), ${fmt(m.nestingSites)} nesting site(s)${optionKey === 'complete' && m.atticCleanup ? `, attic cleanup ${fmt(m.atticSqft)} sq ft to R-49` : ''}.`);
+    batSteps(record, optionKey, { pupSeason: pups }).forEach((s, i) => L.push(`${i + 1}. ${s}`));
+    L.push(`Bring: ${[...BAT_SUPPLIES, ...(optionKey === 'complete' && m.atticCleanup ? ['Insulation removal vacuum, blown insulation and machine, rulers and attic card, walk boards'] : [])].join('; ')}.`);
   }
   if (record.scopes.includes('attic')) {
     const m = record.metrics.attic;
@@ -248,11 +296,17 @@ function shortLine(record, l) {
     airSeal: () => 'air seal',
     blowIn: () => `blow-in ${(String(l.text).match(/R-\d+/) || ['new'])[0]}`,
     hatch: () => 'hatch cover',
+    tubes: () => `${fmt(record.metrics.bat?.tubes)} bat tubes`,
+    nests: () => `clean ${fmt(record.metrics.bat?.nestingSites)} nest site(s)`,
+    returnVisit: () => '2-wk return',
+    guanoRemoval: () => `attic insul out ${fmt(record.metrics.bat?.atticSqft)}sf`,
+    atticSanitize: () => 'sanitize attic',
+    batBlowIn: () => 'blow-in R-49',
   };
   return names[l.key] ? names[l.key]() : null;
 }
 
-const SCOPE_SHORT = { encapsulation: 'ENCAP', exclusion: 'EXCL', attic: 'ATTIC' };
+const SCOPE_SHORT = { encapsulation: 'ENCAP', exclusion: 'EXCL', bat: 'BATS', attic: 'ATTIC' };
 
 // "ENCAP: a, b; EXCL: c, d" for an option's lines (only: a key filter).
 function scopeParts(record, option, only = () => true) {
@@ -306,4 +360,4 @@ function soldPlans(record) {
   return (record.core?.plans || []).filter((p) => keys.includes(p.key));
 }
 
-module.exports = { quoteSummary, soldSummary, MAX_INSTRUCTIONS, quoteText, workOrder, EXCLUSION_SUPPLIES, ENCAPSULATION_SUPPLIES, ATTIC_SUPPLIES, paymentLine, planText, soldPlans };
+module.exports = { quoteSummary, soldSummary, MAX_INSTRUCTIONS, quoteText, workOrder, EXCLUSION_SUPPLIES, ENCAPSULATION_SUPPLIES, ATTIC_SUPPLIES, BAT_SUPPLIES, inPupSeason, paymentLine, planText, soldPlans };

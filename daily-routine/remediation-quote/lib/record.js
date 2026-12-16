@@ -112,7 +112,7 @@ function buildRecord({ submission, config, customer, now = Date.now() }) {
     core: { plans: q.core.plans },
     priceBook: book.version,
     creditAvailable: shown.creditAvailable || 0,
-    inputs: { encapsulation: inputs.encapsulation, exclusion: inputs.exclusion, attic: inputs.attic, core: inputs.core, ladder: inputs.ladder, hazards: inputs.hazards || [] },
+    inputs: { encapsulation: inputs.encapsulation, exclusion: inputs.exclusion, bat: inputs.bat, attic: inputs.attic, core: inputs.core, ladder: inputs.ladder, hazards: inputs.hazards || [] },
     checklist,
     notes: String(submission.notes || '').trim(),
     memo: submission.memo?.id ? { fileId: submission.memo.id, seconds: submission.memo.seconds } : null,
@@ -190,7 +190,7 @@ function messages(record, links, config) {
   const first = record.customer.first || 'there';
   const c = record.options.complete;
   const e = record.options.essential;
-  const what = andList(record.scopes.map((s) => SCOPE_WORDS[s] || s));
+  const what = scopeWords(record.scopes);
   const yes = record.accepted ? record.options[record.accepted.option] : null;
   if (yes) return acceptedMessages(record, links, config, { first, what, yes });
   const quotedPlans = record.core?.plans || [];
@@ -210,6 +210,7 @@ function messages(record, links, config) {
       `You have two options: Complete Protection at ${$(c.total)} (what we recommend) or Essential Protection at ${$(e.total)}. Both include a ${c.warranty.years}-year warranty${c.payments.some((p) => p.key === 'monthly') ? ', and you can pay when the work is done or on our monthly plan' : ''}. The quote is good through ${fmtDate(record.validUntil)}.`,
       quotedPlans.length ? `The quote also has pricing for ${andList(quotedPlans.map(planPhrase))}, if you'd like to add ${quotedPlans.length > 1 ? 'them' : 'it'}.` : null,
       `${record.rep.first} will check in with you in a few days to go over it. If you have questions before then, reply to this email or call or text us at ${config.officePhone}.`,
+      termsLine(config),
       'Catchy Pest Solutions',
     ].filter(Boolean),
   };
@@ -224,11 +225,17 @@ function messages(record, links, config) {
   return { text, email, slack };
 }
 
-const SCOPE_WORDS = { encapsulation: 'crawl space encapsulation', exclusion: 'exclusion', attic: 'attic insulation' };
+const SCOPE_WORDS = { encapsulation: 'crawl space encapsulation', exclusion: 'exclusion', bat: 'bat removal and exclusion', attic: 'attic insulation' };
+// The services in words; a bat job's exclusion is part of "bat removal and exclusion".
+const scopeWords = (scopes) => {
+  const list = scopes.filter((s) => !(s === 'exclusion' && scopes.includes('bat')));
+  return andList(list.map((s) => (list.length > 1 && s === 'bat' ? 'bat removal' : SCOPE_WORDS[s] || s)));
+};
 function andList(items) {
   if (items.length < 2) return items.join('');
   return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
 }
+const termsLine = (config) => (config.scopeOfWork ? `The quote spells out what each service covers and what it doesn't. Our Terms and Conditions also apply: ${config.scopeOfWork.termsUrl}` : null);
 const planPhrase = (p) => `${p.name} (${$(p.initial)} to start, then ${$(p.every4Weeks)} every 4 weeks)`;
 
 function fmtDate(ymd) {
@@ -263,6 +270,7 @@ function acceptedMessages(record, links, config, { first, what, yes }) {
       added.length ? `You're also adding ${andList(added.map(planPhrase))}. You'll get ${added.length > 1 ? 'their' : 'its'} 12-month plan agreement to sign electronically, and our office will set up your first visit.` : null,
       `${deposit.trim()}${signed ? '' : ' You\'ll also get the service agreement to sign electronically.'}`,
       `If you have questions, reply to this email or call or text us at ${config.officePhone}.`,
+      termsLine(config),
       'Catchy Pest Solutions',
     ].filter(Boolean),
   };
@@ -297,7 +305,22 @@ function soldPlan(record, optionKey, planKey, config, { today, soldBy }) {
     d = cal.addDays(d, 1);
     while (!cal.isBusinessDay(d)) d = cal.addDays(d, 1);
   }
-  const instructions = scope.workOrder(record, optionKey, planKey, { soldDate: today, soldBy });
+  // Bat jobs: the return visit about 2 weeks after the last crew day (May
+  // through July, a tube visit from August 1 first: young bats can't fly).
+  const batVisits = [];
+  if (record.scopes.includes('bat')) {
+    const bk = config.pricing.bat;
+    const biz = (x) => { while (!cal.isBusinessDay(x)) x = cal.addDays(x, 1); return x; };
+    let after = appointments[appointments.length - 1].date;
+    if (scope.inPupSeason(start, bk.pupSeason)) {
+      const tubes = biz(`${start.slice(0, 4)}-${bk.pupSeason.tubesAfter}`);
+      batVisits.push({ date: tubes, price: 0, visit: 'bat tubes', hours: b.batVisitHours });
+      after = tubes;
+    }
+    batVisits.push({ date: biz(cal.addDays(after, bk.returnAfterDays)), price: 0, visit: 'bat return', hours: b.batVisitHours });
+    appointments.push(...batVisits);
+  }
+  const instructions = scope.workOrder(record, optionKey, planKey, { soldDate: today, soldBy, start, pupSeason: config.pricing.bat?.pupSeason });
   const deposit = plan.deposit;
   const sig = record.accepted?.option === optionKey ? record.accepted.signature : null;
   const task = {
@@ -308,12 +331,12 @@ function soldPlan(record, optionKey, planKey, config, { today, soldBy }) {
         ? `1. Agreement: SIGNED ON SITE by ${sig.name} on ${fmtDate(sig.signedDate)}. The signed agreement (with the notice of cancellation) is on the Documents tab ("Signed agreement ${record.quoteId}"). No e-signature needed. They can cancel through ${fmtDate(sig.cancelBy)}, so no work before ${fmtDate(cal.nextBusinessDay(sig.cancelBy))}.`
         : `1. Agreement: send the service agreement for e-signature now, with ${o.name}, ${$(o.total)}, ${planKey === 'monthly' ? 'the monthly plan' : 'payment when done'} (${scope.paymentLine(o, planKey)}) and the ${o.warranty.years}-year warranty (renews at ${$(o.warranty.annualFee)} a year after). The quote PDF on the Documents tab has the full scope. They can cancel within 3 business days of signing: no work before then.`,
       deposit ? `2. Collect the ${$(deposit)} deposit (card and checking account on file for the monthly plan).` : '2. No deposit (under $1,000).',
-      `3. Schedule the ${days} crew day(s): they're unassigned from ${start}.`,
+      `3. Schedule the ${days} crew day(s): they're unassigned from ${start}.${batVisits.length ? ` Bats: ${batVisits.map((v) => `${v.visit === 'bat tubes' ? 'the tube visit (young bats can\'t fly until August)' : 'the return visit (take the tubes down, seal those spots)'} on ${v.date}`).join(', then ')}, also unassigned.` : ''}`,
       ...scope.soldPlans(record).map((p, i) => `${4 + i}. Add ${p.name} on a 12-month agreement: ${$(p.initial)} to start (first 3 months), then ${$(p.every4Weeks)} every 4 weeks from month 4${p.added ? ` (buy one, get one 50% off price)` : ''}. Send its plan agreement for e-signature (the remediation agreement doesn't cover it) and schedule the first visit.`),
       `The crew's full work order is a technicians-only PDF on the Documents tab ("Work order ${record.quoteId}"), and each crew day it goes to the assigned tech in their morning Slack route message. Nothing to copy.`,
     ].join('\n'),
   };
-  return { option: o, plan, instructions, appointments, start, days, deposit, task };
+  return { option: o, plan, instructions, appointments, start, days, deposit, task, batVisits };
 }
 
 function sheetRow(record) {

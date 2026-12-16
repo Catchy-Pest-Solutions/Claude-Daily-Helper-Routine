@@ -109,7 +109,7 @@ together for a few days, aiming to go live the week of Nov 9, 2026.
 | Signs of fungi or mold | Encapsulation: in-person upsell visit (office task) | $3 |
 | ~~Standing water~~ (retired Dec 9: water on top of a vapor barrier got confused with a wet crawl space, and a wet crawl space almost always reads over 20% or shows mold) | Mention it in the moisture or mold post | $0 (was $3) |
 | Exclusion needed (kept from v1, not on the v2.0 list) | HomeShield Critter Control quote | $2 |
-| Bats: bat droppings fall under droppings (Daniel, Dec 7); bats seen or heard count too | Bat Remediation quote (Daniel approves) | $4 |
+| Bats: guano, or bats seen or heard | Bat Remediation: in-person Inspection & Quote visit (upsell, Dec 17; until then a Bat Remediation quote Daniel approved) | $4 |
 | Quote request: the customer asked or mentioned it, no photos needed (Nov 11); a photo of the home goes on the quote (Dec 9) | (whatever they asked for) | $4 Critter, TermiteShield, remediation, bats; $2 Signature, one-time, WDIR; $3 other (Dec 9; $2 flat before) |
 
 Encapsulation is new in v2.0: no plan covers it (Catchy Club and plan
@@ -140,9 +140,10 @@ bees $2, exclusion $2, wood to ground $2, stinging nest $1, burrows $1.
   both were found), and an "Inspection & Quote" (13028) appointment under
   Daniel W two business days after the visit. The office moves it and
   books the customer. Nothing about it goes to the customer. Not again
-  for a home with a 12509 service in the last 180 days. Bats still get the
-  Bat Remediation quote (doors, the bats' entry points, sanitation); the
-  visit quotes whole-home exclusion. Tested on #19696 Dec 8.
+  for a home with a 12509 service in the last 180 days. Bats (Dec 17)
+  book the visit too, with "bats: quote Bat Remediation in the app": the
+  rep builds the quote on site in the remediation quote app. Tested on
+  #19696 Dec 8.
   Scheduling: on hold (Daniel, Dec 9). The office note only says to move
   it to the right tech and day; nothing about an arrival window or the
   homeowner being there yet (Claude's suggestion, not adopted: a window
@@ -399,29 +400,14 @@ leads; set a real minimum after 2-3 weeks of data.
   unreasonably small or big, and fixing it actually helps the customer.
 - **Bats** (rare, 5-10 jobs a year): any evidence (seen, heard,
   droppings) earns the droppings bonus ($3 until Dec 6, $4 in v2.0), even with thin photos (Nov 10). Since
-  Nov 11 they get a **Bat Remediation quote** (finding `bats`, plan
-  `bat`), Critter Control or not:
-  - One charge, no monthly fee, covers the 1-year bat-free guarantee.
-  - Price (`lib/bat.js`, `config.batRemediation`): 1 story $1,100, 2+
-    stories $1,600; +$100 per full 500 sq ft over 1,500 (up to +$400);
-    +$200 heavy activity (live bats, major guano, nesting inside); +$200
-    hard access (3 stories, steep or high roofline, log home); kept
-    between $1,000 and $2,500; minus the consultation credit ($250
-    existing customer, $149 new), shown to the customer; rounded down to
-    end in 95.
-  - Home size and stories from a web search of the address (Zillow,
-    Redfin), else an estimate from the photos. Techs don't measure;
-    footage, exclusion area and door count use Daniel's defaults.
-  - The PDF is Daniel's "Wildlife Service - Bat Remediation" quote and
-    agreement (`templates/bat-proposal.html`): pages 1 and 3 filled in,
-    pages 2 and 4-6 his scope, signature and terms (`assets/bat`), phone
-    (828) 826-2348.
-  - Daniel approves every one: the first run posts a draft in the post's
-    thread and push-notifies him; he replies "approve" or "approve $X";
-    the next run sends it (one text, one email, one task). A YES reply
-    from the customer is enough to book it.
-  - May-July: quoted the same; the first visit seals everything but the
-  nesting site, and the one-way door goes up after August 1.
+  Nov 11 to Dec 16 they got a Bat Remediation quote drafted by this
+  routine (a priced one-time charge, `lib/bat.js`, Daniel approved each
+  draft in the thread). **Since Dec 17 the routine never prices bats**: a
+  bat post is an `upsell` (plan `bat`) that books the Remediation &
+  Specialty Services Inspection & Quote visit, and the rep quotes Bat
+  Remediation on site in the remediation quote app (whole-home exclusion,
+  one-way tubes, nesting sites, return visit, attic cleanup; 5-year
+  warranty). The tech keeps the $4 bonus. The old code is in git history.
 - **Covered yard burrows** (Nov 10): no bonus, but the tech is told
   they're covered and to treat them as part of Critter Control service.
 - **Sheet Post IDs** always contain a ":" (`<ts>:<plan>` or `<ts>:none`):

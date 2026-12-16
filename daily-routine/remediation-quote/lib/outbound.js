@@ -50,10 +50,10 @@ async function createJobAppointments(brio, record, serviceId, plan, config) {
       appointmentTypeId: b.initialTypeId,
       appointmentName: b.initialName,
       appointmentDate: a.date,
-      duration: b.jobDayHours * 60,
+      duration: (a.hours || b.jobDayHours) * 60,
       price: a.price,
     });
-    made.push({ appointmentId: String(appt?.appointmentId || ''), date: a.date, price: a.price });
+    made.push({ appointmentId: String(appt?.appointmentId || ''), date: a.date, price: a.price, ...(a.visit ? { visit: a.visit } : {}) });
   }
   return made;
 }
