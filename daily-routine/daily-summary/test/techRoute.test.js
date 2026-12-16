@@ -118,7 +118,7 @@ test('remediation: the rep\'s quote app link, a deep link at Inspection and Quot
     workOrders: new Map([[stops[1], { quoteId: record.quoteId, texts: R.workOrderTexts(record, 'Jo Crawl') }]]),
   };
   const texts = R.techTexts(R.TECHS[1], stops, ctx);
-  assert.match(texts[0], new RegExp(`📝 Your quote app: ${link.replace(/[.?]/g, '\\$&')}`));
+  assert.doesNotMatch(texts[0], /Your quote app/);
   assert.match(texts[0], /📝 \[Quote this home in the app\]\(.*abc123&c=40\)/);
   assert.match(texts[0], /Remediation · 🆕 Initial/);
   assert.match(texts[0], /🧰 Remediation job: the full crew work order is below/);

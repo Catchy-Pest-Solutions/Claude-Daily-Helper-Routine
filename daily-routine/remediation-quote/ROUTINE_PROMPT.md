@@ -162,8 +162,8 @@ instructions (Briostack holds 255 characters), the full crew work order
 PDF to the Documents tab (technicians only; the tech who has the job also
 gets it in their morning route DM each crew day), one Initial appointment
 per crew day (unassigned, from the job start date; the price on day 1, so
-it's invoiced when the work starts), and an office task (Steve B; test
-mode: Daniel) to collect the 25% deposit and schedule the crew. Then send
+it's invoiced when the work starts), and an office task (unassigned, for
+any office staff; test mode: Daniel) to collect the 25% deposit and schedule the crew. Then send
 the DMs in `$S/slack.json` exactly as written, plus the `problems` line as
 in Part A.
 

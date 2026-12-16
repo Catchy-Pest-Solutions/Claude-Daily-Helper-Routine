@@ -32,10 +32,9 @@
 // stay at 3 a day for the days worked so far, today included
 // (inspection-findings/lib/minimum.js).
 //
-// Remediation (Daniel, Dec 16, 2026): a rep with the quote app (Joey,
-// Aaron, Steve H) gets their own quote app link at the top of the DM, and
-// at an Inspection and Quote stop a link that opens that customer in the
-// app. On a remediation crew day (a 12509 Initial appointment), the tech
+// Remediation (Daniel, Dec 16, 2026): at an Inspection and Quote stop, a
+// rep with the quote app (Joey, Aaron, Steve H) gets a link that opens
+// that customer in the app (their own key plus the customer ID). On a remediation crew day (a 12509 Initial appointment), the tech
 // gets the job's full crew work order as its own message after the route
 // (from the sold quote record in Drive, remediation-quote/lib/scope.js).
 //
@@ -268,7 +267,6 @@ function techTexts(tech, stops, ctx) {
     `🌅 Good morning, ${tech.first}! Your route for ${date}: ${stops.length} stop${stops.length === 1 ? '' : 's'}, ${appts.length} appointment${appts.length === 1 ? '' : 's'}`,
     byCat,
     '🔍 = inspection findings you can post at that stop, with your bonus',
-    ...(ctx.quoteLinks?.get(tech.id) ? [`📝 Your quote app: ${ctx.quoteLinks.get(tech.id)}`] : []),
     ...(ctx.minimum?.get(tech.id) ? [ctx.minimum.get(tech.id)] : []),
   ].join('\n');
   const foot = '🔄 Please refresh Briostack before you leave the office each morning as we make final tweaks for your day.';

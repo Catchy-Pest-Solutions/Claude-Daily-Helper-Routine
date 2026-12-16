@@ -30,7 +30,7 @@
     "_jobsFrom": "Earliest day a sold job's appointments are created on (unassigned; the office drags them onto the schedule). Encapsulation jobs start March 1, 2027; exclusion jobs Jan 1, 2027 (Daniel, Dec 15).",
     "jobsFrom": { "encapsulation": "2027-03-01", "exclusion": "2027-01-04" },
     "jobDayHours": 8,
-    "officeTask": { "employeeId": "16635", "name": "Steve B", "taskTypeId": "BID_FOLLOWUP", "testEmployeeId": "12883" }
+    "officeTask": { "employeeId": null, "_employeeId": "Unassigned: any office staff can do it (Daniel, Dec 16). Test mode assigns it to Daniel.", "taskTypeId": "BID_FOLLOWUP", "testEmployeeId": "12883" }
   },
 
   "reps": [

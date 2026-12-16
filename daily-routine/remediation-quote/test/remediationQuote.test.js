@@ -349,3 +349,11 @@ test('summaries: scope detail for the crew, the office task without the work ord
   assert.match(wo, /HAZARD: METAL roof/);
   assert.doesNotMatch(S.workOrder(r, 'essential', 'monthly', { soldDate: '2026-12-15' }), /HAZARD/);
 });
+
+test('office task: unassigned when live, Daniel in test mode', () => {
+  const out = require('../lib/outbound');
+  const r = R.buildRecord({ submission: submissionFor({ exclusion: house }), config, customer, now: NOW });
+  const plan = R.soldPlan(r, 'essential', 'completion', config, { today: '2026-12-15', soldBy: 'Joey J' });
+  assert.ok(!('employeeId' in out.officeTask(r, plan, { ...config, testMode: false }, NOW)));
+  assert.equal(out.officeTask(r, plan, { ...config, testMode: true }, NOW).employeeId, config.briostack.officeTask.testEmployeeId);
+});

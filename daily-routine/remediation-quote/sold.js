@@ -4,7 +4,7 @@
 // 1. the 12509 service's instructions become the crew work order
 // 2. one Initial appointment per crew day, unassigned, from the job start
 //    date (encapsulation from March 1, 2027); the price on day 1
-// 3. an office task (Steve B; test mode: Daniel): collect the deposit, schedule
+// 3. an office task (unassigned, any office staff; test mode: Daniel): collect the deposit, schedule
 // 4. the record (status sold) and the sheet row; $S/slack.json for the routine
 // Prints one JSON status: sold | already_sold | error.
 'use strict';

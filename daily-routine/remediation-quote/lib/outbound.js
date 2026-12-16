@@ -66,8 +66,9 @@ function officeTask(record, plan, config, nowMs) {
     taskTypeId: t.taskTypeId,
     statusId: 'ORDER_REQMNT_CREATED',
     description: plan.task.description,
-    employeeId: test ? t.testEmployeeId : t.employeeId,
     partyId: record.customer.customerId,
+    // Unassigned (any office staff); test mode: Daniel.
+    ...((test ? t.testEmployeeId : t.employeeId) ? { employeeId: test ? t.testEmployeeId : t.employeeId } : {}),
     startDate: cal.easternIso(nowMs),
     dueDate: cal.easternIso(cal.easternToMs(cal.nextBusinessDay(cal.toEastern(nowMs).date), '12:00')),
   };

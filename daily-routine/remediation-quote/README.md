@@ -33,9 +33,9 @@ WordPress page /rep-quote/ ──> relay/Code.gs ──────────�
 ## The rep app
 
 The rep opens their own link (`catchypestsolutions.com/rep-quote/?k=<key>`,
-saved to the home screen; the morning route DM has it). Adding
-`&c=<customer ID>` opens that customer straight away (the route DM's
-"Quote this home in the app" link at an Inspection and Quote stop).
+saved to the home screen). Adding `&c=<customer ID>` opens that customer
+straight away: the morning route DM puts that link under each Inspection
+and Quote stop on the rep's route.
 `?k=demo` runs it on a sample customer with nothing saved, for training.
 
 1. **Home**: their open Inspection & Quote visits (theirs and unassigned,
@@ -158,8 +158,8 @@ photo or outside the picture.
    `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`), run
    `authorize` once (it makes each rep's link and logs them), then Deploy >
    Web app (Execute as: Me, Who has access: Anyone). The links live in
-   Drive "Remediation Quotes/rep-links.json"; the daily route DM puts each
-   rep's link in their Slack.
+   Drive "Remediation Quotes/rep-links.json"; the daily route DM uses them
+   for the link under each Inspection and Quote stop.
 3. **The routine**: a new Claude routine with `ROUTINE_PROMPT.md` as its
    instructions, the same environment as the cancel form (Briostack, Google,
    Textable, INSPECTION_TEST_PHONE/EMAIL) and the Slack connector. Put its

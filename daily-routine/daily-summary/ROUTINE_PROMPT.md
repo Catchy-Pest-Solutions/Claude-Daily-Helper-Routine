@@ -572,10 +572,9 @@ HomeShield Critter + Wildlife/Rodent · 🆕 Initial · ⏰ 1:00 PM – 3:00 PM
 
 - Stops are in Briostack's scheduled order, one per customer and address
   (two appointments at one house are one stop).
-- Remediation quote app (Daniel, Dec 16): a rep who quotes (Joey, Aaron,
-  Steve H) gets "📝 Your quote app: <their link>" under the header, and at
-  an Inspection and Quote stop "📝 Quote this home in the app" (opens that
-  customer). On a remediation crew day (a Remediation Initial stop) the
+- Remediation quote app (Daniel, Dec 16): at an Inspection and Quote stop,
+  a rep who quotes (Joey, Aaron, Steve H) gets "📝 Quote this home in the
+  app" under that stop, a link that opens that customer in the app. On a remediation crew day (a Remediation Initial stop) the
   stop says "🧰 Remediation job: the full crew work order is below", and
   the last message(s) are "🧰 Crew work order: <customer>" with the job's
   full step-by-step for the option the customer chose (from the sold quote
