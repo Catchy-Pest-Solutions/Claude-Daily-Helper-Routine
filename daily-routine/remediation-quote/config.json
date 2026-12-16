@@ -12,6 +12,7 @@
   "driveFolder": "Remediation Quotes",
   "sheetId": null,
   "seller": { "name": "Catchy Pest Solutions", "street": "1854 Hendersonville Rd, Suite A8", "city": "Asheville", "state": "NC", "zip": "28803", "_doc": "On the signed agreement's notice of cancellation (same as inspection-findings wdir.firm)." },
+  "relayUrl": "https://script.google.com/macros/s/AKfycbzmMmQr4t52SKyxLf3lFAu73if1H2t5tpZ6oBb6wZRTQCn2e1ddD6DdmFb6h9QlECTP/exec",
   "pageUrl": "https://catchypestsolutions.com/rep-quote/",
   "sheetName": "Remediation Quotes",
 
