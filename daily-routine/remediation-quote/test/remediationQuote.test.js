@@ -1,0 +1,396 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+const P = require('../lib/pricing');
+const S = require('../lib/scope');
+
+const config = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'config.json'), 'utf8'));
+const book = config.pricing;
+
+const crawl = { on: true, sections: [{ length: 30, width: 50 }], heightIn: 36, insulation: false, debris: 'none', vents: 8, piers: 8, trenchFt: 0, accessDoor: 'good' };
+const house = { on: true, length: 58.5, width: 30, stories: '2', condition: 'standard', gableVents: 3, ridgeVentFt: 208 };
+
+test('pricing.js has no ampersand (WordPress breaks the page script)', () => {
+  assert.ok(!fs.readFileSync(path.join(__dirname, '..', 'lib', 'pricing.js'), 'utf8').includes('&'));
+});
+
+test('encapsulation: liner area, essential vs complete, rounding', () => {
+  const q = P.quote({ encapsulation: crawl }, book);
+  assert.ok(q.ok, q.errors.join());
+  const m = q.metrics.encapsulation;
+  assert.equal(m.floorSqft, 1500);
+  assert.equal(m.perimeterFt, 160);
+  assert.equal(m.wallSqft, 480);
+  assert.equal(m.linerSqft, Math.ceil(1980 * 1.15));
+  const e = q.options.essential;
+  // liner 2277 x 2.60 = 5920.20 + vents 360 + dehumidifier 2500 = 8780.20 -> 8790
+  assert.equal(e.work, 8790);
+  assert.ok(e.lines.some((l) => l.key === 'treatment' && /Bora-Care with Mold-Care/.test(l.text)));
+  const c = q.options.complete;
+  // + walls 720 + sump 1500 + piers 320 = 11320.20 -> 11330
+  assert.equal(c.work, 11330);
+  assert.ok(c.lines.some((l) => l.key === 'sump'));
+  assert.ok(!e.lines.some((l) => l.key === 'sump'));
+});
+
+test('encapsulation: tight crawl, minimum, trench, large dehumidifier', () => {
+  const small = P.quote({ encapsulation: { on: true, sections: [{ length: 10, width: 10 }], heightIn: 18 } }, book);
+  assert.ok(small.metrics.encapsulation.tight);
+  assert.equal(small.options.essential.work, 5000);
+  const big = P.quote({ encapsulation: { ...crawl, sections: [{ length: 40, width: 60 }], trenchFt: 20 } }, book);
+  assert.ok(big.options.essential.lines.find((l) => l.key === 'dehumidifier').amount === 2900);
+  const sump = big.options.complete.lines.find((l) => l.key === 'sump');
+  assert.equal(sump.amount, 1500 + 20 * 20);
+  assert.match(sump.text, /20 ft of drain trench/);
+});
+
+test('exclusion: essential is up to the windows, complete adds the roofline', () => {
+  const q = P.quote({ exclusion: house }, book);
+  const p = 2 * (58.5 + 30);
+  assert.equal(q.options.essential.work, Math.ceil((p * 7) / 10) * 10);
+  assert.equal(q.options.complete.work, Math.ceil((p * 7 + p * 8 * 1.5 + 3 * 75 + 208 * 4) / 10) * 10);
+  assert.ok(!q.options.essential.lines.some((l) => l.key === 'upper' || l.key === 'ridgeVent'));
+  assert.ok(q.options.complete.lines.every((l) => !/door sweep|one-way/i.test(l.text || '')));
+});
+
+test('exclusion minimum and small-job warranty, no deposit under $1,000', () => {
+  const q = P.quote({ exclusion: { on: true, length: 10, width: 10, condition: 'light' } }, book);
+  const e = q.options.essential;
+  assert.equal(e.work, 350);
+  assert.deepEqual(e.warranty, { years: 1, prepaid: 0, annualFee: 99, renewsAfterYears: 1 });
+  assert.equal(e.total, 350);
+  assert.equal(e.payments.length, 1);
+  assert.equal(e.payments[0].deposit, 0);
+});
+
+test('exclusion: roof safety on Complete for steep and metal roofs; vent guards or new vents', () => {
+  const metal = P.quote({ exclusion: { ...house, roof: 'metal', foundationVents: 4, replaceVents: 2 } }, book);
+  const roof = metal.options.complete.lines.find((l) => l.key === 'roof');
+  assert.equal(roof.amount, 300);
+  assert.match(roof.text, /metal roof/);
+  assert.ok(!metal.options.essential.lines.some((l) => l.key === 'roof'));
+  assert.equal(P.quote({ exclusion: { ...house, roof: 'steep' } }, book).options.complete.lines.find((l) => l.key === 'roof').amount, 200);
+  assert.ok(!P.quote({ exclusion: { ...house, roof: 'shingle' } }, book).options.complete.lines.some((l) => l.key === 'roof'));
+  const e = metal.options.essential.lines;
+  assert.match(e.find((l) => l.key === 'foundationVents').text, /steel vent guards \(4\)/);
+  assert.equal(e.find((l) => l.key === 'replaceVents').amount, 190);
+  const both = P.quote({ encapsulation: crawl, exclusion: { ...house, foundationVents: 4, replaceVents: 2 } }, book);
+  assert.ok(!both.options.essential.lines.some((l) => l.key === 'replaceVents' || l.key === 'foundationVents'));
+});
+
+test('foundation vents are left to the encapsulation when both are quoted', () => {
+  const q = P.quote({ encapsulation: crawl, exclusion: { ...house, foundationVents: 8 } }, book);
+  assert.ok(!q.options.essential.lines.some((l) => l.key === 'foundationVents'));
+  const alone = P.quote({ exclusion: { ...house, foundationVents: 8 } }, book);
+  assert.ok(alone.options.essential.lines.some((l) => l.key === 'foundationVents'));
+});
+
+test('warranty: 10% ending in 9, $99 to $299, 4 years built in', () => {
+  assert.deepEqual(P.warrantyFor(8000, book.warranty), { years: 5, prepaid: 1196, annualFee: 299, renewsAfterYears: 5 });
+  assert.deepEqual(P.warrantyFor(1500, book.warranty), { years: 5, prepaid: 596, annualFee: 149, renewsAfterYears: 5 });
+  assert.equal(P.warrantyFor(2160, book.warranty).annualFee, 219);
+  assert.equal(P.warrantyFor(1000, book.warranty).annualFee, 99);
+  assert.deepEqual(P.warrantyFor(600, book.warranty), { years: 1, prepaid: 0, annualFee: 99, renewsAfterYears: 1 });
+});
+
+test('credit: 90-day payments, capped at 10%, only $1,000+ jobs', () => {
+  assert.equal(P.creditFor(8000, 9196, 447, book.credit), 447);
+  assert.equal(P.creditFor(1200, 1680, 447, book.credit), 168);
+  assert.equal(P.creditFor(900, 900, 447, book.credit), 0);
+});
+
+test('payments: 25% deposit; monthly plan adds up', () => {
+  const q = P.quote({ encapsulation: crawl }, book, { creditAvailable: 300 });
+  const o = q.options.complete;
+  assert.equal(o.credit, 300);
+  assert.equal(o.total, o.work + o.warranty.prepaid - 300);
+  for (const plan of o.payments) {
+    assert.equal(plan.deposit, Math.ceil(o.total * 0.25));
+    assert.equal(plan.steps.reduce((t, s) => t + s.amount, 0), o.total);
+  }
+  const monthly = o.payments.find((p) => p.key === 'monthly');
+  const last = monthly.steps[2];
+  // Three equal monthly payments (Briostack payment plans); the odd dollars go at completion.
+  assert.equal(last.monthly.length, 3);
+  assert.equal(new Set(last.monthly).size, 1);
+  assert.equal(last.monthly.reduce((a, b) => a + b, 0), last.amount);
+  assert.ok(Math.abs(monthly.steps[1].amount - o.total * 0.5) <= 3);
+  for (const total of [1001, 4567, 18009, 9999]) {
+    const plan = P.paymentsFor(total, total, book).find((p) => p.key === 'monthly');
+    assert.equal(new Set(plan.steps[2].monthly).size, 1, String(total));
+    assert.equal(plan.steps.reduce((t, s) => t + s.amount, 0), total);
+  }
+});
+
+test('rep scopes: Steve H can only quote encapsulation', () => {
+  const q = P.quote({ encapsulation: crawl, exclusion: house }, book, { scopes: ['encapsulation'] });
+  assert.deepEqual(q.scopes, ['encapsulation']);
+  const none = P.quote({ exclusion: house }, book, { scopes: ['encapsulation'] });
+  assert.equal(none.ok, false);
+});
+
+test('missing measurements are errors', () => {
+  const q = P.quote({ encapsulation: { on: true, sections: [{}] } }, book);
+  assert.equal(q.ok, false);
+  assert.ok(q.errors.some((e) => /length and width/.test(e)));
+});
+
+function sampleRecord() {
+  const inputs = { encapsulation: { ...crawl, insulation: true, debris: 'some', trenchFt: 12, drain: 'sump' }, exclusion: house, hazards: ['Steep pitch'], ladder: '32' };
+  const q = P.quote(inputs, book);
+  return {
+    quoteId: 'RQ-19696-261215-AB12',
+    sentDate: '2026-12-15',
+    validUntil: '2027-03-15',
+    rep: { name: 'Joey J' },
+    scopes: q.scopes,
+    metrics: q.metrics,
+    options: q.options,
+    inputs,
+    checklist: [
+      { key: 'moisture', label: 'Moisture in the crawl space', status: 'problem', reading: 24, note: 'joists by the water heater' },
+      { key: 'termites', label: 'Signs of termites', status: 'clear' },
+    ],
+    notes: 'Dog in the back yard',
+    photosUrl: 'https://drive.google.com/x',
+  };
+}
+
+test('quote text lists both options and the findings', () => {
+  const t = S.quoteText(sampleRecord());
+  assert.match(t, /OPTION 1: ESSENTIAL PROTECTION \$/);
+  assert.match(t, /OPTION 2: COMPLETE PROTECTION \$/);
+  assert.match(t, /Moisture in the crawl space \(24%\): joists by the water heater/);
+  assert.doesNotMatch(t, /Signs of termites/);
+});
+
+test('work order: complete has sump and roofline, essential does not', () => {
+  const r = sampleRecord();
+  const c = S.workOrder(r, 'complete', 'monthly', { soldDate: '2026-12-20', soldBy: 'Joey J' });
+  assert.match(c, /WORK ORDER: COMPLETE PROTECTION/);
+  assert.match(c, /dig 12 ft of drain trench/);
+  assert.match(c, /sump pump/i);
+  assert.match(c, /Windows up to the roof/);
+  assert.match(c, /Monthly plan/);
+  assert.match(c, /SAFETY: 32 ft ladder, Steep pitch/);
+  const e = S.workOrder(r, 'essential', 'completion');
+  assert.doesNotMatch(e, /sump pump/i);
+  assert.doesNotMatch(e, /Windows up to the roof/);
+  assert.match(e, /old insulation/);
+});
+
+// ---------- the routine's record, words, messages, sold plan ----------
+
+const R = require('../lib/record');
+const { pdfModel } = require('../render');
+const { build } = require('../build');
+
+function submissionFor(inputs, { credit = 177, rep = 'joey' } = {}) {
+  const q = P.quote(inputs, book, { creditAvailable: credit, scopes: config.reps.find((r) => r.id === rep).scopes });
+  return {
+    draftId: 'abcd1234efgh5678',
+    rep,
+    customerId: '19696',
+    home: true,
+    notes: 'Dog in the yard.',
+    checklist: [
+      { key: 'moisture', status: 'problem', reading: '26', note: 'wet framing', photos: ['p1', 'p2'] },
+      { key: 'mold', status: 'clear', photos: [] },
+      { key: 'termites', status: 'problem', note: 'mud tubes on a pier', photos: ['p3'] },
+      { key: 'woodDamage', status: 'unknown', note: 'no access', photos: [] },
+    ],
+    inputs,
+    shown: { version: book.version, creditAvailable: credit, essential: q.options.essential.total, complete: q.options.complete.total },
+  };
+}
+const customer = { customerId: '19696', name: 'Sam Sample', first: 'Sam', address: '12 Example Rd, Asheville, NC', plans: ['TermiteShield Liquid Barrier'] };
+const NOW = Date.parse('2026-12-15T15:00:00Z');
+
+test('record: built from the submission, plans cover termites, calls scheduled', () => {
+  const r = R.buildRecord({ submission: submissionFor({ encapsulation: crawl }), config, customer, now: NOW });
+  assert.equal(r.quoteId, 'RQ-19696-1215-ABCD');
+  assert.equal(r.validUntil, '2027-03-15');
+  assert.deepEqual(r.calls, ['2026-12-15', '2026-12-18', '2027-01-05']);
+  assert.equal(r.checklist.find((c) => c.key === 'termites').coveredBy, 'TermiteShield');
+  assert.equal(R.problems(r).length, 2);
+});
+
+test('record: refuses a price the routine does not agree with, or an old price book', () => {
+  const sub = submissionFor({ encapsulation: crawl });
+  assert.throws(() => R.buildRecord({ submission: { ...sub, shown: { ...sub.shown, complete: sub.shown.complete - 10 } }, config, customer, now: NOW }), /complete came to/);
+  assert.throws(() => R.buildRecord({ submission: { ...sub, shown: { ...sub.shown, version: 'old' } }, config, customer, now: NOW }), /price book/);
+});
+
+test('words: every problem needs a sentence; no prices, AI or scare words', () => {
+  const r = R.buildRecord({ submission: submissionFor({ encapsulation: crawl }), config, customer, now: NOW });
+  const ok = { summary: 'Your crawl space is damp: the framing read 26% moisture. Sealing and drying it out fixes that.', findings: { moisture: 'The framing read 26%.', termites: 'We saw mud tubes on one pier.' } };
+  assert.deepEqual(R.checkWords(ok, r), []);
+  assert.ok(R.checkWords({ ...ok, findings: { moisture: 'x' } }, r).some((e) => /termites: missing/.test(e)));
+  assert.ok(R.checkWords({ ...ok, summary: `${ok.summary} It costs $5,000 and is totally safe.` }, r).length >= 2);
+});
+
+test('messages: text names both prices and the rep; no monthly talk under $1,000', () => {
+  const r = R.buildRecord({ submission: submissionFor({ encapsulation: crawl }), config, customer, now: NOW });
+  const m = R.messages(r, { pdf: 'https://x/pdf', memo: null }, config);
+  assert.match(m.text, /Hi Sam, this is Joey/);
+  assert.match(m.text, new RegExp(P.dollars(r.options.complete.total).replace('$', '\\$')));
+  assert.match(m.email.paragraphs.join(' '), /monthly plan/);
+  const small = R.buildRecord({ submission: submissionFor({ exclusion: { on: true, length: 10, width: 10, condition: 'light' } }), config, customer, now: NOW });
+  assert.doesNotMatch(R.messages(small, { pdf: 'x', memo: null }, config).email.paragraphs.join(' '), /monthly/);
+});
+
+test('sold plan: encapsulation waits for March 1, one appointment per crew day, price on day 1', () => {
+  const r = R.buildRecord({ submission: submissionFor({ encapsulation: crawl, exclusion: house }), config, customer, now: NOW });
+  const plan = R.soldPlan(r, 'complete', 'monthly', config, { today: '2026-12-15', soldBy: 'Joey J' });
+  assert.equal(plan.start, '2027-03-01');
+  assert.equal(plan.appointments.length, plan.days);
+  assert.equal(plan.appointments.reduce((a, x) => a + x.price, 0), r.options.complete.total);
+  assert.equal(plan.appointments[0].price, r.options.complete.total);
+  assert.ok(plan.appointments.every((a) => ![0, 6].includes(new Date(`${a.date}T12:00:00Z`).getUTCDay())));
+  assert.match(plan.task.description, /Collect the \$[\d,]+ deposit/);
+  const exc = R.buildRecord({ submission: submissionFor({ exclusion: house }), config, customer, now: NOW });
+  assert.equal(R.soldPlan(exc, 'essential', 'completion', config, { today: '2026-12-15', soldBy: 'x' }).start, '2027-01-04');
+  assert.throws(() => R.soldPlan(R.buildRecord({ submission: submissionFor({ exclusion: { on: true, length: 10, width: 10, condition: 'light' } }), config, customer, now: NOW }), 'essential', 'monthly', config, { today: '2026-12-15', soldBy: 'x' }), /isn't offered/);
+});
+
+test('Briostack instructions stay within 255 characters', () => {
+  const r = R.buildRecord({ submission: { ...submissionFor({ encapsulation: crawl, exclusion: house }), notes: 'x'.repeat(400) }, config, customer: { ...customer, name: 'A Very Long Customer Name '.repeat(4) }, now: NOW });
+  r.inputs.hazards = ['Steep pitch', 'Power lines', 'Brittle shingles', 'Tight crawl', 'Wasps or bees', 'Dog in the yard', 'Bring a respirator'];
+  r.inputs.ladder = '32';
+  const plan = R.soldPlan(r, 'complete', 'monthly', config, { today: '2026-12-15', soldBy: 'Joey J' });
+  assert.ok(S.quoteSummary(r).length <= 255);
+  assert.ok(S.soldSummary(r, 'complete', 'monthly', plan).length <= 255);
+});
+
+test('PDF model: Essential lists its items, Complete lists only its extras, comparison covers all', () => {
+  const r = R.buildRecord({ submission: submissionFor({ encapsulation: crawl, exclusion: house }), config, customer, now: NOW });
+  const words = { summary: 'Summary sentence long enough to pass the check, about the crawl space.', findings: { moisture: 'Damp framing.', termites: 'Mud tubes.' } };
+  const m = pdfModel(r, words, config, { photoFile: (id) => `/p/${id}.jpg`, testMode: false, today: '2026-12-15' });
+  const [complete, essential] = m.options;
+  assert.ok(complete.rec);
+  assert.ok(complete.highlights.includes('Sump pump and drainage'));
+  assert.ok(!complete.highlights.includes('Bora-Care with Mold-Care'));
+  assert.ok(essential.highlights.includes('Bora-Care with Mold-Care'));
+  assert.equal(m.compare.filter((c) => c.text).length, r.options.complete.lines.filter((l) => l.text).length);
+  assert.equal(m.findings.find((f) => f.label === 'Signs of termites').coveredBy, 'TermiteShield');
+  assert.match(m.depositNote, /March 1, 2027/);
+});
+
+test('build: the WordPress page has the price book and no ampersand', () => {
+  const { page, version } = build({ url: 'https://script.google.com/macros/s/TEST/exec' });
+  assert.equal(version, book.version);
+  assert.ok(!page.includes(String.fromCharCode(38)));
+  assert.ok(page.includes('window.CPSPricing') || page.includes('CPSPricing'));
+  assert.ok(page.includes('"version":"' + book.version + '"'));
+  assert.ok(!/@@[A-Z_]+@@/.test(page));
+});
+
+test('relay: REPS match config.json reps', () => {
+  const gs = fs.readFileSync(path.join(__dirname, '..', 'relay', 'Code.gs'), 'utf8');
+  for (const r of config.reps) {
+    const m = new RegExp(`${r.id}: \\{ id: '${r.id}', name: '${r.name}', first: '${r.first}', employeeId: '${r.employeeId}', scopes: \\[([^\\]]*)\\]`).exec(gs);
+    assert.ok(m, `rep ${r.id} missing or different in Code.gs`);
+    assert.deepEqual(m[1].split(',').map((s) => s.trim().replace(/'/g, '')), r.scopes);
+  }
+});
+
+test('words: red circles only on problem photos, inside the photo, one or two', () => {
+  const r = R.buildRecord({ submission: submissionFor({ encapsulation: crawl }), config, customer, now: NOW });
+  const words = { summary: 'Summary sentence long enough to pass the check, about the crawl space.', findings: { moisture: 'Damp framing.', termites: 'Mud tubes.' } };
+  assert.deepEqual(R.checkWords({ ...words, circles: { p1: [{ x: 0.4, y: 0.6, r: 0.12 }] } }, r), []);
+  assert.match(R.checkWords({ ...words, circles: { nope: [{ x: 0.4, y: 0.6, r: 0.12 }] } }, r).join(), /not a photo of a problem/);
+  assert.match(R.checkWords({ ...words, circles: { p1: [{ x: 1.4, y: 0.6, r: 0.12 }] } }, r).join(), /0 to 1/);
+  assert.match(R.checkWords({ ...words, circles: { p1: [] } }, r).join(), /one or two/);
+});
+
+test('PDF photos keep their shape and the circles land in place', () => {
+  const { photoBox, jpegSize } = require('../render');
+  const wide = photoBox('/p/a.jpg', { w: 1600, h: 1200 }, 210, [{ x: 0.5, y: 0.25, r: 0.1 }]);
+  assert.deepEqual([wide.w, wide.h], [236, 177]);
+  assert.deepEqual(wide.circles, [{ cx: 118, cy: 44, r: 18 }]);
+  const tall = photoBox('/p/b.jpg', { w: 1200, h: 1600 }, 210, []);
+  assert.deepEqual([tall.w, tall.h], [158, 210]);
+  assert.deepEqual(photoBox('/p/c.jpg', null, 210, [{ x: 0.5, y: 0.5, r: 0.1 }]).circles, []);
+  // a minimal JPEG header: SOI, APP0 (len 16), SOF0 with 480 x 640
+  const app0 = Buffer.concat([Buffer.from([0xff, 0xe0, 0x00, 0x10]), Buffer.alloc(14)]);
+  const sof = Buffer.from([0xff, 0xc0, 0x00, 0x11, 0x08, 0x01, 0xe0, 0x02, 0x80, 0x03, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+  assert.deepEqual(jpegSize(Buffer.concat([Buffer.from([0xff, 0xd8]), app0, sof])), { w: 640, h: 480 });
+  assert.equal(jpegSize(Buffer.from('not a jpeg')), null);
+});
+
+test('sold on site: the choice is checked, the customer gets a thank-you, not a pitch', () => {
+  const sub = { ...submissionFor({ encapsulation: crawl, exclusion: house }), accepted: { option: 'complete', plan: 'monthly', at: '2026-12-16T15:00:00Z' } };
+  const r = R.buildRecord({ submission: sub, config, customer, now: NOW });
+  assert.deepEqual(r.accepted, { option: 'complete', plan: 'monthly', at: '2026-12-16T15:00:00Z', signature: null });
+  const m = R.messages(r, { pdf: 'https://x', memo: null }, config);
+  assert.match(m.text, /Thank you for choosing Complete Protection/);
+  assert.doesNotMatch(m.text, /Two options/);
+  assert.match(m.slack, /Sold on site/);
+  assert.equal(R.buildRecord({ submission: submissionFor({ encapsulation: crawl }), config, customer, now: NOW }).accepted, null);
+  const small = { ...submissionFor({ exclusion: { on: true, length: 10, width: 10, condition: 'light' } }), accepted: { option: 'essential', plan: 'monthly' } };
+  assert.throws(() => R.buildRecord({ submission: small, config, customer, now: NOW }), /aren't offered/);
+});
+
+test('summaries: scope detail for the crew, the office task without the work order', () => {
+  const r = R.buildRecord({ submission: submissionFor({ encapsulation: crawl, exclusion: { ...house, roof: 'metal' } }), config, customer, now: NOW });
+  const plan = R.soldPlan(r, 'complete', 'monthly', config, { today: '2026-12-15', soldBy: 'Joey J' });
+  const sold = S.soldSummary(r, 'complete', 'monthly', plan);
+  assert.ok(sold.length <= 255);
+  assert.match(sold, /ENCAP: 2,277sf 20mil liner/);
+  assert.match(sold, /EXCL: /);
+  assert.match(sold, /METAL roof/);
+  const ess = R.soldPlan(R.buildRecord({ submission: submissionFor({ encapsulation: crawl }), config, customer, now: NOW }), 'essential', 'completion', config, { today: '2026-12-15', soldBy: 'x' });
+  assert.match(S.soldSummary(R.buildRecord({ submission: submissionFor({ encapsulation: crawl }), config, customer, now: NOW }), 'essential', 'completion', ess), /seal 8 vents, AprilAire E070\./);
+  assert.ok(S.quoteSummary(r).length <= 255);
+  assert.doesNotMatch(plan.task.description, /WORK ORDER/);
+  assert.match(plan.task.description, /route message/);
+  const wo = S.workOrder(r, 'complete', 'monthly', { soldDate: '2026-12-15' });
+  assert.match(wo, /HAZARD: METAL roof/);
+  assert.doesNotMatch(S.workOrder(r, 'essential', 'monthly', { soldDate: '2026-12-15' }), /HAZARD/);
+});
+
+test('office task: unassigned when live, Daniel in test mode', () => {
+  const out = require('../lib/outbound');
+  const r = R.buildRecord({ submission: submissionFor({ exclusion: house }), config, customer, now: NOW });
+  const plan = R.soldPlan(r, 'essential', 'completion', config, { today: '2026-12-15', soldBy: 'Joey J' });
+  assert.ok(!('employeeId' in out.officeTask(r, plan, { ...config, testMode: false }, NOW)));
+  assert.equal(out.officeTask(r, plan, { ...config, testMode: true }, NOW).employeeId, config.briostack.officeTask.testEmployeeId);
+});
+
+test('signed on site: cancel deadline, signed copy, no e-signature, no work before the deadline', () => {
+  assert.equal(R.cancelDeadline('2026-12-16'), '2026-12-21'); // Wed -> Thu, Fri, Mon
+  assert.equal(R.cancelDeadline('2026-12-23'), '2026-12-30'); // skips the office's Christmas Eve and Day and the weekend
+  const sig = { fileId: 'sig1', name: 'Sam Sample', signedAt: '2026-12-16T15:30:00Z' };
+  const sub = { ...submissionFor({ exclusion: house }), accepted: { option: 'essential', plan: 'completion', signature: sig } };
+  const r = R.buildRecord({ submission: sub, config, customer, now: Date.parse('2026-12-16T15:40:00Z') });
+  assert.deepEqual(r.accepted.signature, { ...sig, signedDate: '2026-12-16', cancelBy: '2026-12-21' });
+  const m = R.messages(r, { pdf: 'https://x', memo: null }, config);
+  assert.match(m.text, /your signed agreement/);
+  assert.match(m.email.paragraphs.join(' '), /cancel through December 21, 2026/);
+  assert.doesNotMatch(m.email.paragraphs.join(' '), /sign electronically/);
+  assert.match(m.slack, /Signed on site by Sam Sample/);
+  // Exclusion jobs can start Jan 4, already after the deadline; a later sale moves the start.
+  const plan = R.soldPlan(r, 'essential', 'completion', config, { today: '2026-12-16', soldBy: 'Joey J' });
+  assert.match(plan.task.description, /SIGNED ON SITE by Sam Sample/);
+  assert.match(plan.task.description, /No e-signature needed/);
+  const late = R.buildRecord({ submission: { ...sub, accepted: { ...sub.accepted, signature: { ...sig, signedAt: '2027-02-03T15:00:00Z' } } }, config, customer, now: Date.parse('2027-02-03T15:10:00Z') });
+  assert.equal(R.soldPlan(late, 'essential', 'completion', config, { today: '2027-02-03', soldBy: 'x' }).start, '2027-02-09');
+  // Not signed: the office task says to send the e-signature, with the price and plan.
+  const unsigned = R.soldPlan(R.buildRecord({ submission: submissionFor({ exclusion: house }), config, customer, now: NOW }), 'complete', 'monthly', config, { today: '2026-12-16', soldBy: 'Joey J' });
+  assert.match(unsigned.task.description, /send the service agreement for e-signature now, with Complete Protection, \$[\d,]+, the monthly plan/);
+  assert.match(unsigned.task.description, /2\. Collect the \$[\d,]+ deposit/);
+  assert.throws(() => R.buildRecord({ submission: { ...sub, accepted: { ...sub.accepted, signature: { fileId: 'x', name: ' ' } } }, config, customer, now: NOW }), /no name/);
+});
+
+test('PDF: signed on site adds the agreement and the notice of cancellation', () => {
+  const sub = { ...submissionFor({ exclusion: house }), accepted: { option: 'complete', plan: 'monthly', signature: { fileId: 'sig1', name: 'Sam Sample', signedAt: '2026-12-16T15:30:00Z' } } };
+  const r = R.buildRecord({ submission: sub, config, customer, now: Date.parse('2026-12-16T15:40:00Z') });
+  const words = { summary: 'Summary sentence long enough to pass the check, about the house.', findings: { moisture: 'Damp framing.', termites: 'Mud tubes.' } };
+  const m = pdfModel(r, words, config, { photoFile: () => null, signatureFile: '/s/signature.png', testMode: false, today: '2026-12-16' });
+  assert.equal(m.signed.name, 'Sam Sample');
+  assert.equal(m.signed.cancelBy, 'December 21, 2026');
+  assert.match(m.signed.sellerAddress, /Hendersonville Rd/);
+  assert.equal(m.signed.copies.length, 2);
+  assert.equal(pdfModel(R.buildRecord({ submission: submissionFor({ exclusion: house }), config, customer, now: NOW }), words, config, { photoFile: () => null, testMode: false, today: '2026-12-15' }).signed, null);
+});

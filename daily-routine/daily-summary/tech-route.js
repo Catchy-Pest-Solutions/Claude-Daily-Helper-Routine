@@ -32,6 +32,12 @@
 // stay at 3 a day for the days worked so far, today included
 // (inspection-findings/lib/minimum.js).
 //
+// Remediation (Daniel, Dec 16, 2026): at an Inspection and Quote stop, a
+// rep with the quote app (Joey, Aaron, Steve H) gets a link that opens
+// that customer in the app (their own key plus the customer ID). On a remediation crew day (a 12509 Initial appointment), the tech
+// gets the job's full crew work order as its own message after the route
+// (from the sold quote record in Drive, remediation-quote/lib/scope.js).
+//
 // tech-route.json also carries what the rest of the routine needs, so it
 // doesn't call Briostack again: trapJobs (Step 4 day counts, last-day and
 // setup-day flags, unclosed past visits) and services (Reference D, per
@@ -45,6 +51,9 @@ const sheet = require('../inspection-findings/lib/sheet');
 const pricing = require('../inspection-findings/lib/pricing');
 const { loadConfig } = require('../inspection-findings/lib/common');
 const M = require('../inspection-findings/lib/minimum');
+const rqDrive = require('../remediation-quote/lib/drive');
+const rqScope = require('../remediation-quote/lib/scope');
+const RQ_CONFIG = require('../remediation-quote/config.json');
 
 // Field technicians in briefing order (ROUTINE_PROMPT.md Part 1).
 const TECHS = [
@@ -69,7 +78,10 @@ const SHORT_CATEGORY = {
   12501: 'Inspection',
   12504: 'One Time',
   12505: 'Mosquito Plus',
+  12509: 'Remediation',
 };
+const REMEDIATION = '12509';
+const INSPECTION_QUOTE_TYPE = '13028';
 const MAX_CHARS = 3500; // Slack's message limit is 5000 per text; leave room
 
 const s = (v) => (v === null || v === undefined || String(v).trim().toLowerCase() === 'null' ? '' : String(v).trim());
@@ -183,7 +195,41 @@ function stopsOf(appointments) {
 
 const LAST_DAY = '⚠️ LAST DAY: remove ALL traps + note removal status & whether more trapping is recommended';
 
-function stopLines(stop, n, ctx) {
+// The rep's quote app link, and the one that opens a customer in it.
+function quoteLinkFor(links, employeeId, config = RQ_CONFIG) {
+  const rep = config.reps.find((r) => r.employeeId === employeeId);
+  const key = rep && links ? links[rep.id] : null;
+  return key ? `${config.pageUrl}?k=${key}` : null;
+}
+const isQuoteVisit = (a) => s(a.appointmentTypeId) === INSPECTION_QUOTE_TYPE;
+const isRemediationDay = (a) => cat(a) === REMEDIATION && s(a.appointmentTypeId) === RQ_CONFIG.briostack.initialTypeId;
+
+// The newest sold quote record for a customer (prefer the one for the
+// appointment's service).
+function soldRecordFor(records, serviceId) {
+  const sold = records.filter((r) => r.status === 'sold' && r.sold);
+  return sold.find((r) => String(r.briostack?.serviceId || r.serviceId || '') === String(serviceId)) || sold[sold.length - 1] || null;
+}
+
+// A remediation crew day's work order as DM text, split under MAX_CHARS
+// at line breaks.
+function workOrderTexts(record, customer) {
+  const body = rqScope.workOrder(record, record.sold.option, record.sold.plan, { soldDate: record.sold.date, soldBy: record.sold.by });
+  const head = `🧰 Crew work order: ${customer} (${record.customer.address || ''})`;
+  const texts = [];
+  let cur = head;
+  for (const line of body.split('\n')) {
+    if (`${cur}\n${line}`.length > MAX_CHARS) {
+      texts.push(cur);
+      cur = `🧰 Work order, continued: ${customer}`;
+    }
+    cur = `${cur}\n${line}`;
+  }
+  texts.push(cur);
+  return texts;
+}
+
+function stopLines(stop, n, ctx, tech = {}) {
   const { first, appts } = stop;
   const lines = [`**${n}. ${customerName(first)}**`];
   if (s(first.serviceAddress?.address)) lines.push(`📍 [${streetCity(first.serviceAddress)}](${mapsUrl(first.serviceAddress)})`);
@@ -198,6 +244,10 @@ function stopLines(stop, n, ctx) {
     if (!job || job.error || !job.verified) lines.push('🪤 Trap check (couldn\'t get the day count, check Briostack)');
     else lines.push(job.lastDay ? `🪤 Day ${job.day} of ${job.of} — ${LAST_DAY}` : `🪤 Day ${job.day} of ${job.of}${job.setupDay ? ' (setup day)' : ''}`);
   }
+  const link = ctx.quoteLinks?.get(tech.id);
+  if (link && appts.some(isQuoteVisit)) lines.push(`📝 [Quote this home in the app](${link}&c=${first.customerId})`);
+  const job = ctx.workOrders?.get(stop);
+  if (job) lines.push(job.error ? '🧰 Remediation job: work order on the Documents tab in Briostack (couldn\'t load it here)' : '🧰 Remediation job: the full crew work order is below');
   const f = ctx.findingsByStop.get(stop);
   if (f?.error) lines.push('🔍 Inspection findings: couldn\'t check this customer\'s plans today');
   else if (f && f.list.length) lines.push(`🔍 ${f.list.map((x) => `${x.short} ${money(x.bonus)}`).join(' · ')}`);
@@ -220,7 +270,7 @@ function techTexts(tech, stops, ctx) {
     ...(ctx.minimum?.get(tech.id) ? [ctx.minimum.get(tech.id)] : []),
   ].join('\n');
   const foot = '🔄 Please refresh Briostack before you leave the office each morning as we make final tweaks for your day.';
-  const blocks = stops.map((st, i) => stopLines(st, i + 1, ctx));
+  const blocks = stops.map((st, i) => stopLines(st, i + 1, ctx, tech));
   const texts = [];
   let cur = head;
   for (const b of blocks) {
@@ -234,6 +284,10 @@ function techTexts(tech, stops, ctx) {
     cur = foot;
   } else cur = `${cur}\n\n${foot}`;
   texts.push(cur);
+  for (const st of stops) {
+    const job = ctx.workOrders?.get(st);
+    if (job && !job.error) texts.push(...job.texts);
+  }
   return texts;
 }
 
@@ -344,12 +398,45 @@ async function main() {
     }
   }
 
-  const ctx = { today, trapJobs, findingsByStop: new Map(), minimum };
+  // Remediation: the reps' quote app links and today's crew work orders
+  // (Drive, the remediation quote app's folder).
+  const quoteLinks = new Map();
+  const workOrders = new Map();
+  const reps = TECHS.filter((t) => RQ_CONFIG.reps.some((r) => r.employeeId === t.id) && routeAppts.some((a) => techOf(a) === t.id));
+  if (reps.length) {
+    try {
+      const folder = (await rqDrive.find(`name='${RQ_CONFIG.driveFolder}' and mimeType='application/vnd.google-apps.folder' and trashed=false`, 'id', 2))[0];
+      const file = folder ? (await rqDrive.find(`name='rep-links.json' and '${folder.id}' in parents and trashed=false`, 'id', 2))[0] : null;
+      const links = file ? await rqDrive.readJson(file.id) : null;
+      if (!links) errors.push('quote app links: rep-links.json not in Drive yet (run authorize in the relay); left off the route DMs');
+      for (const t of reps) {
+        const url = quoteLinkFor(links, t.id);
+        if (url) quoteLinks.set(t.id, url);
+      }
+    } catch (err) {
+      errors.push(`quote app links: ${err.message} (left off the route DMs)`);
+    }
+  }
+  const ctx = { today, trapJobs, findingsByStop: new Map(), minimum, quoteLinks, workOrders };
   const messages = [];
   for (const tech of TECHS) {
     const stops = stopsOf(routeAppts.filter((a) => techOf(a) === tech.id));
     for (const st of stops) {
       const cid = String(st.first.customerId);
+      const day = st.appts.find(isRemediationDay);
+      if (day) {
+        try {
+          const files = await rqDrive.findRecords({ customerId: cid, status: 'sold' });
+          const records = [];
+          for (const f of files) records.push(await rqDrive.readJson(f.id));
+          const record = soldRecordFor(records.reverse(), day.serviceId);
+          if (!record) throw new Error('no sold quote in Drive');
+          workOrders.set(st, { quoteId: record.quoteId, texts: workOrderTexts(record, customerName(st.first)) });
+        } catch (err) {
+          workOrders.set(st, { error: err.message });
+          errors.push(`remediation work order for ${customerName(st.first)}: ${err.message}`);
+        }
+      }
       ctx.findingsByStop.set(st, services[cid] === null ? { error: true } : findingsFor({ services: services[cid], stopAppointments: st.appts, sheetRows, customerId: cid, today, config }));
     }
     messages.push({
@@ -357,7 +444,7 @@ async function main() {
       slackUser: tech.slack,
       channel: tech.slack,
       appointments: stops.reduce((n, st) => n + st.appts.length, 0),
-      stops: stops.map((st) => ({ customerId: String(st.first.customerId), customer: customerName(st.first), address: streetCity(st.first.serviceAddress), appointmentIds: st.appts.map((a) => String(a.appointmentId)), findings: ctx.findingsByStop.get(st) })),
+      stops: stops.map((st) => ({ customerId: String(st.first.customerId), customer: customerName(st.first), address: streetCity(st.first.serviceAddress), appointmentIds: st.appts.map((a) => String(a.appointmentId)), findings: ctx.findingsByStop.get(st), workOrder: workOrders.get(st)?.quoteId || null })),
       texts: techTexts(tech, stops, ctx),
     });
   }
@@ -385,4 +472,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { TECHS, trapCounts, blockedPlans, openFromSheet, findingsFor, stopsOf, techTexts, clock, shortDay };
+module.exports = { TECHS, trapCounts, blockedPlans, openFromSheet, findingsFor, stopsOf, techTexts, clock, shortDay, quoteLinkFor, soldRecordFor, workOrderTexts };

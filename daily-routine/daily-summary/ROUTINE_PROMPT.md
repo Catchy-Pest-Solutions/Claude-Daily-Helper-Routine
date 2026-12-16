@@ -244,12 +244,14 @@ node daily-summary/tech-route.js --out $S
 It takes about a minute and prints one JSON line. It reads today's schedule,
 the full visit history of every trapping job today (Reference C), the
 services of every customer on a tech's route and every trapping customer
-(Reference D) and the Inspection Findings Leads sheet, and writes
+(Reference D), the Inspection Findings Leads sheet and, for the remediation
+quote app, the reps' quote links and sold quotes in Drive, and writes
 `$S/tech-route.json`:
 
 - `messages`: one per field tech, in the Reference order: `slackUser`, and
   `texts`, the DM already written (one or more messages; a long route is
-  split). Sent in Step 7.
+  split, and a remediation crew work order is its own message at the end).
+  Sent in Step 7.
 - `trapJobs`: Step 4 for every trapping job today (any assignee): customerId,
   serviceId, customer, address, technicianId, `day`, `of`, `completed`,
   `remaining`, `nextVisit`, `lastDay`, `setupDay`, `unclosed` (open visits
@@ -570,6 +572,15 @@ HomeShield Critter + Wildlife/Rodent · 🆕 Initial · ⏰ 1:00 PM – 3:00 PM
 
 - Stops are in Briostack's scheduled order, one per customer and address
   (two appointments at one house are one stop).
+- Remediation quote app (Daniel, Dec 16): at an Inspection and Quote stop,
+  a rep who quotes (Joey, Aaron, Steve H) gets "📝 Quote this home in the
+  app" under that stop, a link that opens that customer in the app. On a remediation crew day (a Remediation Initial stop) the
+  stop says "🧰 Remediation job: the full crew work order is below", and
+  the last message(s) are "🧰 Crew work order: <customer>" with the job's
+  full step-by-step for the option the customer chose (from the sold quote
+  in Drive). If it couldn't load, the stop points to the Documents tab
+  instead and `errors` says why. The quote link is the rep's own: never
+  post it anywhere else.
 - 🔍 lists the inspection findings version 2.0 (`inspection-findings/config.json`)
   the tech can still post there, with the bonus (the same on every visit
   since Dec 8). A finding is left out when the customer has an active or

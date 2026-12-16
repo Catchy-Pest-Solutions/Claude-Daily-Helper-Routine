@@ -711,10 +711,16 @@ test('remediation visit: instructions say why and what to quote; booking checks 
   assert.match(text, /quote them all on the same visit/);
   assert.match(text, /https:\/\/slack\/p2/);
 
-  const { service, appointment } = Rem.payloads({ customerId: '19696', address: p.visit.serviceAddress, date: '2026-12-09', text }, config);
-  assert.deepEqual([service.serviceCategoryId, service.preferredTechnicianId, service.initialServiceInstructions === text, service.regularServiceInstructions === text], ['12509', '12883', true, true]);
+  // The service gets the short version: Briostack takes at most 255 characters.
+  const short = Rem.shortInstructions(items, config, { today: '2026-12-08' });
+  assert.ok(short.length <= 255, short);
+  assert.match(short, /^INSPECTION & QUOTE \(booked 2026-12-08\): Aaron W found droppings, moisture over 20%/i);
+  assert.match(short, /Quote: whole-home exclusion \+ crawl space encapsulation/);
+  const { service, appointment } = Rem.payloads({ customerId: '19696', address: p.visit.serviceAddress, date: '2026-12-09', text: short }, config);
+  assert.deepEqual([service.serviceCategoryId, service.preferredTechnicianId, service.initialServiceInstructions === short, service.regularServiceInstructions === short], ['12509', undefined, true, true]);
   assert.equal(service.initialAmount, undefined); // read-only in the API
-  assert.deepEqual([appointment.appointmentTypeId, appointment.appointmentName, appointment.primaryTechnicianId, appointment.appointmentDate], ['13028', 'Inspection & Quote', '12883', '2026-12-09']);
+  // Unassigned: the office drags open appointments onto the schedule (Daniel, Dec 15).
+  assert.deepEqual([appointment.appointmentTypeId, appointment.appointmentName, appointment.primaryTechnicianId, appointment.appointmentDate], ['13028', 'Inspection & Quote', undefined, '2026-12-09']);
 
   const calls = [];
   const fake = (existing) => ({
