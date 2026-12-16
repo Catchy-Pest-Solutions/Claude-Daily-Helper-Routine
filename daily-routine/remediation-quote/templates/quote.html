@@ -80,6 +80,23 @@
   .call p { color: #CFE6CE; font-size: 12.5px; }
   .terms { margin-top: 16px; font-size: 10.5px; color: #4A554B; line-height: 1.5; }
   .terms p { margin-bottom: 5px; }
+  .agree { border: 2px solid #11960B; border-radius: 14px; padding: 18px 22px; margin-top: 14px; }
+  .agree h4 { font-size: 20px; }
+  .agree .amt { font-size: 30px; font-weight: 800; margin: 4px 0 8px; }
+  .agree ul { list-style: none; font-size: 12.5px; }
+  .agree li { margin-bottom: 4px; }
+  .sigline { display: grid; grid-template-columns: 1.4fr 1fr; gap: 26px; margin-top: 22px; align-items: end; }
+  .sigline .sig { border-bottom: 1.5px solid #0E120E; height: 96px; display: flex; align-items: flex-end; }
+  .sigline .sig img { max-height: 92px; max-width: 100%; }
+  .sigline .lbl { font-size: 10.5px; color: #5C665D; margin-top: 4px; }
+  .sigline .val { border-bottom: 1.5px solid #0E120E; font-size: 14px; padding-bottom: 4px; }
+  .ftc { margin-top: 18px; font-weight: 800; font-size: 12px; line-height: 1.45; border: 1.5px solid #0E120E; padding: 10px 14px; }
+  .notice { border: 1.5px dashed #5C665D; padding: 12px 16px; font-size: 9.6px; line-height: 1.38; text-transform: uppercase; margin-top: 10px; }
+  .notice h4 { font-size: 13px; text-align: center; margin-bottom: 4px; text-transform: uppercase; }
+  .notice p { margin-bottom: 4px; }
+  .notice .copy { float: right; font-size: 9px; color: #5C665D; text-transform: none; }
+  .notice .fill { display: grid; grid-template-columns: 1fr 1.6fr; gap: 24px; margin-top: 12px; }
+  .notice .fill div { border-top: 1px solid #0E120E; padding-top: 3px; text-transform: none; }
 </style>
 </head>
 <body>
@@ -187,13 +204,19 @@
     </div>
 
     <p class="kicker" style="margin-top:26px">Getting started</p>
-    <h3 class="sec heavy">How to say yes</h3>
+    {{#signed}}<h3 class="sec heavy">What happens next</h3>
+    <ol class="steps">
+      <li>You accepted {{optionName}} and signed on {{date}}. Your signed agreement is the last pages of this document.</li>
+      <li>Our office calls you about the deposit (if any) and to set your start date. Work starts after your cancellation period ends ({{cancelBy}}).</li>
+      <li>Our crew takes before and after photos of everything.</li>
+    </ol>{{/signed}}
+    {{^signed}}<h3 class="sec heavy">How to say yes</h3>
     <ol class="steps">
       <li>Call or text {{repFirst}} or the office at {{officePhone}} and tell us which option you want.</li>
       <li>We send you the agreement to sign on your phone.</li>
       {{#depositNote}}<li>Pay the 25% deposit to get on the schedule. For the monthly plan we keep a card and a checking account on file.</li>{{/depositNote}}
       <li>We schedule your crew day{{#plural}}s{{/plural}}{{#startNote}} ({{startNote}}){{/startNote}} and take before and after photos of everything.</li>
-    </ol>
+    </ol>{{/signed}}
 
     <div class="call">
       <div><p>Questions? We're happy to walk you through it.</p><span class="heavy">{{officePhone}}</span></div>
@@ -208,6 +231,57 @@
   </div>
   <footer><span>{{quoteId}} · {{customerName}}</span><span>{{officePhone}}</span></footer>
 </section>
+
+{{#signed}}
+<section class="page">
+  <div class="body" style="padding-top:36px">
+    <p class="kicker">Service agreement</p>
+    <h3 class="sec heavy">Accepted and signed</h3>
+    <p class="lead">{{customerName}} · {{address}} · quote {{quoteId}}</p>
+    <div class="agree">
+      <h4>{{optionName}}</h4>
+      <p class="amt">{{total}}</p>
+      <ul>
+        <li><b>Payment:</b> {{planLabel}}</li>
+        {{#planSteps}}<li>· {{.}}</li>{{/planSteps}}
+        <li><b>Warranty:</b> {{years}}-year warranty included, then {{annualFee}} a year, which you can stop at any time</li>
+        <li><b>The work:</b> everything listed for {{optionName}} in this quote, on the terms in this quote</li>
+      </ul>
+    </div>
+    <p style="margin-top:16px;font-size:12.5px">I accept {{optionName}} for {{total}} as described in this quote, with the payment plan and warranty above and the terms in this quote. I agree to sign electronically.</p>
+    <div class="sigline">
+      <div><div class="sig"><img src="{{signatureUrl}}" alt=""></div><p class="lbl">Buyer's signature</p></div>
+      <div><p class="val">{{date}}, {{time}}</p><p class="lbl">Date of this transaction</p></div>
+    </div>
+    <div class="sigline" style="margin-top:14px">
+      <div><p class="val">{{name}}</p><p class="lbl">Buyer's name</p></div>
+      <div><p class="val">{{repName}}, {{sellerName}}</p><p class="lbl">Seller's representative</p></div>
+    </div>
+    <p class="ftc">You, the buyer, may cancel this transaction at any time prior to midnight of the third business day after the date of this transaction. See the attached notice of cancellation form for an explanation of this right.</p>
+  </div>
+  <footer><span>{{quoteId}} · {{customerName}}</span><span>{{officePhone}}</span></footer>
+</section>
+
+<section class="page">
+  <div class="body" style="padding-top:30px">
+    {{#copies}}
+    <div class="notice">
+      <span class="copy">{{copy}}</span>
+      <h4>Notice of cancellation</h4>
+      <p>{{date}}</p>
+      <p>You may cancel this transaction, without any penalty or obligation, within three business days from the above date.</p>
+      <p>If you cancel, any property traded in, any payments made by you under the contract or sale, and any negotiable instrument executed by you will be returned within ten business days following receipt by the seller of your cancellation notice, and any security interest arising out of the transaction will be cancelled.</p>
+      <p>If you cancel, you must make available to the seller at your residence, in substantially as good condition as when received, any goods delivered to you under this contract or sale, or you may, if you wish, comply with the instructions of the seller regarding the return shipment of the goods at the seller's expense and risk.</p>
+      <p>If you do make the goods available to the seller and the seller does not pick them up within 20 days of the date of your notice of cancellation, you may retain or dispose of the goods without any further obligation. If you fail to make the goods available to the seller, or if you agree to return the goods to the seller and fail to do so, then you remain liable for performance of all obligations under the contract.</p>
+      <p>To cancel this transaction, mail or deliver a signed and dated copy of this cancellation notice or any other written notice to {{sellerName}}, at {{sellerAddress}}, not later than midnight of {{cancelBy}}.</p>
+      <p><b>I hereby cancel this transaction.</b></p>
+      <div class="fill"><div>Date</div><div>Buyer's signature</div></div>
+    </div>
+    {{/copies}}
+  </div>
+  <footer><span>{{quoteId}} · {{customerName}}</span><span>{{officePhone}}</span></footer>
+</section>
+{{/signed}}
 
 </body>
 </html>

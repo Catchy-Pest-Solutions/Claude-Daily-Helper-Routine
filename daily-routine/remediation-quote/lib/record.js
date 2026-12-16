@@ -68,7 +68,18 @@ function buildRecord({ submission, config, customer, now = Date.now() }) {
   if (a && P.OPTIONS.includes(a.option)) {
     const plan = q.options[a.option].payments.find((p) => p.key === a.plan);
     if (!plan) throw new Error(`the customer picked ${a.plan} payments, which aren't offered on ${$(q.options[a.option].total)}`);
-    accepted = { option: a.option, plan: a.plan, at: a.at || submission.submitted || null };
+    accepted = { option: a.option, plan: a.plan, at: a.at || submission.submitted || null, signature: null };
+    // Signed with a finger on the rep's phone: the PDF becomes the signed
+    // agreement (with the notice of cancellation), and the office doesn't
+    // send an e-signature.
+    const sig = a.signature;
+    if (sig && sig.fileId) {
+      const name = String(sig.name || '').trim().slice(0, 80);
+      if (!name) throw new Error('the signature has no name');
+      const signedAt = sig.signedAt && !Number.isNaN(Date.parse(sig.signedAt)) ? sig.signedAt : submission.submitted;
+      const signedDate = cal.toEastern(Date.parse(signedAt)).date;
+      accepted.signature = { fileId: String(sig.fileId), name, signedAt, signedDate, cancelBy: cancelDeadline(signedDate) };
+    }
   }
   return {
     quoteId: quoteIdFor(customer.customerId, submission.draftId, sentDate),
@@ -102,6 +113,19 @@ function buildRecord({ submission, config, customer, now = Date.now() }) {
     submitted: submission.submitted,
     calls: config.callDays.map((d) => cal.addDays(sentDate, d)),
   };
+}
+
+// The buyer may cancel until midnight of the third business day after the
+// sale (FTC Cooling-Off Rule, NC home solicitation sales). Counted on
+// weekdays without holidays, which is never earlier than the rule's own
+// count (it also counts Saturdays).
+function cancelDeadline(ymd) {
+  let d = ymd;
+  for (let i = 0; i < 3; i++) {
+    d = cal.addDays(d, 1);
+    while (!cal.isBusinessDay(d)) d = cal.addDays(d, 1);
+  }
+  return d;
 }
 
 const problems = (record) => record.checklist.filter((c) => c.status === 'problem');
@@ -191,19 +215,20 @@ function fmtDate(ymd) {
 // The customer said yes on site: a thank-you with their copy, no sales talk.
 function acceptedMessages(record, links, config, { first, what, yes }) {
   const plan = yes.payments.find((p) => p.key === record.accepted.plan);
+  const signed = !!record.accepted.signature;
   const deposit = plan.deposit ? ` Our office will call you about the ${$(plan.deposit)} deposit and to set your start date.` : ' Our office will call you to set your start date.';
   const text = [
-    `Hi ${first}, this is ${record.rep.first} with Catchy Pest Solutions. Thank you for choosing ${yes.name} for your ${what}! Here's your copy of the quote: ${links.pdf}`,
+    `Hi ${first}, this is ${record.rep.first} with Catchy Pest Solutions. Thank you for choosing ${yes.name} for your ${what}! Here's your ${signed ? 'signed agreement' : 'copy of the quote'}: ${links.pdf}`,
     links.memo ? `I also recorded a quick voice memo about what I found: ${links.memo}` : null,
     `${deposit.trim()} Questions? Call or text ${config.officePhone}.`,
   ].filter(Boolean).join('\n\n');
   const email = {
-    subject: `Your ${what} with Catchy Pest Solutions`,
+    subject: `Your ${signed ? 'signed agreement' : what} with Catchy Pest Solutions`,
     paragraphs: [
       `Hi ${first},`,
-      `Thank you for choosing ${yes.name} (${$(yes.total)}, with a ${yes.warranty.years}-year warranty). Your copy of the quote is attached, with the photos from the visit.`,
+      `Thank you for choosing ${yes.name} (${$(yes.total)}, with a ${yes.warranty.years}-year warranty). ${signed ? `Your signed agreement is attached, with the photos from the visit and the notice of cancellation (you can cancel through ${fmtDate(record.accepted.signature.cancelBy)}).` : 'Your copy of the quote is attached, with the photos from the visit.'}`,
       links.memo ? `${record.rep.first} also recorded a short voice memo about the visit: ${links.memo}` : null,
-      `${deposit.trim()} You'll also get the service agreement to sign.`,
+      `${deposit.trim()}${signed ? '' : ' You\'ll also get the service agreement to sign electronically.'}`,
       `If you have questions, reply to this email or call or text us at ${config.officePhone}.`,
       'Catchy Pest Solutions',
     ].filter(Boolean),
@@ -212,7 +237,7 @@ function acceptedMessages(record, links, config, { first, what, yes }) {
     `*Sold on site: ${record.customer.name}* (#${record.customer.customerId}) ${record.quoteId}`,
     `${yes.name} ${$(yes.total)}, ${plan.label.toLowerCase()}. The job, work order and office task are set up next.`,
     `PDF: ${links.pdf}`,
-    'Send the agreement from the tech app for their signature. No follow-up calls needed.',
+    signed ? `Signed on site by ${record.accepted.signature.name}. Nothing else to send, no follow-up calls.` : 'Not signed yet: the office sends the agreement for e-signature. No follow-up calls needed.',
   ].join('\n');
   return { text, email, slack };
 }
@@ -225,6 +250,11 @@ function soldPlan(record, optionKey, planKey, config, { today, soldBy }) {
   const b = config.briostack;
   let start = cal.nextBusinessDay(today);
   for (const s of record.scopes) if (b.jobsFrom[s] > start) start = b.jobsFrom[s];
+  const signedSig = record.accepted?.option === optionKey ? record.accepted.signature : null;
+  if (signedSig) {
+    const afterCancel = cal.nextBusinessDay(signedSig.cancelBy);
+    if (afterCancel > start) start = afterCancel;
+  }
   while (!cal.isBusinessDay(start)) start = cal.addDays(start, 1);
   const days = Object.values(o.crewDays).reduce((a, n) => a + n, 0);
   const appointments = [];
@@ -236,12 +266,16 @@ function soldPlan(record, optionKey, planKey, config, { today, soldBy }) {
   }
   const instructions = scope.workOrder(record, optionKey, planKey, { soldDate: today, soldBy });
   const deposit = plan.deposit;
+  const sig = record.accepted?.option === optionKey ? record.accepted.signature : null;
   const task = {
     title: `Remediation job sold: ${record.customer.name}, ${o.name} ${$(o.total)}`.slice(0, 100),
     description: [
       `${soldBy} sold ${o.name} (${record.quoteId}) for ${$(o.total)}. ${scope.paymentLine(o, planKey)}.`,
-      deposit ? `Collect the ${$(deposit)} deposit (card and checking account on file for the monthly plan), then schedule the ${days} crew day(s): they're unassigned from ${start}.` : `No deposit (under $1,000). Schedule the ${days} crew day(s): they're unassigned from ${start}.`,
-      'The rep sends the agreement from the tech app for the customer to sign.',
+      sig
+        ? `1. Agreement: SIGNED ON SITE by ${sig.name} on ${fmtDate(sig.signedDate)}. The signed agreement (with the notice of cancellation) is on the Documents tab ("Signed agreement ${record.quoteId}"). No e-signature needed. They can cancel through ${fmtDate(sig.cancelBy)}, so no work before ${fmtDate(cal.nextBusinessDay(sig.cancelBy))}.`
+        : `1. Agreement: send the service agreement for e-signature now, with ${o.name}, ${$(o.total)}, ${planKey === 'monthly' ? 'the monthly plan' : 'payment when done'} (${scope.paymentLine(o, planKey)}) and the ${o.warranty.years}-year warranty (renews at ${$(o.warranty.annualFee)} a year after). The quote PDF on the Documents tab has the full scope. They can cancel within 3 business days of signing: no work before then.`,
+      deposit ? `2. Collect the ${$(deposit)} deposit (card and checking account on file for the monthly plan).` : '2. No deposit (under $1,000).',
+      `3. Schedule the ${days} crew day(s): they're unassigned from ${start}.`,
       `The crew's full work order is a technicians-only PDF on the Documents tab ("Work order ${record.quoteId}"), and each crew day it goes to the assigned tech in their morning Slack route message. Nothing to copy.`,
     ].join('\n'),
   };
@@ -275,4 +309,4 @@ function sheetRow(record) {
   };
 }
 
-module.exports = { quoteIdFor, coveredBy, buildRecord, problems, checkWords, messages, soldPlan, sheetRow, fmtDate, BANNED };
+module.exports = { cancelDeadline, quoteIdFor, coveredBy, buildRecord, problems, checkWords, messages, soldPlan, sheetRow, fmtDate, BANNED };

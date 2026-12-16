@@ -4,7 +4,8 @@
 // 1. the 12509 service's instructions become the crew work order
 // 2. one Initial appointment per crew day, unassigned, from the job start
 //    date (encapsulation from March 1, 2027); the price on day 1
-// 3. an office task (unassigned, any office staff; test mode: Daniel): collect the deposit, schedule
+// 3. an office task (unassigned, any office staff; test mode: Daniel): the
+//    agreement (signed on site, or send it for e-signature), the deposit, schedule
 // 4. the record (status sold) and the sheet row; $S/slack.json for the routine
 // Prints one JSON status: sold | already_sold | error.
 'use strict';
@@ -127,11 +128,13 @@ async function main() {
     await step(results, 'sheet', () => out.upsertSheetRow(config, R.sheetRow(record)));
   }
 
+  const sig = record.accepted?.option === event.option ? record.accepted.signature : null;
   const line = `SOLD: ${record.customer.name} (#${record.customer.customerId}) took ${plan.option.name} for ${$(plan.option.total)}, ${plan.plan.label.toLowerCase()}. ${plan.deposit ? `Deposit ${$(plan.deposit)} before scheduling. ` : ''}${plan.days} crew day(s) unassigned from ${plan.start}.`;
+  const next = sig ? `Signed on site by ${sig.name}: nothing else to send.` : 'The office sends the agreement for e-signature (it\'s in their task).';
   const dms = config.testMode
-    ? [{ to: config.danielSlackUserId, text: `TEST (live, this goes to ${record.rep.name} and you):\n${line}\nSend the agreement from the tech app for their signature.` }]
+    ? [{ to: config.danielSlackUserId, text: `TEST (live, this goes to ${record.rep.name} and you):\n${line}\n${next}` }]
     : [
-        { to: record.rep.slack, text: `Nice work! ${line}\nNext: send the agreement from the tech app for their signature.` },
+        { to: record.rep.slack, text: `Nice work! ${line}\n${next}` },
         ...(record.rep.slack !== config.danielSlackUserId ? [{ to: config.danielSlackUserId, text: line }] : []),
       ];
   const problems = Object.entries(results).filter(([, v]) => typeof v === 'string' && v.startsWith('failed')).map(([k, v]) => `${k} ${v}`);

@@ -58,7 +58,8 @@ async function main() {
   const test = config.testMode;
   const nowMs = Date.now();
   const results = {};
-  const filename = `Catchy Pest Solutions quote ${record.quoteId}.pdf`;
+  const signed = !!record.accepted?.signature;
+  const filename = `Catchy Pest Solutions ${signed ? 'signed agreement' : 'quote'} ${record.quoteId}.pdf`;
 
   // 1. Links.
   // (A re-run reuses the links and the record file from the last try.)
@@ -107,7 +108,7 @@ async function main() {
       await step(results, 'instructions', async () => (await out.setInstructions(brio, record, svc.serviceId, scope.quoteSummary(record))) || 'written');
     }
     await step(results, 'document', async () => {
-      await brio.uploadCustomerDocument(record.customer.customerId, { filename, name: `Remediation quote ${record.quoteId}`, mimeType: 'application/pdf', data: pdf, visibleToCustomer: true, visibleToTechnician: true });
+      await brio.uploadCustomerDocument(record.customer.customerId, { filename, name: `${signed ? 'Signed agreement' : 'Remediation quote'} ${record.quoteId}`, mimeType: 'application/pdf', data: pdf, visibleToCustomer: true, visibleToTechnician: true });
       return 'uploaded';
     });
     await step(results, 'log', async () => {

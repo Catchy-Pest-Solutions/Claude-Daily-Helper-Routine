@@ -95,7 +95,7 @@ function paymentText(p) {
 
 // The template's data. photoFile(id) -> file path or null; photoSize(id)
 // -> { w, h } or null.
-function pdfModel(record, words, config, { photoFile, photoSize = () => null, testMode, today }) {
+function pdfModel(record, words, config, { photoFile, photoSize = () => null, signatureFile = null, testMode, today }) {
   const complete = record.options.complete;
   const essential = record.options.essential;
   const keyOf = (l) => `${l.scope}:${l.key}`;
@@ -155,6 +155,34 @@ function pdfModel(record, words, config, { photoFile, photoSize = () => null, te
     startNote,
     plural: days > 1,
     officePhone: config.officePhone,
+    signed: signedModel(record, config, signatureFile),
+  };
+}
+
+// Signed on site: the agreement page and the notice of cancellation.
+function signedModel(record, config, signatureFile) {
+  const sig = record.accepted?.signature;
+  if (!sig || !signatureFile) return null;
+  const o = record.options[record.accepted.option];
+  const plan = o.payments.find((p) => p.key === record.accepted.plan);
+  const seller = config.seller;
+  const at = new Date(sig.signedAt);
+  return {
+    optionName: o.name,
+    total: $(o.total),
+    years: o.warranty.years,
+    annualFee: $(o.warranty.annualFee),
+    planLabel: plan.label,
+    planSteps: plan.steps.map((st) => (st.monthly ? `${st.when}: ${st.monthly.map($).join(', ')}` : `${st.when}: ${$(st.amount)}`)),
+    name: sig.name,
+    date: R.fmtDate(sig.signedDate),
+    time: at.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' }),
+    cancelBy: R.fmtDate(sig.cancelBy),
+    signatureUrl: `file://${signatureFile}`,
+    repName: record.rep.name,
+    sellerName: seller.name,
+    sellerAddress: `${seller.street}, ${seller.city}, ${seller.state} ${seller.zip}`,
+    copies: [{ copy: 'Keep this copy' }, { copy: 'Copy to send if you cancel' }],
   };
 }
 
@@ -175,7 +203,10 @@ async function main() {
     const f = photoFile(id);
     return f ? jpegSize(fs.readFileSync(f)) : null;
   };
-  const model = pdfModel(record, words, config, { photoFile, photoSize, testMode: config.testMode, today: record.sentDate });
+  const sigPath = path.resolve(path.join(dir, 'signature.png'));
+  const signatureFile = record.accepted?.signature && fs.existsSync(sigPath) ? sigPath : null;
+  if (record.accepted?.signature && !signatureFile) throw new Error('signed on site but $S/signature.png is missing: run collect.js again');
+  const model = pdfModel(record, words, config, { photoFile, photoSize, signatureFile, testMode: config.testMode, today: record.sentDate });
   const html = renderString(fs.readFileSync(path.join(__dirname, 'templates', 'quote.html'), 'utf8'), [model]);
   const htmlPath = path.join(dir, 'quote.html');
   fs.writeFileSync(htmlPath, html);
@@ -185,7 +216,7 @@ async function main() {
     const pdf = await page.pdf();
     await page.close();
     const pages = pdfPageCount(pdf);
-    if (pages > 6) throw new Error(`the quote PDF is ${pages} pages; shorten the findings`);
+    if (pages > 8) throw new Error(`the quote PDF is ${pages} pages; shorten the findings`);
     fs.writeFileSync(path.join(dir, 'quote.pdf'), pdf);
     const status = { status: 'rendered', pages, bytes: pdf.length };
     writeJson(path.join(dir, 'render.json'), status);

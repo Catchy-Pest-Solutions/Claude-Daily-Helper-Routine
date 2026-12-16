@@ -137,7 +137,9 @@ Slack user ID). If `problems` is not empty, add one line to Daniel's DM
 
 **Sold on site.** When the homeowner was home, the rep can show them the
 quote full screen on the phone, and they can pick an option and a payment
-plan right there. Then the customer's text and email are a thank-you with
+plan right there, and usually sign with a finger. Signed: `collect.js`
+saves `$S/signature.png`, and the PDF gets the signed agreement page and
+the notice of cancellation (7 pages or so is normal). Then the customer's text and email are a thank-you with
 their copy, and `send.js`'s status has `accepted` and `soldEvent` (a file
 path). After the Slack DMs above, set up the job right away with Part B,
 using that file and its own folder:

@@ -322,7 +322,7 @@ test('PDF photos keep their shape and the circles land in place', () => {
 test('sold on site: the choice is checked, the customer gets a thank-you, not a pitch', () => {
   const sub = { ...submissionFor({ encapsulation: crawl, exclusion: house }), accepted: { option: 'complete', plan: 'monthly', at: '2026-12-16T15:00:00Z' } };
   const r = R.buildRecord({ submission: sub, config, customer, now: NOW });
-  assert.deepEqual(r.accepted, { option: 'complete', plan: 'monthly', at: '2026-12-16T15:00:00Z' });
+  assert.deepEqual(r.accepted, { option: 'complete', plan: 'monthly', at: '2026-12-16T15:00:00Z', signature: null });
   const m = R.messages(r, { pdf: 'https://x', memo: null }, config);
   assert.match(m.text, /Thank you for choosing Complete Protection/);
   assert.doesNotMatch(m.text, /Two options/);
@@ -356,4 +356,41 @@ test('office task: unassigned when live, Daniel in test mode', () => {
   const plan = R.soldPlan(r, 'essential', 'completion', config, { today: '2026-12-15', soldBy: 'Joey J' });
   assert.ok(!('employeeId' in out.officeTask(r, plan, { ...config, testMode: false }, NOW)));
   assert.equal(out.officeTask(r, plan, { ...config, testMode: true }, NOW).employeeId, config.briostack.officeTask.testEmployeeId);
+});
+
+test('signed on site: cancel deadline, signed copy, no e-signature, no work before the deadline', () => {
+  assert.equal(R.cancelDeadline('2026-12-16'), '2026-12-21'); // Wed -> Thu, Fri, Mon
+  assert.equal(R.cancelDeadline('2026-12-23'), '2026-12-30'); // skips the office's Christmas Eve and Day and the weekend
+  const sig = { fileId: 'sig1', name: 'Sam Sample', signedAt: '2026-12-16T15:30:00Z' };
+  const sub = { ...submissionFor({ exclusion: house }), accepted: { option: 'essential', plan: 'completion', signature: sig } };
+  const r = R.buildRecord({ submission: sub, config, customer, now: Date.parse('2026-12-16T15:40:00Z') });
+  assert.deepEqual(r.accepted.signature, { ...sig, signedDate: '2026-12-16', cancelBy: '2026-12-21' });
+  const m = R.messages(r, { pdf: 'https://x', memo: null }, config);
+  assert.match(m.text, /your signed agreement/);
+  assert.match(m.email.paragraphs.join(' '), /cancel through December 21, 2026/);
+  assert.doesNotMatch(m.email.paragraphs.join(' '), /sign electronically/);
+  assert.match(m.slack, /Signed on site by Sam Sample/);
+  // Exclusion jobs can start Jan 4, already after the deadline; a later sale moves the start.
+  const plan = R.soldPlan(r, 'essential', 'completion', config, { today: '2026-12-16', soldBy: 'Joey J' });
+  assert.match(plan.task.description, /SIGNED ON SITE by Sam Sample/);
+  assert.match(plan.task.description, /No e-signature needed/);
+  const late = R.buildRecord({ submission: { ...sub, accepted: { ...sub.accepted, signature: { ...sig, signedAt: '2027-02-03T15:00:00Z' } } }, config, customer, now: Date.parse('2027-02-03T15:10:00Z') });
+  assert.equal(R.soldPlan(late, 'essential', 'completion', config, { today: '2027-02-03', soldBy: 'x' }).start, '2027-02-09');
+  // Not signed: the office task says to send the e-signature, with the price and plan.
+  const unsigned = R.soldPlan(R.buildRecord({ submission: submissionFor({ exclusion: house }), config, customer, now: NOW }), 'complete', 'monthly', config, { today: '2026-12-16', soldBy: 'Joey J' });
+  assert.match(unsigned.task.description, /send the service agreement for e-signature now, with Complete Protection, \$[\d,]+, the monthly plan/);
+  assert.match(unsigned.task.description, /2\. Collect the \$[\d,]+ deposit/);
+  assert.throws(() => R.buildRecord({ submission: { ...sub, accepted: { ...sub.accepted, signature: { fileId: 'x', name: ' ' } } }, config, customer, now: NOW }), /no name/);
+});
+
+test('PDF: signed on site adds the agreement and the notice of cancellation', () => {
+  const sub = { ...submissionFor({ exclusion: house }), accepted: { option: 'complete', plan: 'monthly', signature: { fileId: 'sig1', name: 'Sam Sample', signedAt: '2026-12-16T15:30:00Z' } } };
+  const r = R.buildRecord({ submission: sub, config, customer, now: Date.parse('2026-12-16T15:40:00Z') });
+  const words = { summary: 'Summary sentence long enough to pass the check, about the house.', findings: { moisture: 'Damp framing.', termites: 'Mud tubes.' } };
+  const m = pdfModel(r, words, config, { photoFile: () => null, signatureFile: '/s/signature.png', testMode: false, today: '2026-12-16' });
+  assert.equal(m.signed.name, 'Sam Sample');
+  assert.equal(m.signed.cancelBy, 'December 21, 2026');
+  assert.match(m.signed.sellerAddress, /Hendersonville Rd/);
+  assert.equal(m.signed.copies.length, 2);
+  assert.equal(pdfModel(R.buildRecord({ submission: submissionFor({ exclusion: house }), config, customer, now: NOW }), words, config, { photoFile: () => null, testMode: false, today: '2026-12-15' }).signed, null);
 });

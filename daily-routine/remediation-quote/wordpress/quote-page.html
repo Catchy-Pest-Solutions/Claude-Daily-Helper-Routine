@@ -82,6 +82,9 @@
 #cps-q .pres .badge{align-self:flex-start;background:#0B7A06;color:#fff;font-size:12px;font-weight:700;border-radius:99px;padding:3px 10px}
 #cps-q .pres .plus{font-size:13px;font-weight:700;color:#2B332C}
 #cps-q .pres .yes{background:#E3F6E2;border:2px solid #0B7A06}
+#cps-q .sigpad{width:100%;height:160px;border:2px dashed #3E473F;border-radius:12px;background:#fff;touch-action:none;display:block}
+#cps-q .sigimg{width:100%;max-height:120px;object-fit:contain;background:#fff;border-radius:10px;border:1px solid #D5DCD5}
+#cps-q .ftc{font-weight:800;font-size:13px;line-height:1.4}
 </style>
 <script>
 /*@@PRICING_JS@@*/
@@ -119,6 +122,7 @@
     return el;
   }
   function add(el, c) {
+    if (arguments.length > 2) { for (var j = 1; j < arguments.length; j++) add(el, arguments[j]); return; }
     if (c == null || c === false) return;
     if (Array.isArray(c)) return c.forEach(function (x) { add(el, x); });
     el.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
@@ -218,8 +222,14 @@
     if (screen === 'enc') { if (S.enc.on) { var q = P.quote({ encapsulation: S.enc }, BOOK, {}); if (!q.ok) return q.errors.join(' '); } }
     if (screen === 'exc') { if (S.exc.on) { var q2 = P.quote({ exclusion: S.exc }, BOOK, {}); if (!q2.ok) return q2.errors.join(' '); } }
     if (screen === 'price') { var p = priced(); if (!p.ok) return p.errors.join(' '); }
+    if (screen === 'present') {
+      if (S.accepted ? !(S.accepted.signature || S.accepted.signLater) : false) return 'Have the customer sign, or tap "sign later" so the office sends an e-signature.';
+    }
     if (screen === 'memo') { if (app.recording) return 'Stop the recording first.'; }
-    if (screen === 'review') { if (stale()) return 'The price changed after the customer said yes. Go back and show them again.'; }
+    if (screen === 'review') {
+      if (stale()) return 'The price changed after the customer said yes. Go back and show them again.';
+      if (S.accepted ? (S.accepted.signature ? !S.accepted.signature.fileId : false) : false) return 'The signature did not finish saving. Go back and have them sign again.';
+    }
     return null;
   }
 
@@ -526,6 +536,75 @@
       h('ul', null, lines.map(function (l) { return h('li', { text: l.text }); })),
       o.payments.map(function (p) { return h('div', { class: 'pay' }, h('b', { text: p.label + ': ' }), payText(p)); }));
   }
+  // ---------- signing on site ----------
+  // The customer signs with a finger. The signature goes on the agreement
+  // page of the PDF they get; without it the office sends an e-signature.
+  function signCard(o, plan) {
+    var a = S.accepted;
+    var card = h('div', { class: 'card' }, h('h3', { text: 'Sign to accept' }));
+    if (a.signature) {
+      add(card, h('img', { class: 'sigimg', src: a.signature.preview || '', alt: 'signature' }),
+        h('p', { class: 'muted', text: 'Signed by ' + a.signature.name + (a.signature.fileId ? '' : ' (saving\u2026)') + '. Their signed copy comes by text and email with the quote.' }),
+        h('button', { class: 'link', onclick: function () { a.signature = null; save(); render(); }, text: 'Sign again' }));
+      return card;
+    }
+    if (a.signLater) {
+      add(card, h('p', { class: 'muted', text: 'The office will send the service agreement for their e-signature.' }),
+        h('button', { class: 'link', onclick: function () { a.signLater = false; save(); render(); }, text: 'Sign now instead' }));
+      return card;
+    }
+    var name = { v: a.signName || S.customer.name };
+    add(card,
+      h('p', { text: 'I accept ' + o.name + ' for ' + money(o.total) + ' (' + plan.label.toLowerCase() + ') as described in this quote, with its ' + o.warranty.years + '-year warranty and the terms in the quote.' }),
+      h('p', { class: 'ftc', text: 'You, the buyer, may cancel this transaction at any time prior to midnight of the third business day after the date of this transaction. See the attached notice of cancellation form for an explanation of this right.' }),
+      h('label', { class: 'lbl', text: 'Name' }),
+      h('input', { class: 'field', value: name.v, oninput: function (e) { name.v = e.target.value; a.signName = name.v; save(); } }));
+    var pad = h('canvas', { class: 'sigpad' });
+    var drawn = { any: false };
+    add(card, h('label', { class: 'lbl', text: 'Sign here with your finger' }), pad);
+    setTimeout(function () { setupPad(pad, drawn); }, 0);
+    add(card, h('div', { class: 'row' },
+      h('button', { class: 'ghost', style: 'width:34%', onclick: function () { setupPad(pad, drawn); }, text: 'Clear' }),
+      h('button', { class: 'primary', onclick: function () {
+        if (!drawn.any) { app.error = 'Have the customer sign in the box first.'; render(); return; }
+        if (!name.v.trim()) { app.error = 'Type the name of the person signing.'; render(); return; }
+        saveSignature(pad, name.v.trim());
+      }, text: 'Accept and sign' })));
+    add(card, h('button', { class: 'link', onclick: function () { a.signLater = true; app.error = null; save(); render(); }, text: 'They would rather sign later (the office sends an e-signature)' }));
+    return card;
+  }
+  function setupPad(pad, drawn) {
+    var ratio = window.devicePixelRatio || 1;
+    var rect = pad.getBoundingClientRect();
+    pad.width = Math.round(rect.width * ratio);
+    pad.height = Math.round(rect.height * ratio);
+    var ctx = pad.getContext('2d');
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#0B1A33';
+    drawn.any = false;
+    var last = null;
+    function at(e) { var r = pad.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+    pad.onpointerdown = function (e) { e.preventDefault(); pad.setPointerCapture(e.pointerId); last = at(e); ctx.beginPath(); ctx.arc(last.x, last.y, 1.2, 0, 7); ctx.fillStyle = '#0B1A33'; ctx.fill(); drawn.any = true; };
+    pad.onpointermove = function (e) { if (!last) return; e.preventDefault(); var p = at(e); ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(p.x, p.y); ctx.stroke(); last = p; drawn.any = true; };
+    pad.onpointerup = function () { last = null; };
+    pad.onpointercancel = function () { last = null; };
+  }
+  function saveSignature(pad, name) {
+    var url = pad.toDataURL('image/png');
+    var a = S.accepted;
+    a.signature = { name: name, signedAt: new Date().toISOString(), preview: url, fileId: null };
+    app.error = null;
+    save();
+    render();
+    app.uploads++;
+    api('upload', { draftId: S.draftId, name: 'signature.png', mime: 'image/png', data: url.split(',')[1] })
+      .then(function (j) { app.uploads--; if (S.accepted ? S.accepted.signature : false) { S.accepted.signature.fileId = j.fileId; save(); } render(); })
+      .catch(function (e) { app.uploads--; if (S.accepted) S.accepted.signature = null; app.error = 'The signature did not save (' + e.message + '). Have them sign again.'; save(); render(); });
+  }
+
   SCREENS.present = function () {
     var q = priced();
     var c = S.customer;
@@ -552,8 +631,9 @@
       var plan = o.payments.filter(function (p) { return p.key === S.accepted.plan; })[0];
       add(out, h('div', { class: 'card yes' },
         h('h2', { text: 'Thank you! ' + o.name + ', ' + money(o.total) }),
-        h('p', { text: plan.label + '. ' + (plan.deposit ? 'Our office will call about the ' + money(plan.deposit) + ' deposit and your start date.' : 'Our office will call to set your start date.') }),
+        h('p', { text: plan.label + ': ' + payText(plan) + '.' }),
         h('button', { class: 'link', onclick: function () { S.accepted = null; app.pick = null; save(); render(); }, text: 'Undo (they have not decided)' })));
+      add(out, signCard(o, plan));
     } else if (app.pick) {
       var po = q.options[app.pick];
       add(out, h('div', { class: 'card' }, h('h3', { text: po.name + ': how would you like to pay?' }),
@@ -661,7 +741,7 @@
         h('p', { text: 'Essential ' + money(q.options.essential.total) + '  \u00b7  Complete ' + money(q.options.complete.total) }),
         h('p', { class: 'muted', text: problems.length + ' problem(s), ' + photoCount() + ' photo(s)' + (S.memo ? ', voice memo' : ', no voice memo') })),
       S.accepted ? h('div', { class: 'card yes' }, h('h3', { text: 'SOLD ON SITE: ' + q.options[S.accepted.option].name + ' ' + money(q.options[S.accepted.option].total) }),
-        h('p', { class: 'muted', text: (S.accepted.plan === 'monthly' ? 'Monthly plan' : 'Pay when done') + '. Sending also books the job and asks the office to collect the deposit. Then send the agreement from the tech app.' })) : null,
+        h('p', { class: 'muted', text: (S.accepted.plan === 'monthly' ? 'Monthly plan' : 'Pay when done') + '. ' + (S.accepted.signature ? 'Signed by ' + S.accepted.signature.name + ': their signed copy goes with the quote.' : 'Not signed: the office sends the agreement for e-signature.') + ' Sending also books the job and asks the office to collect the deposit.' })) : null,
       stale() ? h('p', { class: 'err', text: 'The price changed after the customer said yes. Go back and show them again.' }) : null,
       h('p', { class: 'muted', text: S.accepted ? 'Sending texts and emails their copy of the quote within a few minutes and puts it on their Briostack account.' : 'Sending texts and emails the PDF quote to the customer within a few minutes, puts it on their Briostack account and sends you a copy in Slack with your call reminders.' }));
     if (waiting) add(out, h('p', { class: 'muted', text: 'Waiting for ' + app.uploads + ' upload(s) to finish\u2026' }));
@@ -683,6 +763,8 @@
   function submit() {
     var q = priced();
     if (!q.ok) { app.error = q.errors.join(' '); render(); return; }
+    var problem = validate('review');
+    if (problem) { app.error = problem; render(); return; }
     app.busy = true;
     render();
     var checklist = visibleChecklist().map(function (c) {
@@ -699,7 +781,8 @@
       inputs: { encapsulation: S.enc, exclusion: S.exc, ladder: S.ladder, hazards: S.hazards },
       notes: S.notes,
       memo: S.memo,
-      accepted: S.accepted ? { option: S.accepted.option, plan: S.accepted.plan, at: S.accepted.at } : null,
+      accepted: S.accepted ? { option: S.accepted.option, plan: S.accepted.plan, at: S.accepted.at,
+        signature: S.accepted.signature ? { fileId: S.accepted.signature.fileId, name: S.accepted.signature.name, signedAt: S.accepted.signature.signedAt } : null } : null,
       shown: { version: BOOK.version, creditAvailable: S.customer.creditAvailable || 0, essential: q.options.essential.total, complete: q.options.complete.total },
       started: S.started,
       submitted: new Date().toISOString(),
@@ -718,7 +801,7 @@
     return h('div', { class: 'stack' }, h('div', { class: 'card hero' },
       h('h1', { text: 'Sent' }),
       h('p', { text: 'The quote for ' + app.sentName + ' goes out in a few minutes. You will get a copy in Slack.' }),
-      app.sentSold ? h('p', { class: 'muted', text: 'Sold on site: the job, work order and office task are set up right after. Send the agreement from the tech app.' })
+      app.sentSold ? h('p', { class: 'muted', text: 'Sold on site: the job, work order and office task are set up right after. Nothing else for you to send.' })
         : h('p', { class: 'muted', text: 'Call them ' + (new Date().getHours() < 15 ? 'later today' : 'tomorrow') + ', again in ' + CALL_DAYS[1] + ' days and in ' + CALL_DAYS[2] / 7 + ' weeks.' })),
       h('button', { class: 'primary', onclick: function () { refresh(); }, text: 'Done' }));
   };
@@ -732,7 +815,7 @@
         pills(s, 'option', [['essential', 'Essential ' + money(qq.essential)], ['complete', 'Complete ' + money(qq.complete)]], 'two'),
         h('h3', { text: 'How are they paying?' }),
         pills(s, 'plan', [['completion', 'When done'], ['monthly', 'Monthly plan']], 'two'),
-        h('p', { class: 'muted', text: 'This puts the price and the crew work order on their account and asks the office to schedule it once the 25% deposit is paid. Then send the agreement from the tech app for their signature.' })));
+        h('p', { class: 'muted', text: 'This puts the price and the crew work order on their account and asks the office to send the agreement for e-signature, collect the 25% deposit and schedule the crew.' })));
     add(out, bar({ nextText: app.busy ? 'Saving\u2026' : 'Mark it sold', disabled: app.busy, onNext: function () {
       app.busy = true;
       render();

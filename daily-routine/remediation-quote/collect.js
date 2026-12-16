@@ -4,6 +4,7 @@
 //   $S/record.json    the quote record (lib/record.js)
 //   $S/contact.json   who gets the text and email (test mode: Daniel)
 //   $S/photos/*.jpg   the photos of the problems
+//   $S/signature.png  the customer's signature, when they signed on site
 //   $S/brief.json     what the routine writes words.json from (also printed)
 //
 //   node daily-routine/remediation-quote/collect.js --event $S/payload.json --out $S
@@ -78,6 +79,13 @@ async function main() {
       fs.writeFileSync(path.join(out, 'photos', `${id}.jpg`), await drive.download(id));
       count++;
     }
+  }
+
+  // The customer's signature (signed on site): the PDF's agreement page.
+  const sig = record.accepted?.signature;
+  if (sig) {
+    if (!names.has(sig.fileId)) throw new Error('the signature is not in the quote folder');
+    fs.writeFileSync(path.join(out, 'signature.png'), await drive.download(sig.fileId));
   }
 
   const test = config.testMode;

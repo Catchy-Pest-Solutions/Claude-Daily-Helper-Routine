@@ -7,7 +7,7 @@
  * decides who they are. Actions:
  *   init      the rep, their open Inspection & Quote visits, their sent quotes
  *   customer  name, address, active plans, open 12509 service, 90-day credit
- *   upload    one photo or the voice memo -> Drive "Remediation Quotes/<draftId>/"
+ *   upload    one photo, the voice memo or the customer's signature -> Drive "Remediation Quotes/<draftId>/"
  *   submit    saves submission.json there and fires the routine
  *             { event: "remediation_quote", draftId, submissionFileId, rep }
  *   sold      fires the routine { event: "remediation_quote_sold", quoteId,
@@ -248,7 +248,7 @@ function upload_(rep, req) {
   var draftId = String(req.draftId || '');
   if (!ID_RE.test(draftId)) return { ok: false, error: 'bad draft' };
   var mime = String(req.mime || '');
-  if (!/^(image\/jpeg|audio\/mp4|audio\/webm|audio\/mpeg)$/.test(mime)) return { ok: false, error: 'only photos and voice memos' };
+  if (!/^(image\/jpeg|image\/png|audio\/mp4|audio\/webm|audio\/mpeg)$/.test(mime)) return { ok: false, error: 'only photos, signatures and voice memos' };
   var data = String(req.data || '');
   if (!data || data.length > MAX_UPLOAD_CHARS) return { ok: false, error: 'file too big' };
   var name = String(req.name || 'file').replace(/[^A-Za-z0-9._-]/g, '').slice(0, 60) || 'file';

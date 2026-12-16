@@ -58,7 +58,12 @@ and Quote stop on the rep's route.
    screen of both options for the customer to look at on the rep's phone:
    what was found (with photos), Complete (recommended) and Essential,
    warranty, payment plans. The customer can tap an option, pick how to
-   pay and say yes right there; or "Not today, send the quote".
+   pay and say yes right there; or "Not today, send the quote". After a
+   yes, the customer signs with a finger (name, signature, the 3-day
+   cancellation statement in bold). The PDF they get is then the signed
+   agreement: an "Accepted and signed" page and two copies of the notice
+   of cancellation, and the office doesn't send an e-signature. Or "sign
+   later": the office sends the agreement for e-signature.
 8. **Voice memo**: about a minute, with talking points from the problems.
 9. **Send**: waits for uploads, then submits. Sold on site: the customer's
    text and email are a thank-you with their copy (no follow-up calls), and
@@ -145,7 +150,14 @@ photo or outside the picture.
   (a bare date is a 400); the 90-day credit sums `paidAmount`.
 - A Communications entry's type must match its contact method
   (EMAIL_COMMUNICATION with the email, SMS with the phone).
-- There's no e-signature API: the rep sends the agreement from the tech app.
+- There's no e-signature API. Signed on site: the signed PDF ("Signed
+  agreement RQ-...") is the agreement, on the Documents tab. Otherwise the
+  office task's first step is to send the service agreement for
+  e-signature, with the option, price, payment plan and warranty written
+  out. The office task (unassigned) is: 1. the agreement, 2. the deposit,
+  3. scheduling. Signed on site, no crew day is booked before the
+  cancellation period ends (3 business days, counted without weekends or
+  office holidays).
 
 ## Setting it up
 
