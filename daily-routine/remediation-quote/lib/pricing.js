@@ -15,7 +15,8 @@
 //     trenchFt, accessDoor ("good"|"replace") }
 //   exclusion: { on, length, width, stories ("1"|"1.5"|"2"|"3"),
 //     condition ("light"|"standard"|"heavy"), garageDoors, digDefenseFt,
-//     foundationVents, exhaustVents, gableVents, ridgeVentFt }
+//     foundationVents (vent guards), replaceVents, exhaustVents,
+//     gableVents, ridgeVentFt, roof ("shingle"|"steep"|"metal") }
 // book: config.json "pricing".
 (function (root, factory) {
   var api = factory();
@@ -136,6 +137,7 @@
     var condition = r.condition[x.condition || 'standard'] || 1;
     var vars = {
       foundationVents: whole(x.foundationVents),
+      replaceVents: whole(x.replaceVents),
       exhaustVents: whole(x.exhaustVents),
       garageDoors: whole(x.garageDoors),
       digDefenseFt: whole(x.digDefenseFt),
@@ -143,11 +145,17 @@
       ridgeVentFt: whole(x.ridgeVentFt),
     };
     // Foundation vents are sealed by the encapsulation when both are quoted.
-    if (encapsulationOn) vars.foundationVents = 0;
+    if (encapsulationOn) {
+      vars.foundationVents = 0;
+      vars.replaceVents = 0;
+    }
+    var roof = r.roof[x.roof] ? x.roof : 'shingle';
+    vars.roofName = roof;
     var S = 'exclusion';
 
     var essential = [line(S, 'ground', perimeter * r.groundPerFt * condition, t.ground)];
     if (vars.foundationVents) essential.push(line(S, 'foundationVents', vars.foundationVents * r.foundationVent, fill(t.foundationVents, vars)));
+    if (vars.replaceVents) essential.push(line(S, 'replaceVents', vars.replaceVents * r.replaceVent, fill(t.replaceVents, vars)));
     if (vars.exhaustVents) essential.push(line(S, 'exhaustVents', vars.exhaustVents * r.exhaustVent, fill(t.exhaustVents, vars)));
     if (vars.garageDoors) essential.push(line(S, 'garageDoors', vars.garageDoors * r.garageDoor, fill(t.garageDoors, vars)));
     if (vars.digDefenseFt) essential.push(line(S, 'digDefense', vars.digDefenseFt * r.digDefensePerFt, fill(t.digDefense, vars)));
@@ -156,11 +164,12 @@
     complete.push(line(S, 'upper', perimeter * r.upperPerFt * storyFactor * condition, t.upper));
     if (vars.gableVents) complete.push(line(S, 'gableVents', vars.gableVents * r.gableVent, fill(t.gableVents, vars)));
     if (vars.ridgeVentFt) complete.push(line(S, 'ridgeVent', vars.ridgeVentFt * r.ridgeVentPerFt, fill(t.ridgeVent, vars)));
+    if (r.roof[roof]) complete.push(line(S, 'roof', r.roof[roof], fill(t.roof, vars)));
 
     var big = perimeter > 220 ? 1 : 0;
     return {
       errors: errors,
-      metrics: { perimeterFt: Math.round(perimeter), stories: String(x.stories || '1'), condition: x.condition || 'standard' },
+      metrics: { perimeterFt: Math.round(perimeter), stories: String(x.stories || '1'), condition: x.condition || 'standard', roof: roof },
       essential: finishScope(essential, book.exclusion.minimum, book.roundTo, 1 + big),
       complete: finishScope(complete, book.exclusion.minimum, book.roundTo, 1 + big + (storyFactor > 1 ? 1 : 0)),
     };
@@ -175,8 +184,9 @@
 
   // ---------- the option: warranty, credit, payments ----------
 
+  // The renewal price: percent of the work, ending in 9 ($149, $199, ...).
   function warrantyFor(work, w) {
-    var fee = Math.min(w.maxFee, Math.max(w.minFee, Math.round((work * w.percent) / 100)));
+    var fee = Math.min(w.maxFee, Math.max(w.minFee, Math.round((work * w.percent) / 1000) * 10 - 1));
     if (work < w.minJob) return { years: w.smallJobYears, prepaid: 0, annualFee: fee, renewsAfterYears: w.smallJobYears };
     return { years: w.years, prepaid: fee * w.prepaidYears, annualFee: fee, renewsAfterYears: w.years };
   }
@@ -206,11 +216,14 @@
       },
     ];
     if (work >= m.minJob) {
-      var atCompletion = Math.round((total * m.atCompletionPercent) / 100);
-      var rest = total - deposit - atCompletion;
-      var each = Math.floor(rest / m.months);
+      // Equal monthly payments (Briostack payment plans charge the same
+      // amount each month); the payment at completion takes the odd dollars.
+      var target = Math.round((total * m.atCompletionPercent) / 100);
+      var each = Math.floor((total - deposit - target) / m.months);
+      var rest = each * m.months;
+      var atCompletion = total - deposit - rest;
       var monthly = [];
-      for (var i = 0; i < m.months; i++) monthly.push(i === m.months - 1 ? rest - each * (m.months - 1) : each);
+      for (var i = 0; i < m.months; i++) monthly.push(each);
       plans.push({
         key: 'monthly',
         label: 'Monthly plan',

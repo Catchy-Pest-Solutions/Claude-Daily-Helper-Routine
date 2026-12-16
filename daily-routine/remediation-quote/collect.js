@@ -93,7 +93,11 @@ async function main() {
   writeJson(path.join(out, 'record.json'), record);
   writeJson(path.join(out, 'contact.json'), contact);
 
-  const problems = R.problems(record).map((p) => ({ key: p.key, label: p.label, reading: p.reading, repNote: p.note, photos: p.photos.length, coveredBy: p.coveredBy, outOfScope: p.outOfScope }));
+  // pdfPhotos: the photos the PDF shows for each problem (the first 3 that
+  // downloaded), as files to look at for the red circles (words.json).
+  const pdfPhotos = (p) => p.photos.filter((id) => fs.existsSync(path.join(out, 'photos', `${id}.jpg`))).slice(0, 3)
+    .map((id) => ({ id, file: path.join(path.resolve(out), 'photos', `${id}.jpg`) }));
+  const problems = R.problems(record).map((p) => ({ key: p.key, label: p.label, reading: p.reading, repNote: p.note, photos: p.photos.length, pdfPhotos: pdfPhotos(p), coveredBy: p.coveredBy, outOfScope: p.outOfScope }));
   const brief = {
     quoteId: record.quoteId,
     customerFirst: customer.first,

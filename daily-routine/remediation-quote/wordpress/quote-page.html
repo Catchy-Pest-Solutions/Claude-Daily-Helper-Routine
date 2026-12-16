@@ -6,6 +6,8 @@
   WordPress page /rep-quote/ (noindex, not in any menu). build.js fills in
   the price book, the checklist, the pricing code and the Apps Script URL.
   Each rep opens it with their own link: /rep-quote/?k=<their key>.
+  ?k=<key>;c=<customer ID> (or the usual query separator) opens that
+  customer straight away (the links in the reps' morning route DMs).
   ?k=demo runs it on a sample customer with nothing fetched or saved.
   The script must never contain an ampersand: WordPress turns it into an
   HTML entity inside page content and the script stops (build.js checks).
@@ -68,6 +70,18 @@
 #cps-q .points{background:#F4F7F4;border-radius:12px;padding:12px 14px;font-size:15px;line-height:1.5}
 #cps-q .stop{width:100%;text-align:left;background:#fff;border:1.5px solid #D5DCD5;border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:2px}
 #cps-q .stop b{font-size:16px}
+#cps-q .pres h1{font-size:26px}
+#cps-q .pres .band{background:#0B7A06;color:#fff;border-radius:18px;padding:18px 16px;display:flex;flex-direction:column;gap:4px}
+#cps-q .pres .band .kicker{color:#CFF5CC}
+#cps-q .pres .band p{color:#E8F8E7}
+#cps-q .pres .found{display:flex;flex-direction:column;gap:8px}
+#cps-q .pres .found .item{display:flex;flex-direction:column;gap:6px}
+#cps-q .pres .found .thumbs img{width:84px;height:84px}
+#cps-q .pres .opt{cursor:pointer;background:#fff}
+#cps-q .pres .opt.picked{border:3px solid #0B7A06;background:#F3FBF2}
+#cps-q .pres .badge{align-self:flex-start;background:#0B7A06;color:#fff;font-size:12px;font-weight:700;border-radius:99px;padding:3px 10px}
+#cps-q .pres .plus{font-size:13px;font-weight:700;color:#2B332C}
+#cps-q .pres .yes{background:#E3F6E2;border:2px solid #0B7A06}
 </style>
 <script>
 /*@@PRICING_JS@@*/
@@ -78,10 +92,12 @@
   var BOOK = /*@@PRICEBOOK@@*/null;
   var CHECKLIST = /*@@CHECKLIST@@*/[];
   var CALL_DAYS = /*@@CALL_DAYS@@*/[0, 3, 21];
+  var QUOTE_DAYS = /*@@QUOTE_DAYS@@*/90;
   var P = window.CPSPricing;
   var root = document.getElementById('cps-q');
-  var KEY = new URLSearchParams(location.search).get('k') || '';
+  var KEY = (new URLSearchParams(location.search).get('k') || '').split(';')[0];
   var DEMO = KEY === 'demo';
+  var OPEN_CUSTOMER = (location.search.match(/[?;]c=(\d{1,9})/) || [])[1] || (new URLSearchParams(location.search).get('c') || '').replace(/\D/g, '');
   var S = null; // the current draft (saved on the phone)
   var app = { rep: null, stops: [], quotes: [], testMode: false, error: null, screen: 'home', busy: false, uploads: 0, sold: null };
 
@@ -137,11 +153,12 @@
       home: null,
       checklist: checklist,
       enc: { on: false, sections: [{ length: '', width: '' }], heightIn: '', insulation: false, debris: 'none', vents: '', piers: '', trenchFt: '', accessDoor: 'good', drain: 'condensate pump' },
-      exc: { on: false, length: '', width: '', stories: '1', condition: 'standard', foundation: 'crawl', siding: 'vinyl', roof: 'shingle', garageDoors: '', digDefenseFt: '', foundationVents: '', exhaustVents: '', gableVents: '', ridgeVentFt: '' },
+      exc: { on: false, length: '', width: '', stories: '1', condition: 'standard', foundation: 'crawl', siding: 'vinyl', roof: 'shingle', garageDoors: '', digDefenseFt: '', foundationVents: '', replaceVents: '', exhaustVents: '', gableVents: '', ridgeVentFt: '' },
       ladder: 'none',
       hazards: [],
       notes: '',
       memo: null,
+      accepted: null,
     };
     save();
   }
@@ -165,11 +182,12 @@
   }
 
   // ---------- screens ----------
-  var FLOW = ['customer', 'check', 'enc', 'exc', 'price', 'memo', 'review'];
+  var FLOW = ['customer', 'check', 'enc', 'exc', 'price', 'present', 'memo', 'review'];
   function flow() {
     return FLOW.filter(function (s) {
       if (s === 'enc') return canQuote('encapsulation');
       if (s === 'exc') return canQuote('exclusion');
+      if (s === 'present') return S.home === true;
       return true;
     });
   }
@@ -201,6 +219,7 @@
     if (screen === 'exc') { if (S.exc.on) { var q2 = P.quote({ exclusion: S.exc }, BOOK, {}); if (!q2.ok) return q2.errors.join(' '); } }
     if (screen === 'price') { var p = priced(); if (!p.ok) return p.errors.join(' '); }
     if (screen === 'memo') { if (app.recording) return 'Stop the recording first.'; }
+    if (screen === 'review') { if (stale()) return 'The price changed after the customer said yes. Go back and show them again.'; }
     return null;
   }
 
@@ -435,14 +454,16 @@
         h('p', { class: 'muted', text: 'Heavy = lots of gaps, old or damaged siding and trim. Take a photo of why.' })));
       add(out, h('div', { class: 'card' }, h('h3', { text: 'Up to the windows (both options)' }),
         h('div', { class: 'grid2' }, field('Garage doors', x, 'garageDoors', { inputmode: 'numeric' }), field('Dryer/exhaust vents', x, 'exhaustVents', { inputmode: 'numeric' })),
-        h('div', { class: 'grid2' }, field('Foundation vents', x, 'foundationVents', { inputmode: 'numeric' }), field('Dig barrier (ft of decks, porches)', x, 'digDefenseFt', { inputmode: 'numeric' })),
-        S.enc.on ? h('p', { class: 'muted', text: 'Foundation vents are sealed by the encapsulation, so they are not charged twice.' }) : null));
+        h('div', { class: 'grid2' }, field('Foundation vents to cover (steel guard)', x, 'foundationVents', { inputmode: 'numeric' }), field('Foundation vents to replace', x, 'replaceVents', { inputmode: 'numeric' })),
+        field('Dig barrier (ft of decks, porches)', x, 'digDefenseFt', { inputmode: 'numeric' }),
+        S.enc.on ? h('p', { class: 'muted', text: 'Foundation vents are sealed by the encapsulation, so they are not charged twice.' }) : h('p', { class: 'muted', text: 'A steel guard goes over a vent that still works. Replace only vents that are broken or rusted through.' })));
       add(out, h('div', { class: 'card' }, h('h3', { text: 'Windows to the roof (Complete only)' }),
-        h('div', { class: 'grid2' }, field('Gable vents', x, 'gableVents', { inputmode: 'numeric' }), field('Ridge vent (ft)', x, 'ridgeVentFt', { inputmode: 'numeric' }))));
+        h('div', { class: 'grid2' }, field('Gable vents', x, 'gableVents', { inputmode: 'numeric' }), field('Ridge vent (ft)', x, 'ridgeVentFt', { inputmode: 'numeric' })),
+        h('label', { class: 'lbl', text: 'Roof' }), pills(x, 'roof', [['shingle', 'Shingle'], ['steep', 'Steep'], ['metal', 'Metal']]),
+        h('p', { class: 'muted', text: 'Steep or metal adds the roof safety setup (harnesses, anchors) to Complete. Metal is the most dangerous: slick, even dry.' })));
       add(out, h('div', { class: 'card' }, h('h3', { text: 'For the crew' }),
         h('label', { class: 'lbl', text: 'Foundation' }), pills(x, 'foundation', [['crawl', 'Crawl'], ['slab', 'Slab'], ['basement', 'Basement'], ['mixed', 'Mixed']], 'four'),
-        h('label', { class: 'lbl', text: 'Siding' }), pills(x, 'siding', [['vinyl', 'Vinyl'], ['brick', 'Brick'], ['wood', 'Wood'], ['mixed', 'Other']], 'four'),
-        h('label', { class: 'lbl', text: 'Roof' }), pills(x, 'roof', [['shingle', 'Shingle'], ['steep', 'Steep'], ['metal', 'Metal']])));
+        h('label', { class: 'lbl', text: 'Siding' }), pills(x, 'siding', [['vinyl', 'Vinyl'], ['brick', 'Brick'], ['wood', 'Wood'], ['mixed', 'Other']], 'four')));
     }
     add(out, bar({ totals: true }));
     return out;
@@ -466,7 +487,7 @@
     var out = h('div', { class: 'stack' }, h('p', { class: 'steps', text: 'The quote' }));
     if (!q.ok) add(out, h('p', { class: 'err', text: q.errors.join(' ') }));
     else {
-      add(out, h('p', { class: 'muted', text: 'Show the customer both. Start with Complete Protection.' }));
+      add(out, h('p', { class: 'muted', text: S.home ? 'Next you can show the customer both options full screen on your phone. Start with Complete Protection.' : 'Both options go out in the quote. Start with Complete Protection when you call.' }));
       add(out, optionCard(q.options.complete, true));
       add(out, optionCard(q.options.essential, false));
     }
@@ -478,6 +499,73 @@
       h('label', { class: 'lbl', text: 'Notes for the crew and the office (not shown to the customer)' }),
       h('textarea', { oninput: function (e) { S.notes = e.target.value; save(); } }, S.notes)));
     add(out, bar({}));
+    return out;
+  };
+
+  // ---------- show the customer (homeowner home) ----------
+  var SCOPE_TITLE = { encapsulation: 'crawl space encapsulation', exclusion: 'home exclusion' };
+  function payText(p) {
+    return p.steps.map(function (st) { return st.monthly ? st.when + ' of ' + money(st.monthly[0]) : st.when + ': ' + money(st.amount); }).join('  \u00b7  ');
+  }
+  function presentCard(o, q, recommended) {
+    var picked = S.accepted ? S.accepted.option === o.key : app.pick === o.key;
+    var lines = o.lines.filter(function (l) { return l.text; });
+    var plus = null;
+    if (o.key === 'complete') {
+      var inEssential = {};
+      q.options.essential.lines.forEach(function (l) { inEssential[l.key] = true; });
+      lines = lines.filter(function (l) { return !inEssential[l.key]; });
+      plus = h('p', { class: 'plus', text: 'Everything in Essential, plus:' });
+    }
+    return h('div', { class: 'opt' + (recommended ? ' rec' : '') + (picked ? ' picked' : ''), onclick: function () { if (!S.accepted) { app.pick = o.key; app.pickPlan = o.payments[0].key; render(); } } },
+      recommended ? h('span', { class: 'badge', text: 'Recommended' }) : null,
+      h('h2', { text: o.name }),
+      h('p', { class: 'price', text: money(o.total) }),
+      h('p', { class: 'muted', text: o.warranty.years + '-year warranty included' + (o.credit ? '  \u00b7  ' + money(o.credit) + ' credit already taken off' : '') }),
+      plus,
+      h('ul', null, lines.map(function (l) { return h('li', { text: l.text }); })),
+      o.payments.map(function (p) { return h('div', { class: 'pay' }, h('b', { text: p.label + ': ' }), payText(p)); }));
+  }
+  SCREENS.present = function () {
+    var q = priced();
+    var c = S.customer;
+    var out = h('div', { class: 'stack pres' });
+    if (!q.ok) { add(out, h('p', { class: 'err', text: q.errors.join(' ') })); add(out, bar({})); return out; }
+    add(out, h('div', { class: 'band' },
+      h('p', { class: 'kicker', text: 'Catchy Pest Solutions' }),
+      h('h1', { text: q.scopes.length > 1 ? 'Your encapsulation and exclusion options' : 'Your ' + SCOPE_TITLE[q.scopes[0]] + ' options' }),
+      h('p', { text: c.name + '  \u00b7  ' + c.address })));
+    var probs = visibleChecklist().filter(function (x) { return S.checklist[x.key].status === 'problem'; });
+    if (probs.length) {
+      add(out, h('div', { class: 'card' }, h('h3', { text: 'What ' + app.rep.first + ' found today' }),
+        h('div', { class: 'found' }, probs.map(function (x) {
+          var a = S.checklist[x.key];
+          return h('div', { class: 'item' }, h('b', { text: x.label + (x.reading ? ' (' + a.reading + '% moisture)' : '') }),
+            h('div', { class: 'thumbs' }, a.photos.slice(0, 4).map(function (p) { return h('img', { src: p.thumb, alt: '' }); })));
+        }))));
+    }
+    add(out, presentCard(q.options.complete, q, true));
+    add(out, presentCard(q.options.essential, q, false));
+    add(out, h('p', { class: 'muted', text: 'Good for ' + QUOTE_DAYS + ' days. You can cancel within 3 business days of signing. A copy of this quote is texted and emailed to you today.' }));
+    if (S.accepted) {
+      var o = q.options[S.accepted.option];
+      var plan = o.payments.filter(function (p) { return p.key === S.accepted.plan; })[0];
+      add(out, h('div', { class: 'card yes' },
+        h('h2', { text: 'Thank you! ' + o.name + ', ' + money(o.total) }),
+        h('p', { text: plan.label + '. ' + (plan.deposit ? 'Our office will call about the ' + money(plan.deposit) + ' deposit and your start date.' : 'Our office will call to set your start date.') }),
+        h('button', { class: 'link', onclick: function () { S.accepted = null; app.pick = null; save(); render(); }, text: 'Undo (they have not decided)' })));
+    } else if (app.pick) {
+      var po = q.options[app.pick];
+      add(out, h('div', { class: 'card' }, h('h3', { text: po.name + ': how would you like to pay?' }),
+        po.payments.length > 1 ? pills(app, 'pickPlan', po.payments.map(function (p) { return [p.key, p.label]; }), 'two') : h('p', { class: 'muted', text: po.payments[0].label }),
+        h('button', { class: 'primary', onclick: function () {
+          S.accepted = { option: app.pick, plan: app.pickPlan || po.payments[0].key, at: new Date().toISOString(), total: po.total };
+          save(); render();
+        }, text: 'Yes, let\u2019s do it' })));
+    } else {
+      add(out, h('p', { class: 'muted', style: 'text-align:center', text: 'Tap an option to choose it.' }));
+    }
+    add(out, bar({ nextText: S.accepted ? 'Next' : 'Not today, send the quote' }));
     return out;
   };
 
@@ -572,11 +660,20 @@
         h('p', { class: 'muted', text: q.scopes.join(' and ') }),
         h('p', { text: 'Essential ' + money(q.options.essential.total) + '  \u00b7  Complete ' + money(q.options.complete.total) }),
         h('p', { class: 'muted', text: problems.length + ' problem(s), ' + photoCount() + ' photo(s)' + (S.memo ? ', voice memo' : ', no voice memo') })),
-      h('p', { class: 'muted', text: 'Sending texts and emails the PDF quote to the customer within a few minutes, puts it on their Briostack account and sends you a copy in Slack with your call reminders.' }));
+      S.accepted ? h('div', { class: 'card yes' }, h('h3', { text: 'SOLD ON SITE: ' + q.options[S.accepted.option].name + ' ' + money(q.options[S.accepted.option].total) }),
+        h('p', { class: 'muted', text: (S.accepted.plan === 'monthly' ? 'Monthly plan' : 'Pay when done') + '. Sending also books the job and asks the office to collect the deposit. Then send the agreement from the tech app.' })) : null,
+      stale() ? h('p', { class: 'err', text: 'The price changed after the customer said yes. Go back and show them again.' }) : null,
+      h('p', { class: 'muted', text: S.accepted ? 'Sending texts and emails their copy of the quote within a few minutes and puts it on their Briostack account.' : 'Sending texts and emails the PDF quote to the customer within a few minutes, puts it on their Briostack account and sends you a copy in Slack with your call reminders.' }));
     if (waiting) add(out, h('p', { class: 'muted', text: 'Waiting for ' + app.uploads + ' upload(s) to finish\u2026' }));
-    add(out, bar({ nextText: app.busy ? 'Sending\u2026' : 'Send the quote', disabled: both(true, waiting || app.busy), onNext: submit }));
+    add(out, bar({ nextText: app.busy ? 'Sending\u2026' : 'Send the quote', disabled: both(true, waiting || app.busy || stale()), onNext: submit }));
     return out;
   };
+  // The customer said yes to a price that has since changed: ask again.
+  function stale() {
+    if (!S.accepted) return false;
+    var q = priced();
+    return !q.ok || q.options[S.accepted.option].total !== S.accepted.total || !q.options[S.accepted.option].payments.some(function (p) { return p.key === S.accepted.plan; });
+  }
   function photoCount() {
     var n = 0;
     Object.keys(S.checklist).forEach(function (k) { n += S.checklist[k].photos.length; });
@@ -602,6 +699,7 @@
       inputs: { encapsulation: S.enc, exclusion: S.exc, ladder: S.ladder, hazards: S.hazards },
       notes: S.notes,
       memo: S.memo,
+      accepted: S.accepted ? { option: S.accepted.option, plan: S.accepted.plan, at: S.accepted.at } : null,
       shown: { version: BOOK.version, creditAvailable: S.customer.creditAvailable || 0, essential: q.options.essential.total, complete: q.options.complete.total },
       started: S.started,
       submitted: new Date().toISOString(),
@@ -609,6 +707,7 @@
     api('submit', { draftId: S.draftId, quote: quote }).then(function () {
       app.busy = false;
       var name = S.customer.name;
+      app.sentSold = !!S.accepted;
       clearDraft();
       app.sentName = name;
       go('sent');
@@ -619,7 +718,8 @@
     return h('div', { class: 'stack' }, h('div', { class: 'card hero' },
       h('h1', { text: 'Sent' }),
       h('p', { text: 'The quote for ' + app.sentName + ' goes out in a few minutes. You will get a copy in Slack.' }),
-      h('p', { class: 'muted', text: 'Call them ' + (new Date().getHours() < 15 ? 'later today' : 'tomorrow') + ', again in ' + CALL_DAYS[1] + ' days and in ' + CALL_DAYS[2] / 7 + ' weeks.' })),
+      app.sentSold ? h('p', { class: 'muted', text: 'Sold on site: the job, work order and office task are set up right after. Send the agreement from the tech app.' })
+        : h('p', { class: 'muted', text: 'Call them ' + (new Date().getHours() < 15 ? 'later today' : 'tomorrow') + ', again in ' + CALL_DAYS[1] + ' days and in ' + CALL_DAYS[2] / 7 + ' weeks.' })),
       h('button', { class: 'primary', onclick: function () { refresh(); }, text: 'Done' }));
   };
 
@@ -655,6 +755,16 @@
       app.quotes = j.quotes || [];
       app.testMode = !!j.testMode;
       S = null;
+      var deep = OPEN_CUSTOMER;
+      OPEN_CUSTOMER = '';
+      if (deep) {
+        var saved = load();
+        if (saved ? String(saved.customer.customerId) === deep : false) { S = saved; go('customer'); return; }
+        var stop = app.stops.filter(function (x) { return String(x.customerId) === deep; })[0] || null;
+        if (saved ? !confirm('You have an unfinished quote for ' + saved.customer.name + '. Throw it away and start ' + (stop ? stop.name : 'customer ' + deep) + '?') : false) { go('home'); return; }
+        openCustomer(deep, stop);
+        return;
+      }
       go('home');
     }).catch(function (e) {
       root.innerHTML = '';

@@ -65,7 +65,7 @@ function officeTask(record, plan, config, nowMs) {
     title: `${test ? 'TEST ' : ''}${plan.task.title}`.slice(0, 120),
     taskTypeId: t.taskTypeId,
     statusId: 'ORDER_REQMNT_CREATED',
-    description: `${plan.task.description}\n\n${plan.instructions}`,
+    description: plan.task.description,
     employeeId: test ? t.testEmployeeId : t.employeeId,
     partyId: record.customer.customerId,
     startDate: cal.easternIso(nowMs),

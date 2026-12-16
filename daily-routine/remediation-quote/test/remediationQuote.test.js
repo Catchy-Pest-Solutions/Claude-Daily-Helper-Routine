@@ -24,12 +24,12 @@ test('encapsulation: liner area, essential vs complete, rounding', () => {
   assert.equal(m.wallSqft, 480);
   assert.equal(m.linerSqft, Math.ceil(1980 * 1.15));
   const e = q.options.essential;
-  // liner 2277 x 2.25 = 5123.25 + vents 360 + dehumidifier 2500 = 7983.25 -> 7990
-  assert.equal(e.work, 7990);
+  // liner 2277 x 2.60 = 5920.20 + vents 360 + dehumidifier 2500 = 8780.20 -> 8790
+  assert.equal(e.work, 8790);
   assert.ok(e.lines.some((l) => l.key === 'treatment' && /Bora-Care with Mold-Care/.test(l.text)));
   const c = q.options.complete;
-  // + walls 720 + sump 1500 + piers 320 = 10523.25 -> 10530
-  assert.equal(c.work, 10530);
+  // + walls 720 + sump 1500 + piers 320 = 11320.20 -> 11330
+  assert.equal(c.work, 11330);
   assert.ok(c.lines.some((l) => l.key === 'sump'));
   assert.ok(!e.lines.some((l) => l.key === 'sump'));
 });
@@ -64,6 +64,21 @@ test('exclusion minimum and small-job warranty, no deposit under $1,000', () => 
   assert.equal(e.payments[0].deposit, 0);
 });
 
+test('exclusion: roof safety on Complete for steep and metal roofs; vent guards or new vents', () => {
+  const metal = P.quote({ exclusion: { ...house, roof: 'metal', foundationVents: 4, replaceVents: 2 } }, book);
+  const roof = metal.options.complete.lines.find((l) => l.key === 'roof');
+  assert.equal(roof.amount, 300);
+  assert.match(roof.text, /metal roof/);
+  assert.ok(!metal.options.essential.lines.some((l) => l.key === 'roof'));
+  assert.equal(P.quote({ exclusion: { ...house, roof: 'steep' } }, book).options.complete.lines.find((l) => l.key === 'roof').amount, 200);
+  assert.ok(!P.quote({ exclusion: { ...house, roof: 'shingle' } }, book).options.complete.lines.some((l) => l.key === 'roof'));
+  const e = metal.options.essential.lines;
+  assert.match(e.find((l) => l.key === 'foundationVents').text, /steel vent guards \(4\)/);
+  assert.equal(e.find((l) => l.key === 'replaceVents').amount, 190);
+  const both = P.quote({ encapsulation: crawl, exclusion: { ...house, foundationVents: 4, replaceVents: 2 } }, book);
+  assert.ok(!both.options.essential.lines.some((l) => l.key === 'replaceVents' || l.key === 'foundationVents'));
+});
+
 test('foundation vents are left to the encapsulation when both are quoted', () => {
   const q = P.quote({ encapsulation: crawl, exclusion: { ...house, foundationVents: 8 } }, book);
   assert.ok(!q.options.essential.lines.some((l) => l.key === 'foundationVents'));
@@ -71,9 +86,12 @@ test('foundation vents are left to the encapsulation when both are quoted', () =
   assert.ok(alone.options.essential.lines.some((l) => l.key === 'foundationVents'));
 });
 
-test('warranty: 10% capped at $299, 4 years built in', () => {
+test('warranty: 10% ending in 9, $99 to $299, 4 years built in', () => {
   assert.deepEqual(P.warrantyFor(8000, book.warranty), { years: 5, prepaid: 1196, annualFee: 299, renewsAfterYears: 5 });
-  assert.deepEqual(P.warrantyFor(1500, book.warranty), { years: 5, prepaid: 600, annualFee: 150, renewsAfterYears: 5 });
+  assert.deepEqual(P.warrantyFor(1500, book.warranty), { years: 5, prepaid: 596, annualFee: 149, renewsAfterYears: 5 });
+  assert.equal(P.warrantyFor(2160, book.warranty).annualFee, 219);
+  assert.equal(P.warrantyFor(1000, book.warranty).annualFee, 99);
+  assert.deepEqual(P.warrantyFor(600, book.warranty), { years: 1, prepaid: 0, annualFee: 99, renewsAfterYears: 1 });
 });
 
 test('credit: 90-day payments, capped at 10%, only $1,000+ jobs', () => {
@@ -93,9 +111,16 @@ test('payments: 25% deposit; monthly plan adds up', () => {
   }
   const monthly = o.payments.find((p) => p.key === 'monthly');
   const last = monthly.steps[2];
+  // Three equal monthly payments (Briostack payment plans); the odd dollars go at completion.
   assert.equal(last.monthly.length, 3);
+  assert.equal(new Set(last.monthly).size, 1);
   assert.equal(last.monthly.reduce((a, b) => a + b, 0), last.amount);
-  assert.equal(monthly.steps[1].amount, Math.round(o.total * 0.5));
+  assert.ok(Math.abs(monthly.steps[1].amount - o.total * 0.5) <= 3);
+  for (const total of [1001, 4567, 18009, 9999]) {
+    const plan = P.paymentsFor(total, total, book).find((p) => p.key === 'monthly');
+    assert.equal(new Set(plan.steps[2].monthly).size, 1, String(total));
+    assert.equal(plan.steps.reduce((t, s) => t + s.amount, 0), total);
+  }
 });
 
 test('rep scopes: Steve H can only quote encapsulation', () => {
@@ -215,13 +240,13 @@ test('messages: text names both prices and the rep; no monthly talk under $1,000
   assert.doesNotMatch(R.messages(small, { pdf: 'x', memo: null }, config).email.paragraphs.join(' '), /monthly/);
 });
 
-test('sold plan: encapsulation waits for March 1, one appointment per crew day, price on the last', () => {
+test('sold plan: encapsulation waits for March 1, one appointment per crew day, price on day 1', () => {
   const r = R.buildRecord({ submission: submissionFor({ encapsulation: crawl, exclusion: house }), config, customer, now: NOW });
   const plan = R.soldPlan(r, 'complete', 'monthly', config, { today: '2026-12-15', soldBy: 'Joey J' });
   assert.equal(plan.start, '2027-03-01');
   assert.equal(plan.appointments.length, plan.days);
   assert.equal(plan.appointments.reduce((a, x) => a + x.price, 0), r.options.complete.total);
-  assert.equal(plan.appointments.at(-1).price, r.options.complete.total);
+  assert.equal(plan.appointments[0].price, r.options.complete.total);
   assert.ok(plan.appointments.every((a) => ![0, 6].includes(new Date(`${a.date}T12:00:00Z`).getUTCDay())));
   assert.match(plan.task.description, /Collect the \$[\d,]+ deposit/);
   const exc = R.buildRecord({ submission: submissionFor({ exclusion: house }), config, customer, now: NOW });
@@ -268,4 +293,59 @@ test('relay: REPS match config.json reps', () => {
     assert.ok(m, `rep ${r.id} missing or different in Code.gs`);
     assert.deepEqual(m[1].split(',').map((s) => s.trim().replace(/'/g, '')), r.scopes);
   }
+});
+
+test('words: red circles only on problem photos, inside the photo, one or two', () => {
+  const r = R.buildRecord({ submission: submissionFor({ encapsulation: crawl }), config, customer, now: NOW });
+  const words = { summary: 'Summary sentence long enough to pass the check, about the crawl space.', findings: { moisture: 'Damp framing.', termites: 'Mud tubes.' } };
+  assert.deepEqual(R.checkWords({ ...words, circles: { p1: [{ x: 0.4, y: 0.6, r: 0.12 }] } }, r), []);
+  assert.match(R.checkWords({ ...words, circles: { nope: [{ x: 0.4, y: 0.6, r: 0.12 }] } }, r).join(), /not a photo of a problem/);
+  assert.match(R.checkWords({ ...words, circles: { p1: [{ x: 1.4, y: 0.6, r: 0.12 }] } }, r).join(), /0 to 1/);
+  assert.match(R.checkWords({ ...words, circles: { p1: [] } }, r).join(), /one or two/);
+});
+
+test('PDF photos keep their shape and the circles land in place', () => {
+  const { photoBox, jpegSize } = require('../render');
+  const wide = photoBox('/p/a.jpg', { w: 1600, h: 1200 }, 210, [{ x: 0.5, y: 0.25, r: 0.1 }]);
+  assert.deepEqual([wide.w, wide.h], [236, 177]);
+  assert.deepEqual(wide.circles, [{ cx: 118, cy: 44, r: 18 }]);
+  const tall = photoBox('/p/b.jpg', { w: 1200, h: 1600 }, 210, []);
+  assert.deepEqual([tall.w, tall.h], [158, 210]);
+  assert.deepEqual(photoBox('/p/c.jpg', null, 210, [{ x: 0.5, y: 0.5, r: 0.1 }]).circles, []);
+  // a minimal JPEG header: SOI, APP0 (len 16), SOF0 with 480 x 640
+  const app0 = Buffer.concat([Buffer.from([0xff, 0xe0, 0x00, 0x10]), Buffer.alloc(14)]);
+  const sof = Buffer.from([0xff, 0xc0, 0x00, 0x11, 0x08, 0x01, 0xe0, 0x02, 0x80, 0x03, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+  assert.deepEqual(jpegSize(Buffer.concat([Buffer.from([0xff, 0xd8]), app0, sof])), { w: 640, h: 480 });
+  assert.equal(jpegSize(Buffer.from('not a jpeg')), null);
+});
+
+test('sold on site: the choice is checked, the customer gets a thank-you, not a pitch', () => {
+  const sub = { ...submissionFor({ encapsulation: crawl, exclusion: house }), accepted: { option: 'complete', plan: 'monthly', at: '2026-12-16T15:00:00Z' } };
+  const r = R.buildRecord({ submission: sub, config, customer, now: NOW });
+  assert.deepEqual(r.accepted, { option: 'complete', plan: 'monthly', at: '2026-12-16T15:00:00Z' });
+  const m = R.messages(r, { pdf: 'https://x', memo: null }, config);
+  assert.match(m.text, /Thank you for choosing Complete Protection/);
+  assert.doesNotMatch(m.text, /Two options/);
+  assert.match(m.slack, /Sold on site/);
+  assert.equal(R.buildRecord({ submission: submissionFor({ encapsulation: crawl }), config, customer, now: NOW }).accepted, null);
+  const small = { ...submissionFor({ exclusion: { on: true, length: 10, width: 10, condition: 'light' } }), accepted: { option: 'essential', plan: 'monthly' } };
+  assert.throws(() => R.buildRecord({ submission: small, config, customer, now: NOW }), /aren't offered/);
+});
+
+test('summaries: scope detail for the crew, the office task without the work order', () => {
+  const r = R.buildRecord({ submission: submissionFor({ encapsulation: crawl, exclusion: { ...house, roof: 'metal' } }), config, customer, now: NOW });
+  const plan = R.soldPlan(r, 'complete', 'monthly', config, { today: '2026-12-15', soldBy: 'Joey J' });
+  const sold = S.soldSummary(r, 'complete', 'monthly', plan);
+  assert.ok(sold.length <= 255);
+  assert.match(sold, /ENCAP: 2,277sf 20mil liner/);
+  assert.match(sold, /EXCL: /);
+  assert.match(sold, /METAL roof/);
+  const ess = R.soldPlan(R.buildRecord({ submission: submissionFor({ encapsulation: crawl }), config, customer, now: NOW }), 'essential', 'completion', config, { today: '2026-12-15', soldBy: 'x' });
+  assert.match(S.soldSummary(R.buildRecord({ submission: submissionFor({ encapsulation: crawl }), config, customer, now: NOW }), 'essential', 'completion', ess), /seal 8 vents, AprilAire E070\./);
+  assert.ok(S.quoteSummary(r).length <= 255);
+  assert.doesNotMatch(plan.task.description, /WORK ORDER/);
+  assert.match(plan.task.description, /route message/);
+  const wo = S.workOrder(r, 'complete', 'monthly', { soldDate: '2026-12-15' });
+  assert.match(wo, /HAZARD: METAL roof/);
+  assert.doesNotMatch(S.workOrder(r, 'essential', 'monthly', { soldDate: '2026-12-15' }), /HAZARD/);
 });

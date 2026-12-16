@@ -33,8 +33,10 @@ WordPress page /rep-quote/ ──> relay/Code.gs ──────────�
 ## The rep app
 
 The rep opens their own link (`catchypestsolutions.com/rep-quote/?k=<key>`,
-saved to the home screen). `?k=demo` runs it on a sample customer with
-nothing saved, for training.
+saved to the home screen; the morning route DM has it). Adding
+`&c=<customer ID>` opens that customer straight away (the route DM's
+"Quote this home in the app" link at an Inspection and Quote stop).
+`?k=demo` runs it on a sample customer with nothing saved, for training.
 
 1. **Home**: their open Inspection & Quote visits (theirs and unassigned,
    two weeks back and ahead; Daniel sees all), any customer by ID, their
@@ -47,12 +49,22 @@ nothing saved, for training.
    crawls), height, vents, piers, old insulation, debris, access door,
    drain trench, where the dehumidifier drains.
 5. **Exclusion**: length x width, stories, condition, counts (garage doors,
-   exhaust vents, foundation vents, dig barrier feet, gable vents, ridge
-   vent feet), foundation/siding/roof for the crew.
-6. **The quote**: both options live, as the customer will see them, plus
-   ladder, hazards and crew notes.
-7. **Voice memo**: about a minute, with talking points from the problems.
-8. **Send**: waits for uploads, then submits.
+   exhaust vents, foundation vents to cover with a steel guard, foundation
+   vents to replace, dig barrier feet, gable vents, ridge vent feet), the
+   roof (shingle, steep, metal: steep and metal add roof safety pay to
+   Complete), foundation and siding for the crew.
+6. **The quote**: both options live, plus ladder, hazards and crew notes.
+7. **Show the customer** (only when the homeowner is home): a clean full
+   screen of both options for the customer to look at on the rep's phone:
+   what was found (with photos), Complete (recommended) and Essential,
+   warranty, payment plans. The customer can tap an option, pick how to
+   pay and say yes right there; or "Not today, send the quote".
+8. **Voice memo**: about a minute, with talking points from the problems.
+9. **Send**: waits for uploads, then submits. Sold on site: the customer's
+   text and email are a thank-you with their copy (no follow-up calls), and
+   the routine books the job right after (no "Customer said yes" tap). If
+   the rep changes a measurement after the customer said yes, the app makes
+   them show the customer again.
 
 Steve H only sees the encapsulation steps (`reps[].scopes`). The page
 saves the draft on the phone, so a dropped signal or a closed tab loses
@@ -65,26 +77,34 @@ Starting numbers, Daniel's calls from Dec 15, 2026 unless marked:
 - **Two options**: Essential Protection (the minimum) and Complete
   Protection (the full recommendation, shown first). No discounts.
 - **Encapsulation** (minimum $5,000): 20 mil liner floor and walls with 15%
-  overlap at $2.25/sq ft (x1.25 under 24" tall), Bora-Care with Mold-Care on
+  overlap at $2.60/sq ft (raised from $2.25 on Dec 16 for margin) (x1.25 under 24" tall), Bora-Care with Mold-Care on
   every job, dehumidifier in both options ($2,500; $2,900 over 2,200 sq ft),
-  vents $45, old insulation $1/sq ft, debris $0.25-0.75/sq ft. Complete adds
+  vents sealed $45, old insulation $1/sq ft, debris $0.25-0.75/sq ft. Complete adds
   wall insulation ($1.50/sq ft), sump pump with the floor graded to it
   ($1,500 + $20/ft of trench), piers ($40), a new access door ($350).
 - **Exclusion** (minimum $350): Essential is everything from the foundation
   up to the windows ($7 per foot of perimeter x condition, plus garage door
-  seals $150, exhaust vent guards $60, foundation vents $45, dig barrier
-  $18/ft). Complete adds the windows to the roof ($8/ft x stories x
-  condition, gable vents $75, ridge vent guard $4/ft). No drilling into the
-  roof, 32 ft ladder limit, no door sweeps, one-way doors never quoted.
-  Foundation vents aren't charged twice when encapsulation is quoted too.
-- **Warranty**: annual fee 10% of the work, capped at $299 (a $99 floor is
-  Claude's suggestion). Jobs of $1,000+: 5 years, years 2-5 built into the
-  price (4 x the fee), renewing after; under $1,000: 1 year.
+  seals $150, exhaust vent guards $60, a steel vent guard over a foundation
+  vent $45 (HY-Guard VentGuard style, Daniel Dec 16), a new screened
+  foundation vent $95, dig barrier $18/ft). Complete adds the windows to the
+  roof ($8/ft x stories x condition, gable vents $75, ridge vent guard
+  $4/ft) and roof safety pay: steep roof $200, metal roof $300 (harnesses
+  and anchors; metal is slick even dry), $0 for an ordinary shingle roof.
+  No drilling into the roof, 32 ft ladder limit, no door sweeps, one-way
+  doors never quoted. Foundation vents aren't charged twice when
+  encapsulation is quoted too.
+- **Warranty renewal price** (Daniel, Dec 16: "simple good system"): 10%
+  of the work, rounded to a price ending in 9, never under $99 or over
+  $299 ($2,160 of work renews at $219; $8,000 at $299). Jobs of $1,000+:
+  5 years, years 2-5 built into the price (4 x the fee), then it renews
+  yearly at that fee; under $1,000: 1 year.
 - **Credit**: everything paid on the account in the last 90 days comes off
   jobs of $1,000+, capped at 10% of the price (Claude's suggestion).
 - **Payments**: under $1,000, pay when done, no deposit. $1,000+: a 25%
   deposit to get on the schedule, then either the balance when done or the
-  in-house monthly plan (50% when done, the rest over 3 months, card and
+  in-house monthly plan (about 50% when done, the rest in 3 **equal**
+  monthly payments, since Briostack payment plans charge the same amount
+  each month; the payment when done takes the odd dollars; card and
   checking on file). No financing company.
 - Quotes are good for 90 days. Encapsulation jobs start March 1, 2027;
   exclusion jobs Jan 4, 2027 (`briostack.jobsFrom`).
@@ -94,17 +114,33 @@ Starting numbers, Daniel's calls from Dec 15, 2026 unless marked:
 routine refuses quotes made with an older price book (the rep's price and
 the PDF can never disagree).
 
+## The PDF
+
+`render.js` fills `templates/quote.html`: the options and payments, a
+comparison table, what the rep found (up to 3 photos per problem, each
+shown whole, never cropped), the warranty and how to say yes. The routine
+writes the customer-facing sentences (`words.json`) and, where a problem is
+plain to see in a photo, a red circle around it (`circles`: center and
+radius as fractions of the photo). No circle when it isn't obvious
+(Daniel, Dec 16: "dont guess"); `checkWords` refuses circles off a problem
+photo or outside the picture.
+
 ## Briostack (tested on test customer #19696, Dec 15, 2026)
 
 - Service **instructions hold at most 255 characters** (a longer PATCH is a
-  400). The service gets a short summary; the full quote is the PDF on the
-  Documents tab and the crew work order a technicians-only PDF there (and
-  in the office task). (This also broke the inspection findings routine's
+  400). The service gets a summary packed with the scope (quote: both
+  options; sold: the chosen option's work, crew days, deposit, safety);
+  the full quote is the PDF on the Documents tab and the crew work order a
+  technicians-only PDF there. On each crew day the tech who has the job
+  gets the full work order in their morning route DM. The office task only
+  says what the office does (deposit, scheduling). (This also broke the inspection findings routine's
   Inspection & Quote bookings, fixed the same day; they are now unassigned
   too.)
 - An appointment's `price` can be set on POST and PATCH; the service's
   amounts are read-only. Sold jobs: one Initial (13026) appointment per crew
-  day, 8 hours, no technician, the whole price on the last day.
+  day, 8 hours, no technician, the whole price on day 1 (Daniel, Dec 16:
+  "invoice when the work is started, day 1"). The work order is only made
+  once the customer has picked Essential or Complete (the sold step).
 - Invoices filter by `serviceId` and `invoiceDate>="YYYY-MM-DDT00:00:00-05:00"`
   (a bare date is a 400); the 90-day credit sums `paidAmount`.
 - A Communications entry's type must match its contact method
@@ -132,7 +168,9 @@ the PDF can never disagree).
    app URL>`, then a new page `/rep-quote/` (noindex, not in a menu) with one
    Custom HTML block holding `wordpress/quote-page.dist.html`.
 5. **Test** with `?k=<Daniel's key>` on test customer 19696: send, check the
-   text, email, PDF, Briostack and Slack; tap "Customer said yes".
+   text, email, PDF, Briostack and Slack; tap "Customer said yes". Then a
+   second quote with "homeowner home" = yes, and accept it on the "Show the
+   customer" screen.
 6. **Go live**: `config.json` `testMode` false and `TEST_MODE` = `false` in
    Script Properties.
 

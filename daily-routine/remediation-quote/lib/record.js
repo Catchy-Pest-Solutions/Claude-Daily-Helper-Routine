@@ -60,8 +60,19 @@ function buildRecord({ submission, config, customer, now = Date.now() }) {
       outOfScope: c.status === 'problem' ? item.outOfScope || null : null,
     };
   });
+  // Accepted on site (the rep showed the customer the quote on the phone
+  // and they picked an option and a payment plan): send.js hands it to
+  // sold.js right after the quote goes out.
+  let accepted = null;
+  const a = submission.accepted;
+  if (a && P.OPTIONS.includes(a.option)) {
+    const plan = q.options[a.option].payments.find((p) => p.key === a.plan);
+    if (!plan) throw new Error(`the customer picked ${a.plan} payments, which aren't offered on ${$(q.options[a.option].total)}`);
+    accepted = { option: a.option, plan: a.plan, at: a.at || submission.submitted || null };
+  }
   return {
     quoteId: quoteIdFor(customer.customerId, submission.draftId, sentDate),
+    accepted,
     draftId: submission.draftId,
     status: 'sent',
     test: !!config.testMode,
@@ -95,7 +106,8 @@ function buildRecord({ submission, config, customer, now = Date.now() }) {
 
 const problems = (record) => record.checklist.filter((c) => c.status === 'problem');
 
-// words.json from the routine: { summary, findings: { <key>: sentence } }.
+// words.json from the routine: { summary, findings: { <key>: sentence },
+// circles?: { <photo ID>: [{ x, y, r }] } }.
 // Plain, kind and factual: no prices, no promises, no scare words.
 const BANNED = [/\$\d/, /\bAI\b/, /\bClaude\b/, /\bguarantee/i, /\bsafe\b/i, /non-?toxic/i, /\bdeadly\b/i, /\bdanger/i, /\bfree\b/i, /\bdiscount/i, /one-way door/i, /\bdoor sweep/i];
 function checkWords(words, record) {
@@ -110,6 +122,21 @@ function checkWords(words, record) {
     else if (s.length > 300) errors.push(`findings.${p.key}: over 300 characters`);
   }
   for (const k of Object.keys(findings)) if (!problems(record).some((p) => p.key === k)) errors.push(`findings.${k}: not a problem the rep marked`);
+  // Red circles (optional): { <photo ID>: [{ x, y, r }] }, only on a
+  // problem's own photos, only where the problem is plain to see.
+  const circles = words?.circles || {};
+  if (typeof circles !== 'object' || Array.isArray(circles)) errors.push('circles: an object of photo ID -> circles');
+  else {
+    const problemPhotos = new Set(problems(record).flatMap((p) => p.photos));
+    for (const [id, list] of Object.entries(circles)) {
+      if (!problemPhotos.has(id)) errors.push(`circles.${id}: not a photo of a problem the rep marked`);
+      if (!Array.isArray(list) || list.length < 1 || list.length > 2) { errors.push(`circles.${id}: one or two circles`); continue; }
+      for (const c of list) {
+        const ok = c && [c.x, c.y, c.r].every((v) => typeof v === 'number' && Number.isFinite(v)) && c.x >= 0 && c.x <= 1 && c.y >= 0 && c.y <= 1 && c.r >= 0.04 && c.r <= 0.45;
+        if (!ok) errors.push(`circles.${id}: x and y from 0 to 1, r from 0.04 to 0.45`);
+      }
+    }
+  }
   const all = [summary, ...Object.values(findings).map(text)].join('\n');
   for (const re of BANNED) if (re.test(all)) errors.push(`don't use ${re}`);
   return errors;
@@ -121,6 +148,8 @@ function messages(record, links, config) {
   const c = record.options.complete;
   const e = record.options.essential;
   const what = record.scopes.map((s) => (s === 'encapsulation' ? 'crawl space encapsulation' : 'exclusion')).join(' and ');
+  const yes = record.accepted ? record.options[record.accepted.option] : null;
+  if (yes) return acceptedMessages(record, links, config, { first, what, yes });
   const text = [
     `Hi ${first}, this is ${record.rep.first} with Catchy Pest Solutions. Here's your ${what} quote from today's visit: ${links.pdf}`,
     links.memo ? `I also recorded a quick voice memo about what I found: ${links.memo}` : null,
@@ -156,8 +185,38 @@ function fmtDate(ymd) {
 // "Customer said yes": the work order, the crew-day appointments and the
 // office task. Appointments are unassigned (the office drags them onto the
 // schedule), one per crew day, from the scope's start date (encapsulation
-// jobs from March 1, 2027), on business days. The price goes on the last
-// day (the job is invoiced when it's done); the deposit is collected first.
+// jobs from March 1, 2027), on business days. The price goes on the first
+// day (Daniel, Dec 16: "invoice when the work is started, day 1"); the
+// deposit is collected before that.
+// The customer said yes on site: a thank-you with their copy, no sales talk.
+function acceptedMessages(record, links, config, { first, what, yes }) {
+  const plan = yes.payments.find((p) => p.key === record.accepted.plan);
+  const deposit = plan.deposit ? ` Our office will call you about the ${$(plan.deposit)} deposit and to set your start date.` : ' Our office will call you to set your start date.';
+  const text = [
+    `Hi ${first}, this is ${record.rep.first} with Catchy Pest Solutions. Thank you for choosing ${yes.name} for your ${what}! Here's your copy of the quote: ${links.pdf}`,
+    links.memo ? `I also recorded a quick voice memo about what I found: ${links.memo}` : null,
+    `${deposit.trim()} Questions? Call or text ${config.officePhone}.`,
+  ].filter(Boolean).join('\n\n');
+  const email = {
+    subject: `Your ${what} with Catchy Pest Solutions`,
+    paragraphs: [
+      `Hi ${first},`,
+      `Thank you for choosing ${yes.name} (${$(yes.total)}, with a ${yes.warranty.years}-year warranty). Your copy of the quote is attached, with the photos from the visit.`,
+      links.memo ? `${record.rep.first} also recorded a short voice memo about the visit: ${links.memo}` : null,
+      `${deposit.trim()} You'll also get the service agreement to sign.`,
+      `If you have questions, reply to this email or call or text us at ${config.officePhone}.`,
+      'Catchy Pest Solutions',
+    ].filter(Boolean),
+  };
+  const slack = [
+    `*Sold on site: ${record.customer.name}* (#${record.customer.customerId}) ${record.quoteId}`,
+    `${yes.name} ${$(yes.total)}, ${plan.label.toLowerCase()}. The job, work order and office task are set up next.`,
+    `PDF: ${links.pdf}`,
+    'Send the agreement from the tech app for their signature. No follow-up calls needed.',
+  ].join('\n');
+  return { text, email, slack };
+}
+
 function soldPlan(record, optionKey, planKey, config, { today, soldBy }) {
   const o = record.options[optionKey];
   if (!o) throw new Error(`no ${optionKey} option on ${record.quoteId}`);
@@ -171,7 +230,7 @@ function soldPlan(record, optionKey, planKey, config, { today, soldBy }) {
   const appointments = [];
   let d = start;
   for (let i = 0; i < days; i++) {
-    appointments.push({ date: d, price: i === days - 1 ? o.total : 0, day: i + 1, of: days });
+    appointments.push({ date: d, price: i === 0 ? o.total : 0, day: i + 1, of: days });
     d = cal.addDays(d, 1);
     while (!cal.isBusinessDay(d)) d = cal.addDays(d, 1);
   }
@@ -182,7 +241,8 @@ function soldPlan(record, optionKey, planKey, config, { today, soldBy }) {
     description: [
       `${soldBy} sold ${o.name} (${record.quoteId}) for ${$(o.total)}. ${scope.paymentLine(o, planKey)}.`,
       deposit ? `Collect the ${$(deposit)} deposit (card and checking account on file for the monthly plan), then schedule the ${days} crew day(s): they're unassigned from ${start}.` : `No deposit (under $1,000). Schedule the ${days} crew day(s): they're unassigned from ${start}.`,
-      'The rep sends the agreement from the tech app for the customer to sign. The crew work order is below and on the Documents tab (technicians only).',
+      'The rep sends the agreement from the tech app for the customer to sign.',
+      `The crew's full work order is a technicians-only PDF on the Documents tab ("Work order ${record.quoteId}"), and each crew day it goes to the assigned tech in their morning Slack route message. Nothing to copy.`,
     ].join('\n'),
   };
   return { option: o, plan, instructions, appointments, start, days, deposit, task };

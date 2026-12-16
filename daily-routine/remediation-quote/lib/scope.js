@@ -17,7 +17,8 @@ const EXCLUSION_SUPPLIES = [
   'Copper mesh and fill fabric for pipe, wire and A/C line openings',
   'Polyurethane sealant and caulk guns; low-expansion pest-block foam (only behind mesh, never alone)',
   'Aluminum flashing coil for roof-line gaps (no drilling into the roof)',
-  'Foundation vent covers, dryer and exhaust vent guards, gable vent screen',
+  'Steel foundation vent guards (HY-Guard VentGuard style, about 11 x 18.5 in, black, pre-drilled) with masonry screws, plus screened replacement vents if any are to be replaced',
+  'Dryer and exhaust vent guards, gable vent screen',
   'Garage door rodent seals, dig barrier mesh and stakes, ridge vent guard',
   'Screws, washers, staples, construction adhesive',
   'Ladders (24 ft and 32 ft), ladder stabilizer and leveler, respirator, gloves, eye protection, headlamp',
@@ -57,10 +58,15 @@ function exclusionSteps(record, optionKey) {
   const encap = (record.scopes || []).includes('encapsulation');
   const steps = ['Walk the whole house first and photograph every entry point before sealing.'];
   steps.push('Foundation up to the windows: seal foundation gaps and voids, pipe, wire and A/C line openings and siding gaps (hardware cloth or copper mesh, then sealant).');
-  if (n(x.foundationVents) && !encap) steps.push(`Screen the ${fmt(x.foundationVents)} foundation vents.`);
+  if (n(x.foundationVents) && !encap) steps.push(`Cover the ${fmt(x.foundationVents)} foundation vents with steel vent guards over the existing vent (screw them to the foundation, no gaps at the edges).`);
+  if (n(x.replaceVents) && !encap) steps.push(`Replace the ${fmt(x.replaceVents)} damaged foundation vents with new screened vents, sealed in place.`);
   if (n(x.exhaustVents)) steps.push(`Guard the ${fmt(x.exhaustVents)} dryer and exhaust vents.`);
   if (n(x.garageDoors)) steps.push(`Rodent-proof seals on the ${fmt(x.garageDoors)} garage door(s).`);
   if (n(x.digDefenseFt)) steps.push(`Dig barrier along ${fmt(x.digDefenseFt)} ft of decks, porches and stoops.`);
+  const roof = record.metrics.exclusion?.roof;
+  if (complete && (roof === 'metal' || roof === 'steep')) {
+    steps.push(`HAZARD: ${roof === 'metal' ? 'METAL roof (slick, more dangerous than shingles)' : 'STEEP roof'}. Harness and roof anchor for anyone on the roof, ladder stabilizer, never alone on the roof, and stay off it when it's wet, frosty or windy.`);
+  }
   if (complete) {
     steps.push('Windows up to the roof: soffits, fascia, roof-line gaps and corners. Metal flashing or hardware cloth. No drilling into the roof.');
     if (n(x.gableVents)) steps.push(`Screen the ${fmt(x.gableVents)} gable vents.`);
@@ -69,6 +75,17 @@ function exclusionSteps(record, optionKey) {
   steps.push('No one-way doors unless the office asks (they belong to Critter Control).');
   steps.push('After photos of every sealed spot.');
   return steps;
+}
+
+// Ladder, hazards the rep noted, and a steep or metal roof (Complete
+// exclusion only: Essential stays below the windows).
+function safetyText(record, optionKey) {
+  const roof = record.scopes?.includes('exclusion') && optionKey === 'complete' ? record.metrics.exclusion?.roof : null;
+  return [
+    record.inputs.ladder && record.inputs.ladder !== 'none' ? `${record.inputs.ladder} ft ladder` : null,
+    roof === 'metal' ? 'METAL roof, harness' : roof === 'steep' ? 'steep roof, harness' : null,
+    ...(record.inputs.hazards || []),
+  ].filter(Boolean).join(', ');
 }
 
 function findingsLines(record) {
@@ -116,7 +133,8 @@ function workOrder(record, optionKey, planKey, { soldDate, soldBy } = {}) {
     `PRICE ${$(o.total)} incl. ${o.warranty.years}-year warranty${o.credit ? ` and a ${$(o.credit)} credit` : ''}. ${paymentLine(o, planKey)}.`,
     `CREW DAYS (estimate): ${Object.entries(o.crewDays).map(([s, d]) => `${s} ${d}`).join(', ')}.`,
   ];
-  if (record.inputs.hazards?.length || record.inputs.ladder) L.push(`SAFETY: ${[record.inputs.ladder && record.inputs.ladder !== 'none' ? `${record.inputs.ladder} ft ladder` : null, ...(record.inputs.hazards || [])].filter(Boolean).join(', ')}.`);
+  const safety = safetyText(record, optionKey);
+  if (safety) L.push(`SAFETY: ${safety}.`);
   if (record.scopes.includes('encapsulation')) {
     const m = record.metrics.encapsulation;
     L.push('', `ENCAPSULATION: ${fmt(m.floorSqft)} sq ft floor, ${fmt(m.perimeterFt)} ft of wall, ${m.heightIn}" high${m.tight ? ' (tight)' : ''}.`);
@@ -144,15 +162,77 @@ const MAX_INSTRUCTIONS = 255;
 const fit = (s) => (s.length <= MAX_INSTRUCTIONS ? s : `${s.slice(0, MAX_INSTRUCTIONS - 3).trimEnd()}...`);
 const mdy = (ymd) => `${Number(ymd.slice(5, 7))}/${Number(ymd.slice(8, 10))}/${ymd.slice(2, 4)}`;
 
+// Short names for each priced line, with the counts, for the 255-character
+// summaries (Daniel, Dec 16: "a summary of the service and scope of work,
+// more detail the better").
+function shortLine(record, l) {
+  const e = record.inputs.encapsulation || {};
+  const x = record.inputs.exclusion || {};
+  const me = record.metrics.encapsulation || {};
+  const mx = record.metrics.exclusion || {};
+  const names = {
+    liner: () => `${fmt(me.linerSqft)}sf 20mil liner`,
+    treatment: () => 'Bora-Care',
+    insulation: () => 'old insul out',
+    debris: () => 'debris out',
+    vents: () => `seal ${fmt(e.vents)} vents`,
+    dehumidifier: () => `AprilAire ${me.floorSqft > 2200 ? 'E100D' : 'E070'}`,
+    wallInsulation: () => `wall insul ${fmt(me.wallSqft)}sf`,
+    sump: () => `sump${n(e.trenchFt) ? `+${fmt(e.trenchFt)}ft trench` : ''}`,
+    piers: () => `wrap ${fmt(e.piers)} piers`,
+    accessDoor: () => 'new access door',
+    ground: () => `seal to windows ${fmt(mx.perimeterFt)}ft`,
+    foundationVents: () => `${fmt(x.foundationVents)} vent guards`,
+    replaceVents: () => `replace ${fmt(x.replaceVents)} vents`,
+    exhaustVents: () => `${fmt(x.exhaustVents)} exhaust guards`,
+    garageDoors: () => `${fmt(x.garageDoors)} garage seals`,
+    digDefense: () => `${fmt(x.digDefenseFt)}ft dig barrier`,
+    upper: () => 'windows to roof',
+    gableVents: () => `${fmt(x.gableVents)} gable screens`,
+    ridgeVent: () => `${fmt(x.ridgeVentFt)}ft ridge guard`,
+    roof: () => `${String(mx.roof || '').toUpperCase()} ROOF harness`,
+  };
+  return names[l.key] ? names[l.key]() : null;
+}
+
+const SCOPE_SHORT = { encapsulation: 'ENCAP', exclusion: 'EXCL' };
+
+// "ENCAP: a, b; EXCL: c, d" for an option's lines (only: a key filter).
+function scopeParts(record, option, only = () => true) {
+  return record.scopes.map((sc) => ({
+    tag: SCOPE_SHORT[sc] || sc,
+    bits: option.lines.filter((l) => l.scope === sc && l.text && only(l)).map((l) => shortLine(record, l)).filter(Boolean),
+  })).filter((p) => p.bits.length);
+}
+const partsText = (parts) => parts.map((p) => `${p.tag}: ${p.bits.join(', ')}${p.cut ? ' +more' : ''}`).join('; ');
+
+// Fill the template with as much scope detail as 255 characters allow:
+// drop the last details of the longest list first (marked "..."), then cut.
+function fitParts(make, groups) {
+  for (;;) {
+    const s = make(groups.map(partsText));
+    if (s.length <= MAX_INSTRUCTIONS) return s;
+    let longest = null;
+    for (const g of groups) for (const p of g) if (p.bits.length > 1 && (!longest || p.bits.length > longest.bits.length)) longest = p;
+    if (!longest) return fit(s);
+    longest.bits.pop();
+    longest.cut = true;
+  }
+}
+
 function quoteSummary(record) {
   const o = record.options;
-  return fit(`QUOTE ${record.quoteId} ${mdy(record.sentDate)} by ${record.rep.name}: ${record.scopes.join(' + ')}. Complete ${$(o.complete.total)} / Essential ${$(o.essential.total)}, good thru ${mdy(record.validUntil)}. Not sold yet. Quote PDF on the Documents tab.`);
+  const ess = scopeParts(record, o.essential);
+  const essKeys = new Set(o.essential.lines.map((l) => `${l.scope}:${l.key}`));
+  const extra = scopeParts(record, o.complete, (l) => !essKeys.has(`${l.scope}:${l.key}`));
+  return fitParts(([e, c]) => `QUOTE ${record.quoteId} ${record.rep.name} ${mdy(record.sentDate)}-${mdy(record.validUntil)}, not sold. Essential ${$(o.essential.total)} ${e}. Complete ${$(o.complete.total)} adds ${c || 'nothing'}. PDF in Documents.`, [ess, extra]);
 }
 
 function soldSummary(record, optionKey, planKey, plan) {
   const o = record.options[optionKey];
-  const safety = [record.inputs.ladder && record.inputs.ladder !== 'none' ? `${record.inputs.ladder} ft ladder` : null, ...(record.inputs.hazards || [])].filter(Boolean).join(', ');
-  return fit(`SOLD ${o.name} ${$(o.total)} (${record.quoteId}). ${plan.deposit ? `Deposit ${$(plan.deposit)} first. ` : ''}${plan.days} crew day(s). WORK ORDER: Documents tab, "Work order ${record.quoteId}".${safety ? ` Safety: ${safety}.` : ''}`);
+  const safety = safetyText(record, optionKey);
+  const parts = scopeParts(record, o);
+  return fitParts(([work]) => `SOLD ${o.name.replace(' Protection', '')} ${$(o.total)} ${record.quoteId}${plan.deposit ? `, ${$(plan.deposit)} dep first` : ''}. ${work}. ${plan.days} crew day(s).${safety ? ` SAFETY: ${safety}.` : ''} Work order: Documents + tech DM.`, [parts]);
 }
 
 module.exports = { quoteSummary, soldSummary, MAX_INSTRUCTIONS, quoteText, workOrder, EXCLUSION_SUPPLIES, ENCAPSULATION_SUPPLIES, paymentLine };

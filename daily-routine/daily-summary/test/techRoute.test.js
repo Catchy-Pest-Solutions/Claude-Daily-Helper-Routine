@@ -85,3 +85,49 @@ test('a long route splits into messages under Slack\'s limit, at stop boundaries
   assert.match(texts[1], /^\(Aaron's route, continued\)/);
   assert.equal(texts.join('\n').match(/^\*\*\d+\. /gm).length, 30);
 });
+
+test('remediation: the rep\'s quote app link, a deep link at Inspection and Quote stops, the work order on crew days', () => {
+  const RQ = require('../../remediation-quote/lib/record');
+  const P = require('../../remediation-quote/lib/pricing');
+  const rqConfig = require('../../remediation-quote/config.json');
+  assert.equal(R.quoteLinkFor({ steve: 'abc123' }, '17047'), `${rqConfig.pageUrl}?k=abc123`);
+  assert.equal(R.quoteLinkFor({ joey: 'x' }, '17047'), null);
+  assert.equal(R.quoteLinkFor(null, '17047'), null);
+
+  const crawl = { on: true, sections: [{ length: 30, width: 50 }], heightIn: 36, vents: 8, piers: 8, accessDoor: 'good' };
+  const q = P.quote({ encapsulation: crawl }, rqConfig.pricing, { scopes: ['encapsulation'] });
+  const record = RQ.buildRecord({
+    submission: { rep: 'steve', draftId: 'abcd1234', inputs: { encapsulation: crawl }, checklist: [], shown: { version: rqConfig.pricing.version, essential: q.options.essential.total, complete: q.options.complete.total } },
+    config: { ...rqConfig, testPhone: null, testEmail: null }, customer: { customerId: '50', name: 'Jo Crawl', first: 'Jo', address: '5 Damp Rd, Asheville', plans: [] }, now: Date.parse('2026-12-15T15:00:00Z'),
+  });
+  record.status = 'sold';
+  record.sold = { option: 'essential', plan: 'completion', date: '2026-12-15', by: 'Steve H' };
+  record.briostack = { serviceId: '900' };
+  assert.equal(R.soldRecordFor([{ status: 'sent' }, record], '900'), record);
+  assert.equal(R.soldRecordFor([{ status: 'sent' }], '900'), null);
+
+  const a = [
+    appt({ appointmentId: '1', customerId: '40', customerFirstName: 'Quinn', appointmentTypeId: '13028', scheduledTime: '09:00:00' }),
+    appt({ appointmentId: '2', customerId: '50', customerFirstName: 'Jo', customerLastName: 'Crawl', serviceId: '900', serviceCategoryId: '12509', appointmentTypeId: '13026', appointmentTypeName: 'Initial', scheduledTime: '11:00:00' }),
+  ];
+  const stops = R.stopsOf(a);
+  const link = `${rqConfig.pageUrl}?k=abc123`;
+  const ctx = {
+    today, trapJobs: [], findingsByStop: new Map(stops.map((s) => [s, { list: [] }])),
+    quoteLinks: new Map([['17047', link]]),
+    workOrders: new Map([[stops[1], { quoteId: record.quoteId, texts: R.workOrderTexts(record, 'Jo Crawl') }]]),
+  };
+  const texts = R.techTexts(R.TECHS[1], stops, ctx);
+  assert.match(texts[0], new RegExp(`📝 Your quote app: ${link.replace(/[.?]/g, '\\$&')}`));
+  assert.match(texts[0], /📝 \[Quote this home in the app\]\(.*abc123&c=40\)/);
+  assert.match(texts[0], /Remediation · 🆕 Initial/);
+  assert.match(texts[0], /🧰 Remediation job: the full crew work order is below/);
+  assert.match(texts.at(-1), /^🧰 Crew work order: Jo Crawl/);
+  assert.match(texts.at(-1), /WORK ORDER: ESSENTIAL PROTECTION/);
+  for (const t of texts) assert.ok(t.length <= 3500);
+  // No link for a tech who isn't a rep; a work order that couldn't load says where it is.
+  ctx.workOrders.set(stops[1], { error: 'no sold quote in Drive' });
+  const max = R.techTexts(R.TECHS[3], stops, ctx);
+  assert.doesNotMatch(max.join('\n'), /quote app/i);
+  assert.match(max[0], /work order on the Documents tab/);
+});

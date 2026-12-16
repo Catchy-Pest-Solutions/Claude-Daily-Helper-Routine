@@ -60,7 +60,10 @@
   .finding .covered { color: #11960B; font-weight: 700; font-size: 12px; }
   .finding .oos { color: #8A2D07; font-size: 12px; }
   .photos { display: flex; gap: 8px; margin-top: 4px; }
-  .photos img { height: {{photoHeight}}px; max-width: 236px; object-fit: cover; border-radius: 8px; border: 1px solid #DDE3DD; }
+  .photos { align-items: flex-start; }
+  .ph { position: relative; flex: none; }
+  .ph img { display: block; width: 100%; height: 100%; border-radius: 8px; border: 1px solid #DDE3DD; }
+  .ph svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
   .clear { margin-top: 16px; font-size: 12px; color: #4A554B; }
   .clear b { color: #0E120E; }
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-top: 14px; }
@@ -151,7 +154,7 @@
       <p>{{text}}</p>
       {{#coveredBy}}<p class="covered">Already covered by your {{coveredBy}} plan.</p>{{/coveredBy}}
       {{#outOfScope}}<p class="oos">{{outOfScope}}</p>{{/outOfScope}}
-      {{#hasPhotos}}<div class="photos">{{#photos}}<img src="{{.}}" alt="">{{/photos}}</div>{{/hasPhotos}}
+      {{#hasPhotos}}<div class="photos">{{#photos}}<div class="ph" style="width:{{w}}px;height:{{h}}px"><img src="{{src}}" alt="">{{#circles}}<svg viewBox="0 0 {{w}} {{h}}"><circle cx="{{cx}}" cy="{{cy}}" r="{{r}}" fill="none" stroke="#fff" stroke-width="6" opacity=".85"/><circle cx="{{cx}}" cy="{{cy}}" r="{{r}}" fill="none" stroke="#E01B1B" stroke-width="3.5"/></svg>{{/circles}}</div>{{/photos}}</div>{{/hasPhotos}}
     </div>
     {{/findings}}
     {{#clear}}<p class="clear"><b>Checked and clear:</b> {{clear}}.</p>{{/clear}}

@@ -33,7 +33,8 @@ function build(opts = {}) {
     .replace('/*@@APPS_SCRIPT_URL@@*/', () => url)
     .replace('/*@@PRICEBOOK@@*/null', () => JSON.stringify(book))
     .replace('/*@@CHECKLIST@@*/[]', () => JSON.stringify(checklist))
-    .replace('/*@@CALL_DAYS@@*/[0, 3, 21]', () => JSON.stringify(config.callDays));
+    .replace('/*@@CALL_DAYS@@*/[0, 3, 21]', () => JSON.stringify(config.callDays))
+    .replace('/*@@QUOTE_DAYS@@*/90', () => String(config.quoteDays));
   // The source's own notes (it says how to build) aren't needed on the site.
   page = page.replace(/^<!--[\s\S]*?-->\s*/, '');
 

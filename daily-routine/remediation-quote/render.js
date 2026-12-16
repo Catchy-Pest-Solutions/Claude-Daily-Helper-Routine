@@ -31,7 +31,9 @@ const SHORT = {
   piers: 'Piers wrapped',
   accessDoor: 'New sealed access door',
   ground: 'Entry points sealed, foundation to the windows',
-  foundationVents: 'Foundation vents screened',
+  foundationVents: 'Steel guards on foundation vents',
+  replaceVents: 'Damaged foundation vents replaced',
+  roof: 'Roof safety setup',
   exhaustVents: 'Dryer and exhaust vent guards',
   garageDoors: 'Garage door seals',
   digDefense: 'Dig barrier at decks and porches',
@@ -47,13 +49,53 @@ function headline(record) {
   return s[0] === 'encapsulation' ? 'Your crawl space encapsulation quote' : 'Your home exclusion quote';
 }
 
+// A JPEG's pixel size from its SOF marker (the app's photos are JPEGs made
+// by the phone's canvas). null when it can't tell.
+function jpegSize(buf) {
+  if (!buf || buf[0] !== 0xff || buf[1] !== 0xd8) return null;
+  let i = 2;
+  while (i + 9 < buf.length) {
+    if (buf[i] !== 0xff) return null;
+    const marker = buf[i + 1];
+    const len = buf.readUInt16BE(i + 2);
+    if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
+      return { h: buf.readUInt16BE(i + 5), w: buf.readUInt16BE(i + 7) };
+    }
+    i += 2 + len;
+  }
+  return null;
+}
+
+const MAX_PHOTO_WIDTH = 236;
+
+// One photo on the findings page, sized to its own shape (no cropping, so
+// the routine's red circles land where it put them). circles: [{x, y, r}],
+// 0 to 1 of the photo's width, height and shorter side.
+function photoBox(file, size, height, circles) {
+  const aspect = size ? size.w / size.h : 4 / 3;
+  let w = Math.round(height * aspect);
+  let h = height;
+  if (w > MAX_PHOTO_WIDTH) {
+    w = MAX_PHOTO_WIDTH;
+    h = Math.round(MAX_PHOTO_WIDTH / aspect);
+  }
+  const short = Math.min(w, h);
+  return {
+    src: `file://${file}`,
+    w,
+    h,
+    circles: size ? (circles || []).map((c) => ({ cx: Math.round(c.x * w), cy: Math.round(c.y * h), r: Math.round(c.r * short) })) : [],
+  };
+}
+
 function paymentText(p) {
   const after = p.steps.filter((s) => !/^Deposit/.test(s.when));
   return after.map((s) => (s.monthly ? `${s.when} of ${$(s.monthly[0])}` : `${$(s.amount)} ${s.when.toLowerCase()}`)).join(', then ');
 }
 
-// The template's data. photoFile(id) -> file path or null.
-function pdfModel(record, words, config, { photoFile, testMode, today }) {
+// The template's data. photoFile(id) -> file path or null; photoSize(id)
+// -> { w, h } or null.
+function pdfModel(record, words, config, { photoFile, photoSize = () => null, testMode, today }) {
   const complete = record.options.complete;
   const essential = record.options.essential;
   const keyOf = (l) => `${l.scope}:${l.key}`;
@@ -74,8 +116,11 @@ function pdfModel(record, words, config, { photoFile, testMode, today }) {
     if (record.scopes.length > 1) compare.push({ group: SCOPE_NAMES[sc] });
     for (const l of complete.lines.filter((x) => x.text && x.scope === sc)) compare.push({ text: l.text, e: inEssential.has(keyOf(l)) });
   }
+  const problemCount = R.problems(record).length;
+  const photoHeight = problemCount <= 2 ? 210 : problemCount <= 4 ? 170 : 140;
+  const circles = words.circles || {};
   const findings = R.problems(record).map((p) => {
-    const photos = p.photos.map(photoFile).filter(Boolean).slice(0, MAX_PHOTOS).map((f) => `file://${f}`);
+    const photos = p.photos.filter((id) => photoFile(id)).slice(0, MAX_PHOTOS).map((id) => photoBox(photoFile(id), photoSize(id), photoHeight, circles[id]));
     return { label: p.label, reading: p.reading, text: String(words.findings[p.key]).trim(), coveredBy: p.coveredBy, outOfScope: p.outOfScope, photos, hasPhotos: photos.length > 0 };
   });
   const encapLater = record.scopes.includes('encapsulation') && config.briostack.jobsFrom.encapsulation > today;
@@ -100,7 +145,6 @@ function pdfModel(record, words, config, { photoFile, testMode, today }) {
     completeTotal: $(complete.total),
     depositNote: deposits ? `A 25% deposit gets you on the schedule (jobs of $1,000 or more). ${startNote ? `Our ${startNote}; reserve your spot now.` : 'We schedule your crew as soon as it is in.'}` : null,
     findings,
-    photoHeight: findings.length <= 2 ? 210 : findings.length <= 4 ? 170 : 140,
     clear: record.checklist.filter((c) => c.status === 'clear').map((c) => c.label.toLowerCase()).join(', ') || null,
     unchecked: record.checklist.filter((c) => c.status === 'unknown').map((c) => c.label.toLowerCase()).join(', ') || null,
     homeownerHome: record.homeownerHome,
@@ -127,7 +171,11 @@ async function main() {
     const f = path.join(dir, 'photos', `${id}.jpg`);
     return fs.existsSync(f) ? path.resolve(f) : null;
   };
-  const model = pdfModel(record, words, config, { photoFile, testMode: config.testMode, today: record.sentDate });
+  const photoSize = (id) => {
+    const f = photoFile(id);
+    return f ? jpegSize(fs.readFileSync(f)) : null;
+  };
+  const model = pdfModel(record, words, config, { photoFile, photoSize, testMode: config.testMode, today: record.sentDate });
   const html = renderString(fs.readFileSync(path.join(__dirname, 'templates', 'quote.html'), 'utf8'), [model]);
   const htmlPath = path.join(dir, 'quote.html');
   fs.writeFileSync(htmlPath, html);
@@ -154,4 +202,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { pdfModel, headline, paymentText };
+module.exports = { pdfModel, headline, paymentText, jpegSize, photoBox };

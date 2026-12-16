@@ -7,6 +7,8 @@
 //    the Documents tab, a Communications entry
 // 4. the record in Drive (the rep app's "Your sent quotes") and the sheet row
 // 5. $S/slack.json: the DMs for the routine to send (rep, Daniel)
+// 6. accepted on site (the customer picked an option on the rep's phone):
+//    $S/sold-event.json for sold.js, named in the status as soldEvent
 // Prints one JSON status; each step's result is in $S/send.json.
 // --dry-run: writes nothing outside $S, prints what it would send.
 'use strict';
@@ -146,13 +148,21 @@ async function main() {
   if (test) dms.push({ to: config.danielSlackUserId, text: `TEST (live, this goes to ${record.rep.name}):\n${msg.slack}` });
   else {
     dms.push({ to: record.rep.slack, text: msg.slack });
-    if (record.rep.slack !== config.danielSlackUserId) dms.push({ to: config.danielSlackUserId, text: `Quote sent by ${record.rep.name}: ${record.customer.name}, Complete ${$(record.options.complete.total)} / Essential ${$(record.options.essential.total)}. ${links.pdf}` });
+    const yes = record.accepted ? record.options[record.accepted.option] : null;
+    if (record.rep.slack !== config.danielSlackUserId) dms.push({ to: config.danielSlackUserId, text: yes ? `Sold on site by ${record.rep.name}: ${record.customer.name}, ${yes.name} ${$(yes.total)}. ${links.pdf}` : `Quote sent by ${record.rep.name}: ${record.customer.name}, Complete ${$(record.options.complete.total)} / Essential ${$(record.options.essential.total)}. ${links.pdf}` });
   }
   const problems = Object.entries(results).filter(([, v]) => typeof v === 'string' && v.startsWith('failed')).map(([k, v]) => `${k} ${v}`);
   if (!delivered && !dry) problems.unshift('the customer got neither the text nor the email');
   writeJson(path.join(dir, 'slack.json'), { dms, problems });
 
-  const status = { status: dry ? 'dry_run' : delivered ? 'sent' : 'not_delivered', quoteId: record.quoteId, test, results, problems, pdf: links.pdf };
+  // Accepted on site: the sold event for sold.js (run it with its own --out,
+  // it writes its own slack.json).
+  let soldEvent = null;
+  if (record.accepted && record.recordFileId && !dry) {
+    soldEvent = path.join(dir, 'sold-event.json');
+    writeJson(soldEvent, { event: 'remediation_quote_sold', quoteId: record.quoteId, recordFileId: record.recordFileId, option: record.accepted.option, plan: record.accepted.plan, rep: record.rep.id, onSite: true });
+  }
+  const status = { status: dry ? 'dry_run' : delivered ? 'sent' : 'not_delivered', quoteId: record.quoteId, test, results, problems, pdf: links.pdf, accepted: record.accepted || null, soldEvent };
   if (!dry) writeJson(sendFile, status);
   console.log(JSON.stringify(status, null, 1));
   if (dry) console.log(`\nTEXT:\n${textBody}\n\nEMAIL: ${subject}\n${msg.email.paragraphs.join('\n\n')}\n\nSLACK:\n${dms.map((d) => `${d.to}: ${d.text}`).join('\n')}`);

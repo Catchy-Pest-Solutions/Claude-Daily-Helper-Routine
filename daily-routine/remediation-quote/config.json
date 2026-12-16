@@ -11,6 +11,7 @@
   "danielSlackUserId": "U09LQDUPQTC",
   "driveFolder": "Remediation Quotes",
   "sheetId": null,
+  "pageUrl": "https://catchypestsolutions.com/rep-quote/",
   "sheetName": "Remediation Quotes",
 
   "quoteDays": 90,
@@ -63,18 +64,18 @@
 
   "pricing": {
     "_about": "Starting price book (Daniel, Dec 15, 2026). Material costs: SiteOne bid 8983837 (Nov 24, 2026). Labor: 2-man crew at about $32/hr loaded. Encapsulation lands near 52% margin on a typical job; exclusion is calibrated to a competitor's quote Daniel shared and published prices. The web page has this price book built in: after a change, run node daily-routine/remediation-quote/build.js and paste the new page into WordPress (the routine refuses a quote whose prices don't match).",
-    "version": "2026-12-15",
+    "version": "2026-12-16",
     "roundTo": 10,
     "deposit": { "percent": 25, "minJob": 1000, "_doc": "25% to get on the schedule, jobs of $1,000 or more; none under (Daniel, Dec 15)." },
-    "monthly": { "minJob": 1000, "atCompletionPercent": 50, "months": 3, "_doc": "In-house plan, no interest, card and checking account on file: deposit, 50% when the work is done, the rest over 3 months." },
-    "warranty": { "percent": 10, "minFee": 99, "maxFee": 299, "prepaidYears": 4, "years": 5, "minJob": 1000, "smallJobYears": 1, "_doc": "Annual fee 10% of the work, $99 to $299 (Daniel, Dec 15: 10% capped at $299; $99 floor is Claude's suggestion). Jobs of $1,000+: a 5-year warranty with years 2-5 built into the price; under $1,000: 1 year, renewal optional. After that it renews at the annual fee." },
+    "monthly": { "minJob": 1000, "atCompletionPercent": 50, "months": 3, "_doc": "In-house plan, no interest, card and checking account on file: deposit, about 50% when the work is done, the rest in 3 equal monthly payments (Briostack payment plans charge the same amount each month, Daniel Dec 16); the payment at completion takes the odd dollars." },
+    "warranty": { "percent": 10, "minFee": 99, "maxFee": 299, "prepaidYears": 4, "years": 5, "minJob": 1000, "smallJobYears": 1, "_doc": "The renewal price: 10% of the work, rounded to a price ending in 9, from $99 to $299 (Daniel, Dec 15: 10% capped at $299, 'simple good system'). Jobs of $1,000+: a 5-year warranty with years 2-5 built into the price (4 x the renewal price); under $1,000: 1 year. After that it renews each year at the same price." },
     "credit": { "days": 90, "minJob": 1000, "maxPercent": 10, "_doc": "Everything paid on the account in the last 90 days comes off as a credit (Daniel, Dec 15), on jobs of $1,000+, at most 10% of the price (Claude's suggestion so a recent $447 Critter Control initial can't wipe out a small job)." },
     "encapsulation": {
       "minimum": 5000,
       "linerOverlap": 0.15,
       "tightUnderInches": 24,
       "rates": {
-        "linerSystem": 2.25,
+        "linerSystem": 2.6,
         "tightCrawlFactor": 1.25,
         "insulationRemoval": 1.0,
         "debris": { "none": 0, "some": 0.25, "heavy": 0.75 },
@@ -99,9 +100,12 @@
         "garageDoor": 150,
         "digDefensePerFt": 18,
         "foundationVent": 45,
+        "replaceVent": 95,
         "exhaustVent": 60,
         "gableVent": 75,
-        "ridgeVentPerFt": 4
+        "ridgeVentPerFt": 4,
+        "_roof": "Roof safety on Complete (the work above the windows): steep and metal roofs take harnesses, anchors and slower work (Daniel, Dec 16: hazard pay, metal is more dangerous than shingles; kept modest).",
+        "roof": { "shingle": 0, "steep": 200, "metal": 300 }
       }
     },
     "text": {
@@ -121,13 +125,15 @@
       },
       "exclusion": {
         "ground": "Seal entry points from the foundation up to the windows: foundation gaps and voids, pipe, wire and A/C line openings, and gaps in the siding",
-        "foundationVents": "Screen the foundation vents ({foundationVents})",
+        "foundationVents": "Cover the foundation vents with steel vent guards ({foundationVents})",
+        "replaceVents": "Replace damaged foundation vents with new screened vents ({replaceVents})",
         "exhaustVents": "Guard the dryer and exhaust vents ({exhaustVents})",
         "garageDoors": "Rodent-proof garage door seals ({garageDoors})",
         "digDefense": "Dig barrier along {digDefenseFt} ft of decks, porches and stoops",
         "upper": "Seal entry points from the windows up to the roof: soffits, fascia, roof-line gaps and corners (no drilling into the roof)",
         "gableVents": "Screen the gable vents ({gableVents})",
-        "ridgeVent": "Ridge vent guard ({ridgeVentFt} ft)"
+        "ridgeVent": "Ridge vent guard ({ridgeVentFt} ft)",
+        "roof": "Roof safety setup for the {roofName} roof: harnesses and roof anchors"
       }
     }
   }
