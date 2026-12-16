@@ -17,8 +17,8 @@
   "sheetName": "Remediation Quotes",
 
   "quoteDays": 90,
-  "_callDays": "The rep's calls after a quote goes out (Daniel, Dec 15): same day, 3 days later, 3 weeks later.",
-  "callDays": [0, 3, 21],
+  "_callDays": "Follow-up after a quote goes out (Daniel, Dec 16): the rep calls right away on site if they have time (day 0), then the morning route DM reminds them to follow up on the first business day at least 3 days later. The rep answers questions and gets the yes; the office confirms the day and takes payment.",
+  "callDays": [0, 3],
 
   "briostack": {
     "categoryId": "12509",

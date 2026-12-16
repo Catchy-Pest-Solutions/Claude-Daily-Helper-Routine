@@ -581,6 +581,14 @@ HomeShield Critter + Wildlife/Rodent · 🆕 Initial · ⏰ 1:00 PM – 3:00 PM
   in Drive). If it couldn't load, the stop points to the Documents tab
   instead and `errors` says why. The quote link is the rep's own: never
   post it anywhere else.
+- Quote follow-ups (Daniel, Dec 16): the rep calls on site after sending
+  if there's time; a few days later (`callDays` in
+  `remediation-quote/config.json`, moved to a business day) the rep's DM
+  ends with "📞 Quotes to follow up on today": each sent quote not sold
+  yet, with the customer's phone, both prices and an "Open it" link. The
+  rep answers questions and gets the yes; the office confirms the day and
+  takes payment. A rep with no stops that day still gets it, after the
+  "No appointments" line.
 - 🔍 lists the inspection findings version 2.0 (`inspection-findings/config.json`)
   the tech can still post there, with the bonus (the same on every visit
   since Dec 8). A finding is left out when the customer has an active or

@@ -111,8 +111,20 @@ function buildRecord({ submission, config, customer, now = Date.now() }) {
     memo: submission.memo?.id ? { fileId: submission.memo.id, seconds: submission.memo.seconds } : null,
     started: submission.started,
     submitted: submission.submitted,
-    calls: config.callDays.map((d) => cal.addDays(sentDate, d)),
+    calls: followUpDays(sentDate, config.callDays),
   };
+}
+
+// The follow-up days after sending: day 0 is the send day (call on site);
+// each later one is the first business day at least that many days out,
+// when the rep's morning route DM reminds them.
+function followUpDays(sentDate, days) {
+  return days.map((n) => {
+    if (!n) return sentDate;
+    let d = cal.addDays(sentDate, n);
+    while (!cal.isBusinessDay(d)) d = cal.addDays(d, 1);
+    return d;
+  });
 }
 
 // The buyer may cancel until midnight of the third business day after the
@@ -191,12 +203,12 @@ function messages(record, links, config) {
       'Catchy Pest Solutions',
     ].filter(Boolean),
   };
-  const callDays = record.calls.map((d, i) => `${i === 0 ? 'today' : fmtDate(d)}`).join(', ');
+  const reminders = record.calls.slice(1).map(fmtDate);
   const slack = [
     `*Quote sent: ${record.customer.name}* (#${record.customer.customerId}) ${record.quoteId}`,
     `Complete ${$(c.total)} · Essential ${$(e.total)}${c.credit ? ` (with a ${$(c.credit)} credit)` : ''}`,
     `PDF: ${links.pdf}`,
-    `Call them: ${callDays}. When they say yes, open the quote app and tap "Customer said yes".`,
+    `If you have time, call them now while you're on site. ${reminders.length ? `We'll remind you ${reminders.join(' and ')} in your route DM to follow up and get it confirmed. ` : ''}Answer their questions; when they say yes, open the quote app and tap "Customer said yes". The office confirms the day and takes payment.`,
   ].join('\n');
   return { text, email, slack };
 }
@@ -309,4 +321,4 @@ function sheetRow(record) {
   };
 }
 
-module.exports = { cancelDeadline, quoteIdFor, coveredBy, buildRecord, problems, checkWords, messages, soldPlan, sheetRow, fmtDate, BANNED };
+module.exports = { cancelDeadline, followUpDays, quoteIdFor, coveredBy, buildRecord, problems, checkWords, messages, soldPlan, sheetRow, fmtDate, BANNED };

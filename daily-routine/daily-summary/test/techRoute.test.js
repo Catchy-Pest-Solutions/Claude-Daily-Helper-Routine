@@ -131,3 +131,15 @@ test('remediation: the rep\'s quote app link, a deep link at Inspection and Quot
   assert.doesNotMatch(max.join('\n'), /quote app/i);
   assert.match(max[0], /work order on the Documents tab/);
 });
+
+test('quote follow-ups: sent quotes due today, with phone, prices and link', () => {
+  const rec = (over) => ({ status: 'sent', sentDate: '2026-12-15', calls: ['2026-12-15', '2026-12-18'], customer: { customerId: '19696', name: 'Sam Sample', phones: ['+18285550100'] }, options: { complete: { total: 12096 }, essential: { total: 9556 } }, ...over });
+  const due = R.followUpsDue([rec(), rec({ status: 'sold', sold: {} }), rec({ calls: ['2026-12-16', '2026-12-21'] })], '2026-12-18');
+  assert.equal(due.length, 1);
+  const text = R.followUpText(due, 'https://catchypestsolutions.com/rep-quote/?k=abc');
+  assert.match(text, /Quotes to follow up on today \(1\)/);
+  assert.match(text, /\*Sam Sample\* \(#19696\) \(828\) 555-0100: Complete \$12096 · Essential \$9556, sent Tue, Dec 15/);
+  assert.match(text, /\[Open it\]\(https:\/\/catchypestsolutions.com\/rep-quote\/\?k=abc&c=19696\)/);
+  assert.match(text, /office confirms the day and takes payment/);
+  assert.equal(R.followUpsDue([rec()], '2026-12-15').length, 0);
+});

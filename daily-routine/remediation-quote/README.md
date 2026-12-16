@@ -68,7 +68,11 @@ and Quote stop on the rep's route.
    of cancellation, and the office doesn't send an e-signature. Or "sign
    later": the office sends the agreement for e-signature.
 8. **Voice memo**: about a minute, with talking points from the problems.
-9. **Send**: waits for uploads, then submits. Sold on site: the customer's
+9. **Send**: waits for uploads, then submits. The Sent screen tells the
+   rep to call now while on site if there's time; a few days later
+   (`callDays`) their morning route DM lists the quote under "📞 Quotes to
+   follow up on today" until it's sold. The rep answers questions and gets
+   the yes; the office confirms the day and takes payment. Sold on site: the customer's
    text and email are a thank-you with their copy (no follow-up calls), and
    the routine books the job right after (no "Customer said yes" tap). If
    the rep changes a measurement after the customer said yes, the app makes
@@ -193,6 +197,5 @@ photo or outside the picture.
 ## Later (phase 2)
 
 - AI nurture texts and emails after the quote (educational, not salesy).
-- The rep's call list (same day, +3 days, +3 weeks) in the daily route DM.
 - Every new Critter Control customer gets an Inspection & Quote visit.
 - Attic insulation (blown-in, sanitize) as a third scope.

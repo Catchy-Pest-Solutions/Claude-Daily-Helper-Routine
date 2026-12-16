@@ -229,6 +229,28 @@ function workOrderTexts(record, customer) {
   return texts;
 }
 
+// Quotes the rep sent that are due a follow-up today (Daniel, Dec 16: call
+// on site if there's time, then a reminder a few days later). Not sold yet,
+// and today is one of the record's follow-up days after the send day.
+function followUpsDue(records, today) {
+  return records.filter((r) => r.status === 'sent' && !r.sold && (r.calls || []).slice(1).includes(today))
+    .sort((a, b) => String(a.sentDate).localeCompare(String(b.sentDate)));
+}
+
+function followUpText(records, link) {
+  const fmtPhone = (p) => (/^\+1\d{10}$/.test(p || '') ? `(${p.slice(2, 5)}) ${p.slice(5, 8)}-${p.slice(8)}` : p || '');
+  const lines = [`📞 Quotes to follow up on today (${records.length}): call, answer their questions and get it confirmed.`];
+  for (const r of records) {
+    const c = r.customer || {};
+    const o = r.options || {};
+    const phone = fmtPhone((c.phones || [])[0]);
+    const open = link ? ` · [Open it](${link}&c=${c.customerId})` : '';
+    lines.push(`• *${c.name}* (#${c.customerId})${phone ? ` ${phone}` : ''}: Complete ${money(o.complete?.total || 0)} · Essential ${money(o.essential?.total || 0)}, sent ${shortDay(r.sentDate)}${open}`);
+  }
+  lines.push('When they say yes, tap "Customer said yes" in the app. The office confirms the day and takes payment.');
+  return lines.join('\n');
+}
+
 function stopLines(stop, n, ctx, tech = {}) {
   const { first, appts } = stop;
   const lines = [`**${n}. ${customerName(first)}**`];
@@ -402,7 +424,8 @@ async function main() {
   // (Drive, the remediation quote app's folder).
   const quoteLinks = new Map();
   const workOrders = new Map();
-  const reps = TECHS.filter((t) => RQ_CONFIG.reps.some((r) => r.employeeId === t.id) && routeAppts.some((a) => techOf(a) === t.id));
+  const followUps = new Map();
+  const reps = TECHS.filter((t) => RQ_CONFIG.reps.some((r) => r.employeeId === t.id));
   if (reps.length) {
     try {
       const folder = (await rqDrive.find(`name='${RQ_CONFIG.driveFolder}' and mimeType='application/vnd.google-apps.folder' and trashed=false`, 'id', 2))[0];
@@ -415,6 +438,17 @@ async function main() {
       }
     } catch (err) {
       errors.push(`quote app links: ${err.message} (left off the route DMs)`);
+    }
+    for (const t of reps) {
+      const rep = RQ_CONFIG.reps.find((r) => r.employeeId === t.id);
+      try {
+        const records = [];
+        for (const f of await rqDrive.findRecords({ rep: rep.id, status: 'sent' })) records.push(await rqDrive.readJson(f.id));
+        const due = followUpsDue(records, today);
+        if (due.length) followUps.set(t.id, followUpText(due, quoteLinks.get(t.id)));
+      } catch (err) {
+        errors.push(`quote follow-ups for ${t.first}: ${err.message} (left off the route DM)`);
+      }
     }
   }
   const ctx = { today, trapJobs, findingsByStop: new Map(), minimum, quoteLinks, workOrders };
@@ -445,7 +479,7 @@ async function main() {
       channel: tech.slack,
       appointments: stops.reduce((n, st) => n + st.appts.length, 0),
       stops: stops.map((st) => ({ customerId: String(st.first.customerId), customer: customerName(st.first), address: streetCity(st.first.serviceAddress), appointmentIds: st.appts.map((a) => String(a.appointmentId)), findings: ctx.findingsByStop.get(st), workOrder: workOrders.get(st)?.quoteId || null })),
-      texts: techTexts(tech, stops, ctx),
+      texts: [...techTexts(tech, stops, ctx), ...(followUps.has(tech.id) ? [followUps.get(tech.id)] : [])],
     });
   }
 
@@ -472,4 +506,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { TECHS, trapCounts, blockedPlans, openFromSheet, findingsFor, stopsOf, techTexts, clock, shortDay, quoteLinkFor, soldRecordFor, workOrderTexts };
+module.exports = { TECHS, trapCounts, blockedPlans, openFromSheet, findingsFor, stopsOf, techTexts, clock, shortDay, quoteLinkFor, soldRecordFor, workOrderTexts, followUpsDue, followUpText };

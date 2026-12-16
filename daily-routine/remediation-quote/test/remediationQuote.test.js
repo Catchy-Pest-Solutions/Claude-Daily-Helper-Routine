@@ -215,7 +215,7 @@ test('record: built from the submission, plans cover termites, calls scheduled',
   const r = R.buildRecord({ submission: submissionFor({ encapsulation: crawl }), config, customer, now: NOW });
   assert.equal(r.quoteId, 'RQ-19696-1215-ABCD');
   assert.equal(r.validUntil, '2027-03-15');
-  assert.deepEqual(r.calls, ['2026-12-15', '2026-12-18', '2027-01-05']);
+  assert.deepEqual(r.calls, ['2026-12-15', '2026-12-18']);
   assert.equal(r.checklist.find((c) => c.key === 'termites').coveredBy, 'TermiteShield');
   assert.equal(R.problems(r).length, 2);
 });
@@ -404,4 +404,10 @@ test('work order: a steep metal roof is one hazard line with both', () => {
   assert.match(S.workOrder(r, 'complete', 'completion', { soldDate: '2026-12-16' }), /HAZARD: STEEP METAL roof \(slick/);
   const plan = R.soldPlan(r, 'complete', 'completion', config, { today: '2026-12-16', soldBy: 'x' });
   assert.match(S.soldSummary(r, 'complete', 'completion', plan), /STEEP METAL roof, harness/);
+});
+
+test('record: follow-up reminder lands on a business day', () => {
+  // Fri Dec 18 + 3 = Mon Dec 21; Tue Dec 22 + 3 = Fri Dec 25 (Christmas) -> Mon Dec 28.
+  assert.deepEqual(R.followUpDays('2026-12-18', [0, 3]), ['2026-12-18', '2026-12-21']);
+  assert.deepEqual(R.followUpDays('2026-12-22', [0, 3]), ['2026-12-22', '2026-12-28']);
 });

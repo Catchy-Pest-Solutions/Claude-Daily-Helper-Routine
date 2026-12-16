@@ -35,6 +35,7 @@
 #cps-q .primary[disabled]{opacity:.5;cursor:default}
 #cps-q .ghost{width:100%;min-height:48px;border:1.5px solid #3E473F;border-radius:14px;background:#fff;color:#0E120E;font-weight:600;font-size:15px}
 #cps-q .link{background:none;border:0;color:#0B7A06;font-weight:600;padding:8px 0;text-align:left}
+#cps-q .link.danger{color:#B3261E}
 #cps-q .pills{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 #cps-q .pills.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 #cps-q .pills.four{grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -100,7 +101,7 @@
   var APPS_SCRIPT_URL = '/*@@APPS_SCRIPT_URL@@*/';
   var BOOK = /*@@PRICEBOOK@@*/null;
   var CHECKLIST = /*@@CHECKLIST@@*/[];
-  var CALL_DAYS = /*@@CALL_DAYS@@*/[0, 3, 21];
+  var CALL_DAYS = /*@@CALL_DAYS@@*/[0, 3];
   var QUOTE_DAYS = /*@@QUOTE_DAYS@@*/90;
   var P = window.CPSPricing;
   var root = document.getElementById('cps-q');
@@ -484,6 +485,7 @@
       var sec = h('div', { class: 'card' }, heading('Crawl space size (feet)', 'crawlSize'));
       e.sections.forEach(function (s, i) {
         add(sec, h('div', { class: 'grid2' }, field(i ? 'Section ' + (i + 1) + ' length' : 'Length', s, 'length'), field('Width', s, 'width')));
+        if (i) add(sec, h('button', { class: 'link danger', onclick: function () { e.sections.splice(i, 1); save(); render(); }, text: '- Remove section ' + (i + 1) }));
       });
       add(sec, h('button', { class: 'link', onclick: function () { e.sections.push({ length: '', width: '' }); save(); render(); }, text: '+ Add a section (L-shaped crawl)' }));
       add(out, sec);
@@ -711,13 +713,12 @@
     });
     var q = priced();
     var years = q.ok ? q.options.complete.warranty.years : 5;
-    var when = new Date().getHours() < 15 ? 'later today' : 'tomorrow';
     return [
       'Hi ' + c.first + ', this is ' + app.rep.first + ' with Catchy Pest Solutions.',
       'I was out at your home today and checked ' + (S.enc.on ? 'the crawl space' : 'the house') + (S.exc.on ? ' and the outside of the house' : '') + '.',
       problems.length ? 'The main concerns are ' + problems.join(', ') + '.' : 'Here is what I found.',
       'I sent you a quote with two options, Essential and Complete Protection. Both come with a ' + years + '-year warranty.',
-      'I will give you a call ' + when + ' to walk you through it.',
+      'I will check in with you in a few days to answer any questions.',
     ];
   }
 
@@ -856,7 +857,9 @@
       h('h1', { text: 'Sent' }),
       h('p', { text: 'The quote for ' + app.sentName + ' goes out in a few minutes. You will get a copy in Slack.' }),
       app.sentSold ? h('p', { class: 'muted', text: 'Sold on site: the job, work order and office task are set up right after. Nothing else for you to send.' })
-        : h('p', { class: 'muted', text: 'Call them ' + (new Date().getHours() < 15 ? 'later today' : 'tomorrow') + ', again in ' + CALL_DAYS[1] + ' days and in ' + CALL_DAYS[2] / 7 + ' weeks.' })),
+        : h('div', null,
+          h('p', { text: 'If you have time, call them now while you are on site.' }),
+          h('p', { class: 'muted', text: 'We will remind you in your morning route DM in a few days to follow up and get the quote confirmed. Answer any questions they have; when they say yes, tap "Customer said yes" on this quote. The office confirms the day and takes payment.' }))),
       h('button', { class: 'primary', onclick: function () { refresh(); }, text: 'Done' }));
   };
 
