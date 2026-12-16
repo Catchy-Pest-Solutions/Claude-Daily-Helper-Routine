@@ -20,7 +20,7 @@
 #cps-q h2{margin:0;font-size:18px;line-height:1.3;font-weight:800}
 #cps-q h3{margin:0;font-size:15px;font-weight:700}
 #cps-q p{margin:0}
-#cps-q button{font:inherit;cursor:pointer;-webkit-appearance:none;appearance:none;text-transform:none;letter-spacing:normal}
+#cps-q button{font:inherit;cursor:pointer;-webkit-appearance:none;appearance:none;text-transform:none;letter-spacing:normal;color:#0E120E;box-shadow:none;text-shadow:none}
 #cps-q .stack{display:flex;flex-direction:column;gap:12px}
 #cps-q .row{display:flex;gap:8px;align-items:center}
 #cps-q .card{background:#fff;border:1.5px solid #D5DCD5;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px}
@@ -35,6 +35,7 @@
 #cps-q .primary[disabled]{opacity:.5;cursor:default}
 #cps-q .ghost{width:100%;min-height:48px;border:1.5px solid #3E473F;border-radius:14px;background:#fff;color:#0E120E;font-weight:600;font-size:15px}
 #cps-q .link{background:none;border:0;color:#0B7A06;font-weight:600;padding:8px 0;text-align:left}
+#cps-q .link.danger{color:#B3261E}
 #cps-q .pills{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 #cps-q .pills.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 #cps-q .pills.four{grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -43,7 +44,7 @@
 #cps-q .pill.on.bad{border-color:#C2410C;background:#FDEBE1;color:#8A2D07}
 #cps-q .pill.on.gray{border-color:#5C665D;background:#EEF1EE;color:#2B332C}
 #cps-q .chips{display:flex;flex-wrap:wrap;gap:6px}
-#cps-q .chip{min-height:40px;border:1.5px solid #D5DCD5;border-radius:99px;background:#fff;font-weight:600;font-size:13px;padding:0 12px}
+#cps-q .chip{min-height:40px;border:1.5px solid #D5DCD5;border-radius:99px;background:#fff;color:#0E120E;font-weight:600;font-size:13px;padding:0 12px}
 #cps-q .chip.on{border:2px solid #0B7A06;background:#E3F6E2;color:#075204}
 #cps-q label.lbl{font-size:14px;font-weight:600;display:block;margin-bottom:4px}
 #cps-q .field,#cps-q textarea{width:100%;min-height:46px;border:1.5px solid #D5DCD5;border-radius:12px;padding:10px 12px;font:inherit;font-size:16px;color:#0E120E;background:#fff;margin:0}
@@ -68,7 +69,7 @@
 #cps-q .steps{font-size:12px;color:#5C665D;font-weight:600}
 #cps-q .rec-dot{width:14px;height:14px;border-radius:99px;background:#C2410C;display:inline-block}
 #cps-q .points{background:#F4F7F4;border-radius:12px;padding:12px 14px;font-size:15px;line-height:1.5}
-#cps-q .stop{width:100%;text-align:left;background:#fff;border:1.5px solid #D5DCD5;border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:2px}
+#cps-q .stop{width:100%;text-align:left;background:#fff;color:#0E120E;border:1.5px solid #D5DCD5;border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:2px}
 #cps-q .stop b{font-size:16px}
 #cps-q .pres h1{font-size:26px}
 #cps-q .pres .band{background:#0B7A06;color:#fff;border-radius:18px;padding:18px 16px;display:flex;flex-direction:column;gap:4px}
@@ -82,9 +83,20 @@
 #cps-q .pres .badge{align-self:flex-start;background:#0B7A06;color:#fff;font-size:12px;font-weight:700;border-radius:99px;padding:3px 10px}
 #cps-q .pres .plus{font-size:13px;font-weight:700;color:#2B332C}
 #cps-q .pres .yes{background:#E3F6E2;border:2px solid #0B7A06}
+#cps-q .lblrow{display:flex;align-items:center;gap:6px;margin-bottom:4px}
+#cps-q .lblrow label.lbl,#cps-q .lblrow h3{margin:0}
+#cps-q .tipb{width:22px;height:22px;min-width:22px;border-radius:99px;border:1.5px solid #0B7A06;background:#fff;color:#0B7A06;font-weight:800;font-size:13px;line-height:1;padding:0;display:inline-flex;align-items:center;justify-content:center}
+#cps-q .tipwrap{position:fixed;inset:0;background:rgba(14,18,14,.45);z-index:10000;display:flex;align-items:flex-end;justify-content:center;padding:12px}
+#cps-q .tipbox{background:#fff;border-radius:18px;padding:18px;max-width:520px;width:100%;display:flex;flex-direction:column;gap:10px;margin-bottom:env(safe-area-inset-bottom)}
+#cps-q .tipbox p{font-size:15px;line-height:1.5}
 #cps-q .sigpad{width:100%;height:160px;border:2px dashed #3E473F;border-radius:12px;background:#fff;touch-action:none;display:block}
 #cps-q .sigimg{width:100%;max-height:120px;object-fit:contain;background:#fff;border-radius:10px;border:1px solid #D5DCD5}
 #cps-q .ftc{font-weight:800;font-size:13px;line-height:1.4}
+#cps-q .sow{margin:10px 0;border:1px solid #CBD5CB;border-radius:10px;padding:8px 12px;font-size:13px;line-height:1.45;color:#3E473F}
+#cps-q .sow summary{font-weight:700;color:#0B3D0A;cursor:pointer}
+#cps-q .sow p,#cps-q .sow ul{margin:8px 0 0}
+#cps-q .sow ul{padding-left:18px}
+#cps-q .sow a{color:#0B3D0A;font-weight:700}
 </style>
 <script>
 /*@@PRICING_JS@@*/
@@ -94,7 +106,9 @@
   var APPS_SCRIPT_URL = '/*@@APPS_SCRIPT_URL@@*/';
   var BOOK = /*@@PRICEBOOK@@*/null;
   var CHECKLIST = /*@@CHECKLIST@@*/[];
-  var CALL_DAYS = /*@@CALL_DAYS@@*/[0, 3, 21];
+  var CALL_DAYS = /*@@CALL_DAYS@@*/[0, 3];
+  // What each service covers and doesn't (the quote PDF's scope of work page).
+  var SCOPE_OF_WORK = /*@@SCOPE_OF_WORK@@*/null;
   var QUOTE_DAYS = /*@@QUOTE_DAYS@@*/90;
   var P = window.CPSPricing;
   var root = document.getElementById('cps-q');
@@ -144,7 +158,22 @@
 
   // ---------- saving the draft on the phone ----------
   function save() { if (S) localStorage.setItem('cpsq-draft', JSON.stringify(S)); }
-  function load() { try { return JSON.parse(localStorage.getItem('cpsq-draft') || 'null'); } catch (e) { return null; } }
+  function load() {
+    var d = null;
+    try { d = JSON.parse(localStorage.getItem('cpsq-draft') || 'null'); } catch (e) { return null; }
+    // Drafts from before Dec 16 had roof 'steep' (now shingle or metal, plus steep yes/no).
+    var x = d ? d.exc : null;
+    if (x ? x.roof === 'steep' : false) { x.roof = 'shingle'; x.steepRoof = true; }
+    if (x ? x.steepRoof === undefined : false) x.steepRoof = false;
+    // Drafts from before the attic and core plans (Dec 17).
+    if (d) {
+      if (!d.att) d.att = { on: false, sqft: '', removeOld: true, sanitize: true };
+      if (!d.core) d.core = { signature: false, critter: false, termite: false, homeSqft: '' };
+      if (!d.bat) d.bat = { on: false, tubes: '', nestingSites: '1', atticSqft: '' };
+      CHECKLIST.forEach(function (c) { if (!d.checklist[c.key]) d.checklist[c.key] = { status: null, note: '', reading: '', photos: [] }; });
+    }
+    return d;
+  }
   function clearDraft() { localStorage.removeItem('cpsq-draft'); S = null; }
 
   function newDraft(customer) {
@@ -157,7 +186,10 @@
       home: null,
       checklist: checklist,
       enc: { on: false, sections: [{ length: '', width: '' }], heightIn: '', insulation: false, debris: 'none', vents: '', piers: '', trenchFt: '', accessDoor: 'good', drain: 'condensate pump' },
-      exc: { on: false, length: '', width: '', stories: '1', condition: 'standard', foundation: 'crawl', siding: 'vinyl', roof: 'shingle', garageDoors: '', digDefenseFt: '', foundationVents: '', replaceVents: '', exhaustVents: '', gableVents: '', ridgeVentFt: '' },
+      exc: { on: false, length: '', width: '', stories: '1', condition: 'standard', foundation: 'crawl', siding: 'vinyl', roof: 'shingle', steepRoof: false, garageDoors: '', digDefenseFt: '', foundationVents: '', replaceVents: '', exhaustVents: '', gableVents: '', ridgeVentFt: '' },
+      bat: { on: false, tubes: '', nestingSites: '1', atticSqft: '' },
+      att: { on: false, sqft: '', removeOld: true, sanitize: true },
+      core: { signature: false, critter: false, termite: false, homeSqft: '' },
       ladder: 'none',
       hazards: [],
       notes: '',
@@ -170,8 +202,8 @@
   function visibleChecklist() {
     return CHECKLIST.filter(function (c) {
       if (c.hidden) return false;
-      if (c.area === 'exterior') return canQuote('exclusion');
-      return true;
+      if (c.area === 'core') return true;
+      return canQuote(c.area);
     });
   }
 
@@ -179,23 +211,31 @@
   function inputs() {
     var e = Object.assign({}, S.enc);
     var x = Object.assign({}, S.exc);
-    return { encapsulation: e, exclusion: x };
+    return { encapsulation: e, exclusion: x, bat: Object.assign({}, S.bat), attic: Object.assign({}, S.att), core: Object.assign({}, S.core) };
   }
   function priced() {
-    return P.quote(inputs(), BOOK, { creditAvailable: S.customer.creditAvailable || 0, scopes: app.rep.scopes });
+    return P.quote(inputs(), BOOK, { creditAvailable: S.customer.creditAvailable || 0, scopes: app.rep.scopes, plans: S.customer.plans || [] });
   }
+  function corePriced() {
+    return P.corePlans(S.core, BOOK, { plans: S.customer.plans || [], exclusionOn: both(S.exc.on, canQuote('exclusion')) });
+  }
+  function planPrice(p) { return money(p.initial) + ' to start, then ' + money(p.every4Weeks) + ' every 4 weeks'; }
 
   // ---------- screens ----------
-  var FLOW = ['customer', 'check', 'enc', 'exc', 'price', 'present', 'memo', 'review'];
+  var FLOW = ['customer', 'check', 'enc', 'bat', 'exc', 'att', 'core', 'price', 'present', 'memo', 'review'];
+  // A bat job is always the whole-home exclusion (both options).
+  function batOn() { return both(S.bat.on, canQuote('bat')); }
   function flow() {
     return FLOW.filter(function (s) {
       if (s === 'enc') return canQuote('encapsulation');
       if (s === 'exc') return canQuote('exclusion');
+      if (s === 'bat') return canQuote('bat');
+      if (s === 'att') return canQuote('attic');
       if (s === 'present') return S.home === true;
       return true;
     });
   }
-  function go(screen) { app.screen = screen; app.error = null; render(); window.scrollTo(0, 0); }
+  function go(screen) { app.screen = screen; app.error = null; app.tip = null; render(); window.scrollTo(0, 0); }
   function next() {
     var f = flow();
     var problem = validate(app.screen);
@@ -220,7 +260,13 @@
       if (noReading.length) return 'Enter the moisture reading.';
     }
     if (screen === 'enc') { if (S.enc.on) { var q = P.quote({ encapsulation: S.enc }, BOOK, {}); if (!q.ok) return q.errors.join(' '); } }
-    if (screen === 'exc') { if (S.exc.on) { var q2 = P.quote({ exclusion: S.exc }, BOOK, {}); if (!q2.ok) return q2.errors.join(' '); } }
+    if (screen === 'bat') { if (S.bat.on) { var qb = P.bat(S.bat, BOOK, both(S.att.on, canQuote('attic'))); if (qb.errors.length) return qb.errors.join(' '); } }
+    if (screen === 'exc') {
+      if (batOn()) { if (!S.exc.on) return 'A bat job always includes the whole-home exclusion. Quote exclusion, or go back and turn off bats.'; }
+      if (S.exc.on) { var q2 = P.quote({ exclusion: S.exc }, BOOK, {}); if (!q2.ok) return q2.errors.join(' '); }
+    }
+    if (screen === 'att') { if (S.att.on) { var q3 = P.quote({ attic: S.att }, BOOK, {}); if (!q3.ok) return q3.errors.join(' '); } }
+    if (screen === 'core') { var cp = corePriced(); if (cp.errors.length) return cp.errors.join(' '); }
     if (screen === 'price') { var p = priced(); if (!p.ok) return p.errors.join(' '); }
     if (screen === 'present') {
       if (S.accepted ? !(S.accepted.signature || S.accepted.signLater) : false) return 'Have the customer sign, or tap "sign later" so the office sends an e-signature.';
@@ -239,6 +285,7 @@
     var fn = SCREENS[app.screen] || SCREENS.home;
     add(root, fn());
     if (app.error) add(root, h('p', { class: 'err', style: 'margin-top:12px', text: app.error }));
+    add(root, tipBox());
   }
 
   function bar(opts) {
@@ -263,10 +310,56 @@
     save();
   }
 
+  // "?" next to a label opens a short explanation (Daniel, Dec 16).
+  var HELP = {
+    crawlSize: ['Crawl space size', 'Measure the crawl space footprint in feet. It is usually the same as the part of the house above it (not the porch or garage). For an L-shaped crawl, tap "Add a section" and enter each rectangle.'],
+    height: ['Average height', 'Inches from the dirt to the bottom of the floor joists, averaged over the crawl. Under 24 inches is a tight crawl and prices higher because the work is slower.'],
+    encVents: ['Foundation vents (encapsulation)', 'The vents in the foundation wall around the crawl space. With encapsulation they get sealed shut, because the crawl is closed off from outside air.'],
+    piers: ['Piers', 'The brick or block columns inside the crawl that hold up the beams. Count them. On Complete, each one gets wrapped with the liner.'],
+    insulation: ['Old insulation', 'Yes if there is fiberglass between the floor joists that is wet, sagging or falling down. It has to come out before the crawl is sealed.'],
+    debris: ['Debris', 'Trash, old wood, rocks or building leftovers on the crawl floor. Some = a few loads. Heavy = a lot, or bulky items.'],
+    accessDoor: ['Access door', 'The door or hatch into the crawl. Needs a new one if it is rotted, missing or does not close tight. Complete installs a sealed, insulated door.'],
+    trench: ['Drain trench', 'Feet of shallow trench to dig so water runs to the sump pump (Complete only). Measure from the low spots to where the sump will go. Enter 0 if the floor already drains to one spot.'],
+    drain: ['Dehumidifier drain', 'Where the dehumidifier water goes: a small pump that pushes it outside, into the sump pump pit, or a gravity line that runs downhill to the outside.'],
+    houseSize: ['House size', 'Length and width of the house in feet, measured outside (a laser measure or a measuring wheel). For an L-shaped house, use the rectangle that covers it. The price uses the distance all the way around.'],
+    stories: ['Stories', 'Floors above ground on the tallest side. 1.5 = a story-and-a-half (bonus room or dormers in the roof). Taller walls mean longer ladders and slower work above the windows.'],
+    condition: ['Condition', 'Light: newer home, tight trim, few gaps. Standard: a typical house. Heavy: lots of gaps, old or damaged siding and trim, or chewed areas. Take a photo of why for Heavy.'],
+    garageDoors: ['Garage doors', 'Garage doors that get rodent-proof seals (bottom and sides). A double-wide door counts as one.'],
+    exhaustVents: ['Dryer and exhaust vents', 'Dryer vents and bath, kitchen or range hood vents on the outside walls. Each gets a steel guard: animals stay out and air still flows.'],
+    foundationVents: ['Foundation vents to cover', 'The rectangular vents in the foundation wall (usually 8 x 16 in). If the vent still works, we screw a steel vent guard over it (about 11 x 18.5 in). Count each vent that needs one.'],
+    replaceVents: ['Foundation vents to replace', 'Vents that are broken, rusted through or missing. We replace the whole vent with a new screened vent. Do not count these again under "to cover".'],
+    digDefense: ['Dig barrier', 'Feet of edge along decks, porches, stoops and steps where animals dig underneath. Measure along the ground where the barrier goes (walk it or use a wheel).'],
+    gableVents: ['Gable vents', 'The attic vents high on the end walls of the house, under the peak of the roof (the triangle part of the wall). Usually louvered, triangle, round or rectangle. Count each one: we screen it so animals cannot get into the attic.'],
+    ridgeVent: ['Ridge vent', 'The vent strip along the very top peak of the roof: a slightly raised cap running along the ridge. Enter its length in feet, not the whole roof. From the ground: it usually runs the length of the ridge minus 1 to 2 feet at each end, so start with the house length. Enter 0 if there is no ridge vent.'],
+    roof: ['Roof', 'Pick what the roof is covered with (shingle or metal), then whether it is steep: too steep to walk comfortably, about 8/12 or more (it rises 8 inches for every foot). A shingle roof can be steep too. Metal and steep each add roof safety pay to Complete (harnesses and anchors); a steep metal roof gets both.'],
+    ladder: ['Ladder', 'The longest ladder the crew needs for this house. The most we use is 32 ft.'],
+    batTubes: ['One-way bat tubes', 'Count the spots the bats are using to get in and out: guano piled below a gap, dark rub stains around an opening, or where you saw them come out at dusk. Each spot gets a one-way tube so the bats leave and cannot get back in. Every other gap is sealed by the whole-home exclusion.'],
+    nestingSites: ['Nesting sites', 'Each place inside where bats roost and guano piles up (an attic corner, a soffit cavity, a wall void you can reach, a porch ceiling). Every one gets cleaned out and sanitized: always at least 1.'],
+    batAttic: ['Attic floor (bats)', 'Square feet of attic floor, for Complete: it vacuums out the guano-soiled insulation, sanitizes the whole attic and blows in R-49. Usually the length x width of the heated part of the house below it. Not needed if you also quote Attic Insulation Replacement (that screen does the attic).'],
+    atticSqft: ['Attic floor', 'Square feet of attic floor to insulate: usually the length x width of the heated part of the house below it (not the garage or porches). Two-story house: the top floor only. Pace or laser it outside if the attic is hard to walk.'],
+    removeOld: ['Remove the old insulation?', 'Yes when the old insulation is soiled (droppings, urine, nesting), wet, moldy or packed down. No when it is clean and only needs topping up: the new insulation goes right over it.'],
+    sanitize: ['Sanitize', 'Spray the attic floor with disinfectant and deodorizer after the old insulation comes out. Always yes when there were droppings or nesting.'],
+    core: ['Core services', 'Our regular plans, priced on their own (not part of the remediation price): the first fee covers the first 3 months, then a set amount every 4 weeks on a 12-month agreement. A second plan gets the multi-plan price automatically. Plans the customer already has are not offered.'],
+    homeSqft: ['Home size', 'Finished living space in square feet (all floors), from Zillow or the customer. TermiteShield is priced by size: under 1,200, 1,200 to 3,000, 3,001 to 5,000. Over 5,000 is a custom quote from the office.'],
+    hazards: ['Hazards', 'Anything that makes the job harder or riskier for the crew. Put any details in the notes below.'],
+  };
+  function tip(key) {
+    return h('button', { class: 'tipb', 'aria-label': 'What is this?', onclick: function (ev) { ev.preventDefault(); app.tip = key; render(); }, text: '?' });
+  }
+  function lbl(text, key) { return h('div', { class: 'lblrow' }, h('label', { class: 'lbl', text: text }), key ? tip(key) : null); }
+  function heading(text, key) { return h('div', { class: 'lblrow' }, h('h3', { text: text }), key ? tip(key) : null); }
+  function tipBox() {
+    var t = HELP[app.tip];
+    if (!t) return null;
+    var close = function () { app.tip = null; render(); };
+    return h('div', { class: 'tipwrap', onclick: function (ev) { if (ev.target === ev.currentTarget) close(); } },
+      h('div', { class: 'tipbox' }, h('h3', { text: t[0] }), h('p', { text: t[1] }), h('button', { class: 'primary', onclick: close, text: 'Got it' })));
+  }
+
   function field(label, obj, key, opts) {
     opts = opts || {};
     return h('div', null,
-      h('label', { class: 'lbl', text: label }),
+      lbl(label, opts.help),
       h('input', { class: 'field', type: opts.type || 'text', inputmode: opts.inputmode || 'decimal', placeholder: opts.placeholder || '', value: obj[key] == null ? '' : String(obj[key]),
         oninput: function (ev) { obj[key] = ev.target.value; refreshTotals(); } }));
   }
@@ -347,10 +440,16 @@
     var out = h('div', { class: 'stack' },
       h('p', { class: 'steps', text: 'Step 2: what you checked' }),
       h('p', { class: 'muted', text: 'Mark every item. Problems need photos (lots are good, they go on the quote). A photo of a clear item is optional.' }));
-    var areas = { crawl: 'Crawl space', exterior: 'Outside the house', attic: 'Attic' };
+    var areas = {
+      encapsulation: ['Crawl Space Encapsulation', 'Anything you see in the crawl space.'],
+      exclusion: ['Professional Exclusion', 'Entry points and rodent or wildlife signs, crawl space to the roof.'],
+      bat: ['Bat Remediation', 'Bats or guano at the roof line, attic, chimney or porches.'],
+      attic: ['Attic Insulation Replacement', 'What you see in the attic.'],
+      core: ['Core services', 'Signature Pest, Critter Control and TermiteShield: problems one of our plans takes care of.'],
+    };
     var last = null;
     visibleChecklist().forEach(function (c) {
-      if (c.area !== last) { add(out, h('h2', { text: areas[c.area] })); last = c.area; }
+      if (c.area !== last) { add(out, h('h2', { text: areas[c.area][0] }), h('p', { class: 'muted', text: areas[c.area][1] })); last = c.area; }
       var a = S.checklist[c.key];
       var card = h('div', { class: 'card' + (a.status === 'problem' ? ' prob' : a.status === 'clear' ? ' ok' : '') });
       add(card, h('h3', { text: c.label }));
@@ -361,7 +460,7 @@
       if (a.status === 'problem') {
         if (c.reading) add(card, field('Moisture reading (%)', a, 'reading', { placeholder: 'e.g. 24' }));
         add(card, h('div', null, h('label', { class: 'lbl', text: 'What and where' }),
-          h('textarea', { placeholder: c.area === 'exterior' ? 'e.g. gap at the A/C line, back left corner' : 'e.g. mold on the joists under the kitchen', oninput: function (e) { a.note = e.target.value; save(); } }, a.note)));
+          h('textarea', { placeholder: { exclusion: 'e.g. gap at the A/C line, back left corner', attic: 'e.g. droppings and tunnels over the back bedrooms', bat: 'e.g. guano under the gable vent, bats coming out at the chimney', core: 'e.g. ants along the kitchen baseboard' }[c.area] || 'e.g. mold on the joists under the kitchen', oninput: function (e) { a.note = e.target.value; save(); } }, a.note)));
       }
       if (a.status === 'unknown') add(card, h('input', { class: 'field', placeholder: "Why? (e.g. no access, storage in the way)", value: a.note, oninput: function (e) { a.note = e.target.value; save(); } }));
       if (a.status) add(card, photoBox(a));
@@ -428,21 +527,22 @@
         crawlProblems ? h('p', { class: 'muted', text: crawlProblems + ' crawl space problem(s) marked.' }) : null,
         pills(e, 'on', [[true, 'Yes'], [false, 'No']], 'two')));
     if (e.on) {
-      var sec = h('div', { class: 'card' }, h('h3', { text: 'Crawl space size (feet)' }));
+      var sec = h('div', { class: 'card' }, heading('Crawl space size (feet)', 'crawlSize'));
       e.sections.forEach(function (s, i) {
         add(sec, h('div', { class: 'grid2' }, field(i ? 'Section ' + (i + 1) + ' length' : 'Length', s, 'length'), field('Width', s, 'width')));
+        if (i) add(sec, h('button', { class: 'link danger', onclick: function () { e.sections.splice(i, 1); save(); render(); }, text: '- Remove section ' + (i + 1) }));
       });
       add(sec, h('button', { class: 'link', onclick: function () { e.sections.push({ length: '', width: '' }); save(); render(); }, text: '+ Add a section (L-shaped crawl)' }));
       add(out, sec);
       add(out, h('div', { class: 'card' },
-        field('Average height (inches, dirt to joists)', e, 'heightIn', { placeholder: 'e.g. 30' }),
-        h('div', { class: 'grid2' }, field('Foundation vents', e, 'vents', { inputmode: 'numeric' }), field('Piers', e, 'piers', { inputmode: 'numeric' }))));
-      add(out, h('div', { class: 'card' }, h('h3', { text: 'Old insulation under the floor to remove?' }), pills(e, 'insulation', [[true, 'Yes'], [false, 'No']], 'two'),
-        h('h3', { text: 'Debris to haul out' }), pills(e, 'debris', [['none', 'None'], ['some', 'Some'], ['heavy', 'Heavy']]),
-        h('h3', { text: 'Access door' }), pills(e, 'accessDoor', [['good', 'Good'], ['replace', 'Needs a new one']], 'two')));
+        field('Average height (inches, dirt to joists)', e, 'heightIn', { placeholder: 'e.g. 30', help: 'height' }),
+        h('div', { class: 'grid2' }, field('Foundation vents', e, 'vents', { inputmode: 'numeric', help: 'encVents' }), field('Piers', e, 'piers', { inputmode: 'numeric', help: 'piers' }))));
+      add(out, h('div', { class: 'card' }, heading('Old insulation under the floor to remove?', 'insulation'), pills(e, 'insulation', [[true, 'Yes'], [false, 'No']], 'two'),
+        heading('Debris to haul out', 'debris'), pills(e, 'debris', [['none', 'None'], ['some', 'Some'], ['heavy', 'Heavy']]),
+        heading('Access door', 'accessDoor'), pills(e, 'accessDoor', [['good', 'Good'], ['replace', 'Needs a new one']], 'two')));
       add(out, h('div', { class: 'card' }, h('h3', { text: 'Sump pump (Complete option)' }),
-        field('Drain trench to dig (feet, 0 if none)', e, 'trenchFt', { inputmode: 'numeric' }),
-        h('h3', { text: 'Dehumidifier drains to' }), pills(e, 'drain', [['condensate pump', 'Pump outside'], ['sump', 'The sump'], ['gravity', 'Gravity line']])));
+        field('Drain trench to dig (feet, 0 if none)', e, 'trenchFt', { inputmode: 'numeric', help: 'trench' }),
+        heading('Dehumidifier drains to', 'drain'), pills(e, 'drain', [['condensate pump', 'Pump outside'], ['sump', 'The sump'], ['gravity', 'Gravity line']])));
     }
     add(out, bar({ totals: true }));
     return out;
@@ -455,22 +555,24 @@
       h('p', { class: 'steps', text: 'Exclusion' }),
       h('div', { class: 'card' }, h('h3', { text: 'Quote exclusion?' }),
         probs ? h('p', { class: 'muted', text: probs + ' entry point or activity problem(s) marked.' }) : null,
+        batOn() ? h('p', { class: 'muted', text: 'Bat job: both options seal the whole home, foundation to the roof.' }) : null,
         pills(x, 'on', [[true, 'Yes'], [false, 'No']], 'two')));
     if (x.on) {
-      add(out, h('div', { class: 'card' }, h('h3', { text: 'House size (feet)' }),
+      add(out, h('div', { class: 'card' }, heading('House size (feet)', 'houseSize'),
         h('div', { class: 'grid2' }, field('Length', x, 'length'), field('Width', x, 'width')),
-        h('h3', { text: 'Stories' }), pills(x, 'stories', [['1', '1'], ['1.5', '1.5'], ['2', '2'], ['3', '3+']], 'four'),
-        h('h3', { text: 'Condition' }), pills(x, 'condition', [['light', 'Light'], ['standard', 'Standard'], ['heavy', 'Heavy']]),
+        heading('Stories', 'stories'), pills(x, 'stories', [['1', '1'], ['1.5', '1.5'], ['2', '2'], ['3', '3+']], 'four'),
+        heading('Condition', 'condition'), pills(x, 'condition', [['light', 'Light'], ['standard', 'Standard'], ['heavy', 'Heavy']]),
         h('p', { class: 'muted', text: 'Heavy = lots of gaps, old or damaged siding and trim. Take a photo of why.' })));
       add(out, h('div', { class: 'card' }, h('h3', { text: 'Up to the windows (both options)' }),
-        h('div', { class: 'grid2' }, field('Garage doors', x, 'garageDoors', { inputmode: 'numeric' }), field('Dryer/exhaust vents', x, 'exhaustVents', { inputmode: 'numeric' })),
-        h('div', { class: 'grid2' }, field('Foundation vents to cover (steel guard)', x, 'foundationVents', { inputmode: 'numeric' }), field('Foundation vents to replace', x, 'replaceVents', { inputmode: 'numeric' })),
-        field('Dig barrier (ft of decks, porches)', x, 'digDefenseFt', { inputmode: 'numeric' }),
+        h('div', { class: 'grid2' }, field('Garage doors', x, 'garageDoors', { inputmode: 'numeric', help: 'garageDoors' }), field('Dryer/exhaust vents', x, 'exhaustVents', { inputmode: 'numeric', help: 'exhaustVents' })),
+        h('div', { class: 'grid2' }, field('Foundation vents to cover (steel guard)', x, 'foundationVents', { inputmode: 'numeric', help: 'foundationVents' }), field('Foundation vents to replace', x, 'replaceVents', { inputmode: 'numeric', help: 'replaceVents' })),
+        field('Dig barrier (ft of decks, porches)', x, 'digDefenseFt', { inputmode: 'numeric', help: 'digDefense' }),
         S.enc.on ? h('p', { class: 'muted', text: 'Foundation vents are sealed by the encapsulation, so they are not charged twice.' }) : h('p', { class: 'muted', text: 'A steel guard goes over a vent that still works. Replace only vents that are broken or rusted through.' })));
-      add(out, h('div', { class: 'card' }, h('h3', { text: 'Windows to the roof (Complete only)' }),
-        h('div', { class: 'grid2' }, field('Gable vents', x, 'gableVents', { inputmode: 'numeric' }), field('Ridge vent (ft)', x, 'ridgeVentFt', { inputmode: 'numeric' })),
-        h('label', { class: 'lbl', text: 'Roof' }), pills(x, 'roof', [['shingle', 'Shingle'], ['steep', 'Steep'], ['metal', 'Metal']]),
-        h('p', { class: 'muted', text: 'Steep or metal adds the roof safety setup (harnesses, anchors) to Complete. Metal is the most dangerous: slick, even dry.' })));
+      add(out, h('div', { class: 'card' }, h('h3', { text: batOn() ? 'Windows to the roof (both options on a bat job)' : 'Windows to the roof (Complete only)' }),
+        h('div', { class: 'grid2' }, field('Gable vents', x, 'gableVents', { inputmode: 'numeric', help: 'gableVents' }), field('Ridge vent (ft)', x, 'ridgeVentFt', { inputmode: 'numeric', help: 'ridgeVent' })),
+        lbl('Roof', 'roof'), pills(x, 'roof', [['shingle', 'Shingle'], ['metal', 'Metal']], 'two'),
+        h('label', { class: 'lbl', text: 'Steep (too steep to walk comfortably)?' }), pills(x, 'steepRoof', [[false, 'No'], [true, 'Yes, steep']], 'two'),
+        h('p', { class: 'muted', text: batOn() ? 'Metal and steep each add roof safety pay (harnesses, fall protection).' : 'Metal and steep each add roof safety pay to Complete (harnesses, fall protection).' })));
       add(out, h('div', { class: 'card' }, h('h3', { text: 'For the crew' }),
         h('label', { class: 'lbl', text: 'Foundation' }), pills(x, 'foundation', [['crawl', 'Crawl'], ['slab', 'Slab'], ['basement', 'Basement'], ['mixed', 'Mixed']], 'four'),
         h('label', { class: 'lbl', text: 'Siding' }), pills(x, 'siding', [['vinyl', 'Vinyl'], ['brick', 'Brick'], ['wood', 'Wood'], ['mixed', 'Other']], 'four')));
@@ -490,7 +592,77 @@
       }));
   }
 
-  var HAZARDS = ['Steep pitch', 'Power lines', 'Brittle shingles', 'Tight crawl', 'Wasps or bees', 'Dog in the yard', 'Bring a respirator'];
+  var HAZARDS = ['Brittle shingles', 'Tight crawl'];
+
+  SCREENS.bat = function () {
+    var b = S.bat;
+    var probs = visibleChecklist().filter(function (c) { return both(c.scope === 'bat', S.checklist[c.key].status === 'problem'); }).length;
+    var out = h('div', { class: 'stack' },
+      h('p', { class: 'steps', text: 'Bat remediation' }),
+      h('div', { class: 'card' }, h('h3', { text: 'Quote bat removal and exclusion?' }),
+        probs ? h('p', { class: 'muted', text: 'You marked bats on step 2.' }) : null,
+        h('div', { class: 'pills two' }, [[true, 'Yes'], [false, 'No']].map(function (c) {
+          return h('button', { class: 'pill' + (b.on === c[0] ? ' on' : ''), onclick: function () { b.on = c[0]; if (c[0]) S.exc.on = true; save(); render(); }, text: c[1] });
+        }))));
+    if (b.on) {
+      add(out, h('div', { class: 'card' },
+        h('div', { class: 'grid2' }, field('One-way bat tubes', b, 'tubes', { inputmode: 'numeric', placeholder: 'e.g. 2', help: 'batTubes' }), field('Nesting sites', b, 'nestingSites', { inputmode: 'numeric', placeholder: 'e.g. 1', help: 'nestingSites' })),
+        S.att.on ? h('p', { class: 'muted', text: 'The attic is on the Attic Insulation Replacement quote, so the bat quote skips its attic cleanup.' }) : field('Attic floor (sq ft) for the attic cleanup', b, 'atticSqft', { inputmode: 'numeric', placeholder: 'e.g. 1500', help: 'batAttic' }),
+        h('p', { class: 'muted', text: 'Both options: the whole-home exclusion (next screen), tubes, cleaning and sanitizing every nesting site, and a return visit about 2 weeks later to take the tubes down and seal those spots. Complete also cleans out the attic: vacuums out the guano-soiled insulation, sanitizes it and blows in R-' + BOOK.bat.rValue + '.' }),
+        h('p', { class: 'muted', text: 'May through July young bats cannot fly: the crew seals everything but the nesting entry and puts the tubes up after August 1.' })));
+    }
+    add(out, bar({ totals: true }));
+    return out;
+  };
+
+  SCREENS.att = function () {
+    var a = S.att;
+    var probs = visibleChecklist().filter(function (c) { return both(c.scope === 'attic', S.checklist[c.key].status === 'problem'); }).length;
+    var out = h('div', { class: 'stack' },
+      h('p', { class: 'steps', text: 'Attic insulation replacement' }),
+      h('div', { class: 'card' }, h('h3', { text: 'Quote attic insulation replacement?' }),
+        probs ? h('p', { class: 'muted', text: probs + ' attic problem(s) marked.' }) : null,
+        pills(a, 'on', [[true, 'Yes'], [false, 'No']], 'two')));
+    if (a.on) {
+      add(out, h('div', { class: 'card' },
+        field('Attic floor (sq ft)', a, 'sqft', { inputmode: 'numeric', placeholder: 'e.g. 1500', help: 'atticSqft' }),
+        batOn() ? h('p', { class: 'muted', text: 'Bat job: this attic work replaces the bat quote\u2019s attic cleanup.' }) : null,
+        lbl('Remove the old insulation?', 'removeOld'), pills(a, 'removeOld', [[true, 'Yes, vacuum it out'], [false, 'No, top it up']], 'two'),
+        lbl('Sanitize and deodorize?', 'sanitize'), pills(a, 'sanitize', [[true, 'Yes'], [false, 'No']], 'two'),
+        h('p', { class: 'muted', text: 'Essential blows in R-' + BOOK.attic.rValue.essential + '. Complete blows in R-' + BOOK.attic.rValue.complete + ', air seals the top plates and openings first, and adds an insulated hatch cover.' })));
+    }
+    add(out, bar({ totals: true }));
+    return out;
+  };
+
+  SCREENS.core = function () {
+    var k = S.core;
+    var cp = corePriced();
+    var out = h('div', { class: 'stack' },
+      h('p', { class: 'steps', text: 'Core services' }),
+      h('div', { class: 'card' }, heading('Add a core plan to this quote?', 'core'),
+        h('p', { class: 'muted', text: 'Priced on its own, not part of the remediation price. Leave them off if the customer does not need one.' })));
+    Object.keys(BOOK.core.plans).forEach(function (key) {
+      var p = BOOK.core.plans[key];
+      var marked = CHECKLIST.filter(function (c) { return c.plan === key ? (S.checklist[c.key] ? S.checklist[c.key].status === 'problem' : false) : false; });
+      var card = h('div', { class: 'card' + (k[key] === true ? ' ok' : '') }, h('h3', { text: p.name }));
+      if (!cp.available[key]) {
+        add(card, h('p', { class: 'muted', text: 'They already have this plan (or Catchy Club), so it is not offered.' }));
+      } else {
+        if (marked.length) add(card, h('p', { class: 'muted', text: 'Suggested: you marked ' + marked.map(function (c) { return c.label.toLowerCase(); }).join(', ') + '.' }));
+        add(card, pills(k, key, [[false, 'Not now'], [true, 'Add to the quote']], 'two'));
+        if (key === 'termite' ? k.termite === true : false) {
+          add(card, lbl('Home size (sq ft)', 'homeSqft'),
+            h('input', { class: 'field', inputmode: 'numeric', placeholder: 'e.g. 2000', value: k.homeSqft || '', onchange: function (ev) { k.homeSqft = ev.target.value; app.error = null; save(); render(); } }));
+        }
+        var row = cp.plans.filter(function (x) { return x.key === key; })[0];
+        if (row) add(card, h('p', { text: planPrice(row) + (row.added ? ' (multi-plan price, ' + money(row.savings) + ' off the first fee)' : '') }));
+      }
+      add(out, card);
+    });
+    add(out, bar({}));
+    return out;
+  };
 
   SCREENS.price = function () {
     var q = priced();
@@ -500,9 +672,13 @@
       add(out, h('p', { class: 'muted', text: S.home ? 'Next you can show the customer both options full screen on your phone. Start with Complete Protection.' : 'Both options go out in the quote. Start with Complete Protection when you call.' }));
       add(out, optionCard(q.options.complete, true));
       add(out, optionCard(q.options.essential, false));
+      if (q.core.plans.length) {
+        add(out, h('div', { class: 'card' }, h('h3', { text: 'Core plans on the quote' }),
+          h('ul', null, q.core.plans.map(function (p) { return h('li', { text: p.short + ': ' + planPrice(p) }); }))));
+      }
     }
-    add(out, h('div', { class: 'card' }, h('h3', { text: 'Ladder' }), pills(S, 'ladder', [['none', 'None'], ['24', '24 ft'], ['32', '32 ft']]),
-      h('h3', { text: 'Hazards' }), h('div', { class: 'chips' }, HAZARDS.map(function (z) {
+    add(out, h('div', { class: 'card' }, heading('Ladder', 'ladder'), pills(S, 'ladder', [['none', 'None'], ['24', '24 ft'], ['32', '32 ft']]),
+      heading('Hazards', 'hazards'), h('div', { class: 'chips' }, HAZARDS.map(function (z) {
         var on = S.hazards.indexOf(z) >= 0;
         return h('button', { class: 'chip' + (on ? ' on' : ''), onclick: function () { if (on) S.hazards.splice(S.hazards.indexOf(z), 1); else S.hazards.push(z); save(); render(); }, text: z });
       })),
@@ -513,7 +689,12 @@
   };
 
   // ---------- show the customer (homeowner home) ----------
-  var SCOPE_TITLE = { encapsulation: 'crawl space encapsulation', exclusion: 'home exclusion' };
+  var SCOPE_TITLE = { encapsulation: 'crawl space encapsulation', exclusion: 'home exclusion', bat: 'bat removal and exclusion', attic: 'attic insulation' };
+  function scopeTitle(all) {
+    var scopes = all.filter(function (x) { return x === 'exclusion' ? all.indexOf('bat') < 0 : true; });
+    var w = scopes.map(function (x) { return scopes.length > 1 ? SCOPE_TITLE[x].replace('crawl space ', '').replace('home ', '').replace(' and exclusion', '') : SCOPE_TITLE[x]; });
+    return w.length > 1 ? w.slice(0, -1).join(', ') + ' and ' + w[w.length - 1] : w[0];
+  }
   function payText(p) {
     return p.steps.map(function (st) { return st.monthly ? st.when + ' of ' + money(st.monthly[0]) : st.when + ': ' + money(st.amount); }).join('  \u00b7  ');
   }
@@ -523,8 +704,8 @@
     var plus = null;
     if (o.key === 'complete') {
       var inEssential = {};
-      q.options.essential.lines.forEach(function (l) { inEssential[l.key] = true; });
-      lines = lines.filter(function (l) { return !inEssential[l.key]; });
+      q.options.essential.lines.forEach(function (l) { inEssential[l.key + '|' + l.text] = true; });
+      lines = lines.filter(function (l) { return !inEssential[l.key + '|' + l.text]; });
       plus = h('p', { class: 'plus', text: 'Everything in Essential, plus:' });
     }
     return h('div', { class: 'opt' + (recommended ? ' rec' : '') + (picked ? ' picked' : ''), onclick: function () { if (!S.accepted) { app.pick = o.key; app.pickPlan = o.payments[0].key; render(); } } },
@@ -535,6 +716,19 @@
       plus,
       h('ul', null, lines.map(function (l) { return h('li', { text: l.text }); })),
       o.payments.map(function (p) { return h('div', { class: 'pay' }, h('b', { text: p.label + ': ' }), payText(p)); }));
+  }
+  // What each quoted service covers and doesn't, before they sign (the
+  // same words as the PDF's scope of work page).
+  function scopeNotes() {
+    var q = priced();
+    var box = h('details', { class: 'sow' }, h('summary', { text: 'What the work covers, and what it doesn\u2019t' }));
+    (q.scopes || []).forEach(function (sc) {
+      var sv = SCOPE_OF_WORK.services[sc];
+      if (sv) add(box, h('p', null, h('b', { text: sv.name + ': ' }), sv.does + ' Not included: ' + sv.doesNot));
+    });
+    add(box, h('ul', null, SCOPE_OF_WORK.general.map(function (t) { return h('li', { text: t }); })),
+      h('p', null, h('a', { href: SCOPE_OF_WORK.termsUrl, target: '_blank', rel: 'noopener', text: 'Terms and Conditions' })));
+    return box;
   }
   // ---------- signing on site ----------
   // The customer signs with a finger. The signature goes on the agreement
@@ -555,7 +749,8 @@
     }
     var name = { v: a.signName || S.customer.name };
     add(card,
-      h('p', { text: 'I accept ' + o.name + ' for ' + money(o.total) + ' (' + plan.label.toLowerCase() + ') as described in this quote, with its ' + o.warranty.years + '-year warranty and the terms in the quote.' }),
+      h('p', { text: 'I accept ' + o.name + ' for ' + money(o.total) + ' (' + plan.label.toLowerCase() + ') as described in this quote, with its ' + o.warranty.years + '-year warranty, the scope of work and terms in the quote, and the Terms and Conditions at ' + SCOPE_OF_WORK.termsText + '.' }),
+      scopeNotes(),
       h('p', { class: 'ftc', text: 'You, the buyer, may cancel this transaction at any time prior to midnight of the third business day after the date of this transaction. See the attached notice of cancellation form for an explanation of this right.' }),
       h('label', { class: 'lbl', text: 'Name' }),
       h('input', { class: 'field', value: name.v, oninput: function (e) { name.v = e.target.value; a.signName = name.v; save(); } }));
@@ -612,7 +807,7 @@
     if (!q.ok) { add(out, h('p', { class: 'err', text: q.errors.join(' ') })); add(out, bar({})); return out; }
     add(out, h('div', { class: 'band' },
       h('p', { class: 'kicker', text: 'Catchy Pest Solutions' }),
-      h('h1', { text: q.scopes.length > 1 ? 'Your encapsulation and exclusion options' : 'Your ' + SCOPE_TITLE[q.scopes[0]] + ' options' }),
+      h('h1', { text: 'Your ' + scopeTitle(q.scopes) + ' options' }),
       h('p', { text: c.name + '  \u00b7  ' + c.address })));
     var probs = visibleChecklist().filter(function (x) { return S.checklist[x.key].status === 'problem'; });
     if (probs.length) {
@@ -625,13 +820,32 @@
     }
     add(out, presentCard(q.options.complete, q, true));
     add(out, presentCard(q.options.essential, q, false));
+    if (q.core.plans.length) {
+      var chosen = S.accepted ? S.accepted.plans || [] : app.pickPlans || [];
+      add(out, h('div', { class: 'card' }, h('h3', { text: 'Add to your protection' }),
+        h('p', { class: 'muted', text: 'Our regular plans, separate from the work above: the first fee covers your first 3 months, then a set amount every 4 weeks on a 12-month agreement. Tap to add.' }),
+        q.core.plans.map(function (p) {
+          var on = chosen.indexOf(p.key) >= 0;
+          return h('div', { class: 'opt plan' + (on ? ' picked' : ''), onclick: function () {
+            var list = S.accepted ? (S.accepted.plans = S.accepted.plans || []) : (app.pickPlans = app.pickPlans || []);
+            if (on) list.splice(list.indexOf(p.key), 1); else list.push(p.key);
+            save(); render();
+          } },
+            h('h3', { text: (on ? '\u2713 ' : '') + p.name }),
+            h('p', { class: 'price', style: 'font-size:22px', text: money(p.initial) }),
+            h('p', { class: 'muted', text: 'to start, then ' + money(p.every4Weeks) + ' every 4 weeks' + (p.added ? '  \u00b7  multi-plan price' : '') }),
+            h('ul', null, p.covers.map(function (c) { return h('li', { text: c }); })));
+        })));
+    }
     add(out, h('p', { class: 'muted', text: 'Good for ' + QUOTE_DAYS + ' days. You can cancel within 3 business days of signing. A copy of this quote is texted and emailed to you today.' }));
     if (S.accepted) {
       var o = q.options[S.accepted.option];
       var plan = o.payments.filter(function (p) { return p.key === S.accepted.plan; })[0];
+      var addedPlans = q.core.plans.filter(function (p) { return (S.accepted.plans || []).indexOf(p.key) >= 0; });
       add(out, h('div', { class: 'card yes' },
         h('h2', { text: 'Thank you! ' + o.name + ', ' + money(o.total) }),
         h('p', { text: plan.label + ': ' + payText(plan) + '.' }),
+        addedPlans.length ? h('p', { text: 'Adding ' + addedPlans.map(function (p) { return p.short + ' (' + planPrice(p) + ')'; }).join(', ') + '. Its 12-month plan agreement comes separately to sign.' }) : null,
         h('button', { class: 'link', onclick: function () { S.accepted = null; app.pick = null; save(); render(); }, text: 'Undo (they have not decided)' })));
       add(out, signCard(o, plan));
     } else if (app.pick) {
@@ -639,7 +853,7 @@
       add(out, h('div', { class: 'card' }, h('h3', { text: po.name + ': how would you like to pay?' }),
         po.payments.length > 1 ? pills(app, 'pickPlan', po.payments.map(function (p) { return [p.key, p.label]; }), 'two') : h('p', { class: 'muted', text: po.payments[0].label }),
         h('button', { class: 'primary', onclick: function () {
-          S.accepted = { option: app.pick, plan: app.pickPlan || po.payments[0].key, at: new Date().toISOString(), total: po.total };
+          S.accepted = { option: app.pick, plan: app.pickPlan || po.payments[0].key, plans: (app.pickPlans || []).slice(), at: new Date().toISOString(), total: po.total };
           save(); render();
         }, text: 'Yes, let\u2019s do it' })));
     } else {
@@ -657,13 +871,12 @@
     });
     var q = priced();
     var years = q.ok ? q.options.complete.warranty.years : 5;
-    var when = new Date().getHours() < 15 ? 'later today' : 'tomorrow';
     return [
       'Hi ' + c.first + ', this is ' + app.rep.first + ' with Catchy Pest Solutions.',
-      'I was out at your home today and checked ' + (S.enc.on ? 'the crawl space' : 'the house') + (S.exc.on ? ' and the outside of the house' : '') + '.',
+      'I was out at your home today and checked ' + ([S.enc.on ? 'the crawl space' : null, S.exc.on ? 'the outside of the house' : null, batOn() ? 'for bats' : null, S.att.on ? 'the attic' : null].filter(Boolean).join(', ') || 'the house') + '.',
       problems.length ? 'The main concerns are ' + problems.join(', ') + '.' : 'Here is what I found.',
       'I sent you a quote with two options, Essential and Complete Protection. Both come with a ' + years + '-year warranty.',
-      'I will give you a call ' + when + ' to walk you through it.',
+      'I will check in with you in a few days to answer any questions.',
     ];
   }
 
@@ -740,7 +953,8 @@
         h('p', { class: 'muted', text: q.scopes.join(' and ') }),
         h('p', { text: 'Essential ' + money(q.options.essential.total) + '  \u00b7  Complete ' + money(q.options.complete.total) }),
         h('p', { class: 'muted', text: problems.length + ' problem(s), ' + photoCount() + ' photo(s)' + (S.memo ? ', voice memo' : ', no voice memo') })),
-      S.accepted ? h('div', { class: 'card yes' }, h('h3', { text: 'SOLD ON SITE: ' + q.options[S.accepted.option].name + ' ' + money(q.options[S.accepted.option].total) }),
+      q.ok ? (q.core.plans.length ? h('p', { class: 'muted', text: 'Plans on the quote: ' + q.core.plans.map(function (p) { return p.short + ' ' + money(p.initial); }).join(', ') }) : null) : null,
+      S.accepted ? h('div', { class: 'card yes' }, h('h3', { text: 'SOLD ON SITE: ' + q.options[S.accepted.option].name + ' ' + money(q.options[S.accepted.option].total) + ((S.accepted.plans || []).length ? ' + ' + S.accepted.plans.length + ' plan(s)' : '') }),
         h('p', { class: 'muted', text: (S.accepted.plan === 'monthly' ? 'Monthly plan' : 'Pay when done') + '. ' + (S.accepted.signature ? 'Signed by ' + S.accepted.signature.name + ': their signed copy goes with the quote.' : 'Not signed: the office sends the agreement for e-signature.') + ' Sending also books the job and asks the office to collect the deposit.' })) : null,
       stale() ? h('p', { class: 'err', text: 'The price changed after the customer said yes. Go back and show them again.' }) : null,
       h('p', { class: 'muted', text: S.accepted ? 'Sending texts and emails their copy of the quote within a few minutes and puts it on their Briostack account.' : 'Sending texts and emails the PDF quote to the customer within a few minutes, puts it on their Briostack account and sends you a copy in Slack with your call reminders.' }));
@@ -778,12 +992,13 @@
       serviceId: S.customer.serviceId || null,
       home: S.home,
       checklist: checklist,
-      inputs: { encapsulation: S.enc, exclusion: S.exc, ladder: S.ladder, hazards: S.hazards },
+      inputs: { encapsulation: S.enc, exclusion: S.exc, bat: S.bat, attic: S.att, core: S.core, ladder: S.ladder, hazards: S.hazards },
       notes: S.notes,
       memo: S.memo,
-      accepted: S.accepted ? { option: S.accepted.option, plan: S.accepted.plan, at: S.accepted.at,
+      accepted: S.accepted ? { option: S.accepted.option, plan: S.accepted.plan, plans: S.accepted.plans || [], at: S.accepted.at,
         signature: S.accepted.signature ? { fileId: S.accepted.signature.fileId, name: S.accepted.signature.name, signedAt: S.accepted.signature.signedAt } : null } : null,
-      shown: { version: BOOK.version, creditAvailable: S.customer.creditAvailable || 0, essential: q.options.essential.total, complete: q.options.complete.total },
+      shown: { version: BOOK.version, creditAvailable: S.customer.creditAvailable || 0, essential: q.options.essential.total, complete: q.options.complete.total,
+        plans: q.core.plans.map(function (p) { return { key: p.key, initial: p.initial, every4Weeks: p.every4Weeks }; }) },
       started: S.started,
       submitted: new Date().toISOString(),
     };
@@ -802,7 +1017,9 @@
       h('h1', { text: 'Sent' }),
       h('p', { text: 'The quote for ' + app.sentName + ' goes out in a few minutes. You will get a copy in Slack.' }),
       app.sentSold ? h('p', { class: 'muted', text: 'Sold on site: the job, work order and office task are set up right after. Nothing else for you to send.' })
-        : h('p', { class: 'muted', text: 'Call them ' + (new Date().getHours() < 15 ? 'later today' : 'tomorrow') + ', again in ' + CALL_DAYS[1] + ' days and in ' + CALL_DAYS[2] / 7 + ' weeks.' })),
+        : h('div', null,
+          h('p', { text: 'If you have time, call them now while you are on site.' }),
+          h('p', { class: 'muted', text: 'We will remind you in your morning route DM in a few days to follow up and get the quote confirmed. Answer any questions they have; when they say yes, tap "Customer said yes" on this quote. The office confirms the day and takes payment.' }))),
       h('button', { class: 'primary', onclick: function () { refresh(); }, text: 'Done' }));
   };
 
@@ -815,11 +1032,17 @@
         pills(s, 'option', [['essential', 'Essential ' + money(qq.essential)], ['complete', 'Complete ' + money(qq.complete)]], 'two'),
         h('h3', { text: 'How are they paying?' }),
         pills(s, 'plan', [['completion', 'When done'], ['monthly', 'Monthly plan']], 'two'),
+        (qq.plans || []).length ? h('h3', { text: 'Adding a core plan too?' }) : null,
+        (qq.plans || []).map(function (p) {
+          s.plans = s.plans || [];
+          var on = s.plans.indexOf(p.key) >= 0;
+          return h('button', { class: 'chip' + (on ? ' on' : ''), style: 'margin:0 6px 6px 0', onclick: function () { if (on) s.plans.splice(s.plans.indexOf(p.key), 1); else s.plans.push(p.key); render(); }, text: p.short + ' ' + money(p.initial) });
+        }),
         h('p', { class: 'muted', text: 'This puts the price and the crew work order on their account and asks the office to send the agreement for e-signature, collect the 25% deposit and schedule the crew.' })));
     add(out, bar({ nextText: app.busy ? 'Saving\u2026' : 'Mark it sold', disabled: app.busy, onNext: function () {
       app.busy = true;
       render();
-      api('sold', { quoteId: qq.quoteId, option: s.option, plan: s.plan }).then(function (j) {
+      api('sold', { quoteId: qq.quoteId, option: s.option, plan: s.plan, plans: s.plans || [] }).then(function (j) {
         app.busy = false;
         qq.status = 'sold';
         alert('Done. ' + (j.message || 'The office will schedule it once the deposit is in.'));
@@ -859,11 +1082,12 @@
   function demoApi(action, body) {
     return new Promise(function (resolve) {
       setTimeout(function () {
-        if (action === 'init') resolve({ ok: true, testMode: true, rep: { id: 'joey', first: 'Joey', name: 'Joey J', scopes: ['encapsulation', 'exclusion'] },
+        if (action === 'init') resolve({ ok: true, testMode: true, rep: { id: 'joey', first: 'Joey', name: 'Joey J', scopes: ['encapsulation', 'exclusion', 'bat', 'attic'] },
           stops: [{ customerId: '19696', appointmentId: '1', serviceId: '1', name: 'Sample Customer', address: '12 Example Rd, Asheville, NC 28803', date: today(), tech: 'Joey J' }],
-          quotes: [{ quoteId: 'RQ-19696-DEMO', name: 'Sample Customer', sentDate: today(), essential: 9556, complete: 12096, status: 'sent' }] });
+          quotes: [{ quoteId: 'RQ-19696-DEMO', name: 'Sample Customer', sentDate: today(), essential: 9556, complete: 12096, status: 'sent', plans: [{ key: 'critter', short: 'Critter Control', initial: 224 }] }] });
         else if (action === 'customer') resolve({ ok: true, customer: { customerId: body.customerId, name: 'Sample Customer', first: 'Sam', address: '12 Example Rd, Asheville, NC 28803', plans: ['Signature Pest'], creditAvailable: 177 } });
         else if (action === 'upload') resolve({ ok: true, fileId: 'demo-' + rid() });
+        else if (action === 'submit') { window.__lastSubmit = body.quote; resolve({ ok: true }); }
         else resolve({ ok: true, message: 'Demo: nothing was saved.' });
       }, 250);
     });

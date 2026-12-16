@@ -87,6 +87,10 @@ async function main() {
   const nowMs = Date.now();
   const today = cal.toEastern(nowMs).date;
   const soldBy = rep ? rep.name : event.rep;
+  // Core plans they're adding (Signature, Critter, TermiteShield): from the
+  // "Customer said yes" tap, else what they took on site.
+  const planKeys = (Array.isArray(event.plans) ? event.plans : record.accepted?.plans || []).filter((k) => (record.core?.plans || []).some((p) => p.key === k));
+  record.sold = { plans: planKeys };
   const plan = R.soldPlan(record, event.option, event.plan, config, { today, soldBy });
   const pdf = await workOrderPdf(record, plan, config, args.out, { today, soldBy });
   const results = {};
@@ -118,7 +122,7 @@ async function main() {
   }
 
   record.status = 'sold';
-  record.sold = { option: event.option, plan: event.plan, date: today, by: rep ? rep.name : event.rep, total: plan.option.total, deposit: plan.deposit, start: plan.start, days: plan.days, results };
+  record.sold = { option: event.option, plan: event.plan, plans: planKeys, date: today, by: rep ? rep.name : event.rep, total: plan.option.total, deposit: plan.deposit, start: plan.start, days: plan.days, results };
   if (!dry) {
     await step(results, 'record', async () => {
       const root = await drive.rootFolder(config.driveFolder);
@@ -129,7 +133,7 @@ async function main() {
   }
 
   const sig = record.accepted?.option === event.option ? record.accepted.signature : null;
-  const line = `SOLD: ${record.customer.name} (#${record.customer.customerId}) took ${plan.option.name} for ${$(plan.option.total)}, ${plan.plan.label.toLowerCase()}. ${plan.deposit ? `Deposit ${$(plan.deposit)} before scheduling. ` : ''}${plan.days} crew day(s) unassigned from ${plan.start}.`;
+  const line = `SOLD: ${record.customer.name} (#${record.customer.customerId}) took ${plan.option.name} for ${$(plan.option.total)}, ${plan.plan.label.toLowerCase()}. ${plan.deposit ? `Deposit ${$(plan.deposit)} before scheduling. ` : ''}${plan.days} crew day(s) unassigned from ${plan.start}.${plan.batVisits?.length ? ` Bat ${plan.batVisits.map((v) => `${v.visit.replace('bat ', '')} visit ${v.date}`).join(', ')}.` : ''}${planKeys.length ? ` Also adding ${scope.soldPlans(record).map((p) => `${p.short} (${$(p.initial)} + ${$(p.every4Weeks)}/4 wk)`).join(', ')}: the office sets ${planKeys.length > 1 ? 'them' : 'it'} up.` : ''}`;
   const next = sig ? `Signed on site by ${sig.name}: nothing else to send.` : 'The office sends the agreement for e-signature (it\'s in their task).';
   const dms = config.testMode
     ? [{ to: config.danielSlackUserId, text: `TEST (live, this goes to ${record.rep.name} and you):\n${line}\n${next}` }]

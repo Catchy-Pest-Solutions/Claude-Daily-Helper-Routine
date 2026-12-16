@@ -45,10 +45,6 @@ function notesFor({ decisions, posts, rows }) {
       notes.push({ ts, tech: post.tech?.fullName, text: merged ? `Thanks ${first}! These photos are on the same WDIR report.` : `WDIR report for ${cust} is done and emailed to the office to send out. Thanks ${first}!` });
       return;
     }
-    if (d.action === 'quote' && d.plan === 'bat' && !d.bat?.approved) {
-      notes.push({ ts, tech: post.tech?.fullName, text: `Thanks ${first}! The bat quote is with Daniel for approval; your bonus is added when it goes out to the customer.` });
-      return;
-    }
     const mine = byPost(ts);
     if (!mine.length) return; // not on the sheet (send failed or already_sent from an older run)
     const bonus = mine.filter((r) => r.Counted === 'yes').reduce((s, r) => s + sheet.toNumber(r.Bonus), 0);

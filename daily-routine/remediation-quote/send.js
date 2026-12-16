@@ -161,7 +161,7 @@ async function main() {
   let soldEvent = null;
   if (record.accepted && record.recordFileId && !dry) {
     soldEvent = path.join(dir, 'sold-event.json');
-    writeJson(soldEvent, { event: 'remediation_quote_sold', quoteId: record.quoteId, recordFileId: record.recordFileId, option: record.accepted.option, plan: record.accepted.plan, rep: record.rep.id, onSite: true });
+    writeJson(soldEvent, { event: 'remediation_quote_sold', quoteId: record.quoteId, recordFileId: record.recordFileId, option: record.accepted.option, plan: record.accepted.plan, plans: record.accepted.plans || [], rep: record.rep.id, onSite: true });
   }
   const status = { status: dry ? 'dry_run' : delivered ? 'sent' : 'not_delivered', quoteId: record.quoteId, test, results, problems, pdf: links.pdf, accepted: record.accepted || null, soldEvent };
   if (!dry) writeJson(sendFile, status);

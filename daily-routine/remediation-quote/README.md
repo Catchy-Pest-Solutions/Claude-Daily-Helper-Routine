@@ -1,7 +1,8 @@
 # Remediation quote app
 
 Real-time quotes for Remediation & Specialty Services (Briostack category
-12509): crawl space encapsulation and exclusion. Reps quote on site from
+12509): crawl space encapsulation, exclusion, bat remediation and attic
+insulation, plus core plans. Reps quote on site from
 their phone; the customer gets a premium PDF quote by text and email within
 a few minutes; "Customer said yes" sets the job up in Briostack. Built Dec
 15, 2026 for quoting from Jan 1, 2027 (Daniel's decisions are in "Price
@@ -42,22 +43,43 @@ and Quote stop on the rep's route.
    two weeks back and ahead; Daniel sees all), any customer by ID, their
    sent quotes with a "Customer said yes" button.
 2. **Customer**: plans, the 90-day credit, homeowner home or not.
-3. **Checklist**: every item Clear / Problem / Couldn't check. A problem
-   needs at least one photo (lots are better: they go on the PDF) and a
-   note; moisture needs the reading. Clear items need no photo.
+3. **Checklist**, by service (Daniel, Dec 16): Crawl Space Encapsulation,
+   Professional Exclusion, Bat Remediation, Attic Insulation Replacement,
+   then Core services
+   (insects, animals inside, termites: what Signature Pest, Critter Control
+   and TermiteShield take care of). Every item Clear / Problem / Couldn't
+   check. A problem needs at least one photo (lots are better: they go on
+   the PDF) and a note; moisture needs the reading. Clear items need no
+   photo.
 4. **Encapsulation**: length x width (extra sections for L-shaped
    crawls), height, vents, piers, old insulation, debris, access door,
-   drain trench, where the dehumidifier drains.
+   drain trench, where the dehumidifier drains. "Remove section" takes an
+   added L section off.
 5. **Exclusion**: length x width, stories, condition, counts (garage doors,
    exhaust vents, foundation vents to cover with a steel guard, foundation
    vents to replace, dig barrier feet, gable vents, ridge vent feet), the
-   roof (shingle, steep, metal: steep and metal add roof safety pay to
-   Complete), foundation and siding for the crew.
-6. **The quote**: both options live, plus ladder, hazards and crew notes.
+   roof (shingle or metal, plus steep yes/no: steep and metal each add roof
+   safety pay to Complete), foundation and siding for the crew. A "?" next
+   to a field opens a short explanation (what a gable or ridge vent is, how
+   to measure the ridge vent, and so on).
+4a. **Bat remediation** (Dec 17): one-way tube spots, nesting sites, and
+   the attic floor for Complete's attic cleanup (not needed when Attic
+   Insulation Replacement is quoted too). Turning bats on turns exclusion
+   on: a bat job is always the whole-home exclusion, so the next screen
+   says both options seal to the roof (and the app won't let exclusion go
+   off while bats are on).
+5a. **Attic insulation**: attic floor sq ft, remove the old insulation or
+   top it up, sanitize or not.
+5b. **Core services**: add Signature Pest, Critter Control or TermiteShield
+   (home size for TermiteShield) to the quote. A plan the customer already
+   has (or Catchy Club) isn't offered; the app shows each price.
+6. **The quote**: both options live, plus ladder, hazards (brittle shingles,
+   tight crawl) and crew notes.
 7. **Show the customer** (only when the homeowner is home): a clean full
    screen of both options for the customer to look at on the rep's phone:
    what was found (with photos), Complete (recommended) and Essential,
-   warranty, payment plans. The customer can tap an option, pick how to
+   warranty, payment plans, and any core plans under "Add to your
+   protection" (tap to add). The customer can tap an option, pick how to
    pay and say yes right there; or "Not today, send the quote". After a
    yes, the customer signs with a finger (name, signature, the 3-day
    cancellation statement in bold). The PDF they get is then the signed
@@ -65,13 +87,18 @@ and Quote stop on the rep's route.
    of cancellation, and the office doesn't send an e-signature. Or "sign
    later": the office sends the agreement for e-signature.
 8. **Voice memo**: about a minute, with talking points from the problems.
-9. **Send**: waits for uploads, then submits. Sold on site: the customer's
+9. **Send**: waits for uploads, then submits. The Sent screen tells the
+   rep to call now while on site if there's time; a few days later
+   (`callDays`) their morning route DM lists the quote under "📞 Quotes to
+   follow up on today" until it's sold. The rep answers questions and gets
+   the yes; the office confirms the day and takes payment. Sold on site: the customer's
    text and email are a thank-you with their copy (no follow-up calls), and
    the routine books the job right after (no "Customer said yes" tap). If
    the rep changes a measurement after the customer said yes, the app makes
    them show the customer again.
 
-Steve H only sees the encapsulation steps (`reps[].scopes`). The page
+Steve H only sees the encapsulation and attic steps (`reps[].scopes`);
+bats go with exclusion (Joey, Aaron, Daniel). The page
 saves the draft on the phone, so a dropped signal or a closed tab loses
 nothing; photos upload as they're taken (shrunk to 1600 px).
 
@@ -93,11 +120,46 @@ Starting numbers, Daniel's calls from Dec 15, 2026 unless marked:
   vent $45 (HY-Guard VentGuard style, Daniel Dec 16), a new screened
   foundation vent $95, dig barrier $18/ft). Complete adds the windows to the
   roof ($8/ft x stories x condition, gable vents $75, ridge vent guard
-  $4/ft) and roof safety pay: steep roof $200, metal roof $300 (harnesses
-  and anchors; metal is slick even dry), $0 for an ordinary shingle roof.
+  $4/ft) and roof safety pay: steep $200, metal $300, a steep metal roof
+  both ($500) (harnesses and fall protection; metal is slick even dry), $0
+  for an ordinary shingle roof.
   No drilling into the roof, 32 ft ladder limit, no door sweeps, one-way
-  doors never quoted. Foundation vents aren't charged twice when
+  doors only on a bat job. Foundation vents aren't charged twice when
   encapsulation is quoted too.
+- **Attic insulation replacement** (minimum $2,500; Claude's starting
+  numbers, Daniel Dec 16 "use these to start"), per sq ft of attic floor:
+  vacuum out the old insulation $1.75, sanitize and deodorize $0.50, blow in
+  R-38 $1.85 (Essential) or R-49 $2.35 (Complete). Complete also air seals
+  the top plates and openings ($1.00/sq ft) and adds an insulated hatch
+  cover ($395). Every rep quotes it. Jobs from Jan 4, 2027.
+- **Bat remediation** (`pricing.bat`, Dec 17: Claude's starting numbers,
+  "use these to start"): always the whole-home exclusion at the exclusion
+  rates (foundation to the roof in both options, roof pay included), plus
+  one-way bat tubes $75 each, cleaning and sanitizing every nesting site
+  $350 each (always), and a return visit about 2 weeks later to take the
+  tubes down and seal those spots $250; the bat work is at least $750.
+  Complete adds the attic cleanup at the attic rates: vacuum out the
+  guano-soiled insulation, sanitize the attic, blow in R-49 (skipped when
+  Attic Insulation Replacement is on the quote, which does that work).
+  5-year warranty like the rest. Sold: the crew days, then a $0 return
+  visit appointment ~14 days after the last one (`briostack.batVisitHours`,
+  unassigned). May through July young bats can't fly: a job starting then
+  gets no tubes on the first visit (the crew seals everything but the
+  nesting entry), a tube visit on the first business day from August 1 and
+  the return visit 2 weeks after that. Bats never get harmed (protected in
+  NC). The inspection findings routine no longer prices bats: a bat post
+  books an Inspection & Quote visit that says to quote it here.
+- **Core plans** (`pricing.core`, Daniel Dec 16): Signature Pest, Critter
+  Control and TermiteShield at the price sheet's 12-month prices,
+  separate from the remediation price (not in the warranty, credit,
+  deposit or monthly plan). Buy one, get any other 50% off: a customer with
+  a plan already gets the added-plan price on each; otherwise the priciest
+  one picked is full price and the rest added. Critter Control uses the
+  no-exclusion price when Professional Exclusion is on the quote.
+  TermiteShield by home size (over 5,000 sq ft: custom, left off). The PDF
+  gives them their own "Plans you can add" page; a plan the customer takes
+  goes in the office task (add it on a 12-month agreement and send its plan
+  agreement for e-signature; the remediation agreement doesn't cover it).
 - **Warranty renewal price** (Daniel, Dec 16: "simple good system"): 10%
   of the work, rounded to a price ending in 9, never under $99 or over
   $299 ($2,160 of work renews at $219; $8,000 at $299). Jobs of $1,000+:
@@ -112,7 +174,7 @@ Starting numbers, Daniel's calls from Dec 15, 2026 unless marked:
   each month; the payment when done takes the odd dollars; card and
   checking on file). No financing company.
 - Quotes are good for 90 days. Encapsulation jobs start March 1, 2027;
-  exclusion jobs Jan 4, 2027 (`briostack.jobsFrom`).
+  exclusion, bat and attic jobs Jan 4, 2027 (`briostack.jobsFrom`).
 
 **Changing a price**: edit `config.json`, bump `pricing.version`, run
 `node daily-routine/remediation-quote/build.js` and repaste the page. The
@@ -123,7 +185,18 @@ the PDF can never disagree).
 
 `render.js` fills `templates/quote.html`: the options and payments, a
 comparison table, what the rep found (up to 3 photos per problem, each
-shown whole, never cropped), the warranty and how to say yes. The routine
+shown whole, never cropped), the warranty and how to say yes, and a
+**scope of work page** (Daniel, Dec 17): "What our work covers, and what it
+doesn't", a box per service quoted (what it does, what's not included),
+the rules for every service (not contractors, roofers, plumbers,
+electricians or HVAC; no foundation or structural work; no roof or ceiling
+work; no promise of a pest-free or mold-free home; the warranty covers our
+work, not never seeing a pest) and a link to the website's Terms and
+Conditions. The wording is in `config.json` `scopeOfWork` (have an
+attorney read it before launch); the signed agreement, the phone's
+signing card (a "What the work covers" panel) and the email point to it.
+An option card lists at most 12 items; past that the longest service's
+smallest lines give way ("6 more, all listed side by side"). The routine
 writes the customer-facing sentences (`words.json`) and, where a problem is
 plain to see in a photo, a red circle around it (`circles`: center and
 radius as fractions of the photo). No circle when it isn't obvious
@@ -189,6 +262,4 @@ photo or outside the picture.
 ## Later (phase 2)
 
 - AI nurture texts and emails after the quote (educational, not salesy).
-- The rep's call list (same day, +3 days, +3 weeks) in the daily route DM.
 - Every new Critter Control customer gets an Inspection & Quote visit.
-- Attic insulation (blown-in, sanitize) as a third scope.

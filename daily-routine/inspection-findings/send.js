@@ -10,22 +10,16 @@
 //                  [INSPECTION FINDINGS] entries on the customer's
 //                  Communications tab (the PDF on the email entry), a
 //                  BID_FOLLOWUP task, and a Leads sheet row.
-//   bat quote      (plan "bat", Daniel hasn't approved it yet): a draft.
-//                  Nothing to the customer, Briostack or Steve; the
-//                  draft message for Daniel goes in $S/bat-drafts.json
-//                  for the routine to post in the post's thread, and the
-//                  sheet row is "waiting" until he replies "approve".
 //   commercial     task to price it (no message to the customer), sheet row
 //                  (the tech still earns the bonus).
 //   custom_quote   same, for a custom job on a customer we'd otherwise
-//                  skip (bats on a Critter Control customer: bats aren't
-//                  covered); the tech earns the bonus.
+//                  skip; the tech earns the bonus.
 //   upsell         encapsulation findings (config.upsells): a remediation
 //                  visit (below), nothing to the customer, no office task,
 //                  sheet row "task for office" (the tech earns the bonus;
 //                  the row blocks the same upsell for 180 days).
 // Remediation visits (config.remediation, Daniel Dec 8, 2026): every home
-// with an encapsulation upsell, or a Critter Control / Bat Remediation quote
+// with an encapsulation or bat upsell, or a Critter Control quote
 // that went out with droppings, gets one Remediation & Specialty Services
 // "Inspection & Quote" service and an unassigned appointment, two business
 // days after the visit (lib/remediation.js). None when the home had one in
@@ -292,24 +286,6 @@ function groupTask(items, { test }) {
   return { title: fitTaskTitle(`${t}Inspection findings: ${items.map(taskLabel).join(' + ')}`, name), description: joinBlocks(blocks) };
 }
 
-// The Slack reply (in the bat post's thread) that shows Daniel a bat quote
-// before it goes out. He answers in the thread: "approve" sends it at this
-// price, "approve $1,795" at his price; anything else is a change to make.
-function batDraftMessage({ decision, post, model, rend, config }) {
-  const b = decision.bat || {};
-  return [
-    `*Bat quote draft for ${model.customerName} #${post.customer.id}* (${post.tech?.name || 'tech'}, ${model.visitDay.slice(0, 3)} ${Q.shortDate(model.visitDate)}). Nothing has gone to the customer yet.`,
-    `*Price: ${model.initial}* (shown as ${Q.money(model.price.regularInitial)} minus the ${model.credit} ${model.creditLabel})`,
-    `How: ${model.bat.steps.join('; ')}.`,
-    `Home: ${b.stories}-story, about ${Number(b.sqft).toLocaleString('en-US')} sq ft (${b.sqftSource}); ${b.exterior}${b.attic ? `; attic: ${b.attic}` : ''}.`,
-    `Quote card: ${rend?.cardUrl || 'not uploaded'}`,
-    `Quote PDF: ${rend?.pdfUrl || 'not uploaded'}`,
-    `Text: "${String(decision.text?.body || '').trim()}"`,
-    '',
-    `Reply *approve* to send it at ${model.initial}, or *approve $1,795* (your price) to change it. Anything else: tell me what to fix and I'll send a new draft.`,
-  ].join('\n');
-}
-
 // The sheet's Post ID always has a ":" so Google Sheets keeps it as text:
 // a bare Slack ts ("1794243334.617239") is read as a number and rounded,
 // and collect.js would no longer see the post as handled.
@@ -328,7 +304,7 @@ function sheetRow({ decision, post, model, status, counted, reason, bonus, confi
     Customer: model?.customerName || [post.customer?.firstName, post.customer?.lastName].filter(Boolean).join(' '),
     'Customer ID': post.customer?.id || post.customerIdPosted || '',
     Finding: labels.join('; '),
-    Plan: planKey ? `${config.plans[planKey]?.name || (planKey === 'bat' ? config.batRemediation.name : config.upsells?.[planKey]?.name || planKey)}${model?.exclusion === false ? ' (no exclusion)' : ''}` : '',
+    Plan: planKey ? `${config.plans[planKey]?.name || (config.upsells?.[planKey]?.name || planKey)}${model?.exclusion === false ? ' (no exclusion)' : ''}` : '',
     Quote: model ? model.price.initial : '',
     Credit: model ? model.price.credit : '',
     Bonus: bonus ?? 0,
@@ -508,7 +484,6 @@ async function main() {
   const results = [];
   const rows = [];
   const taskItems = new Map(); // customer ID|property -> [task items]
-  const batDrafts = [];
   // Remediation visits to book (config.remediation): property -> items.
   const visitQueue = new Map();
   function queueVisit({ d, post, model, r }) {
@@ -542,14 +517,6 @@ async function main() {
 
     const model = d.action === 'quote' ? Q.quoteModel(d, post, config, { today }) : null;
     const rend = model ? rendered.find((x) => x.key === model.key) : null;
-
-    // Bat quotes wait for Daniel: a draft for him, nothing to the customer.
-    if (Q.isBatDraft(d)) {
-      r.text = r.email = r.log = r.task = 'draft for Daniel';
-      batDrafts.push({ ts: d.ts, key, customer: model.customerName, message: batDraftMessage({ decision: d, post, model, rend, config }) });
-      rows.push(sheetRow({ decision: d, post, model, status: 'waiting', counted: false, reason: 'bat quote: draft sent to Daniel for approval', bonus: 0, config }));
-      continue;
-    }
 
     if (dupKeys.has(key)) {
       r.text = r.email = r.log = r.task = 'already_sent';
@@ -792,15 +759,13 @@ async function main() {
     }
   } else results.forEach((r) => (r.sheet = sheetId ? 'skipped' : 'skipped (no sheet in config)'));
   fs.writeFileSync(path.join(outDir, 'sheet-rows.json'), JSON.stringify(rows, null, 2));
-  fs.writeFileSync(path.join(outDir, 'bat-drafts.json'), JSON.stringify({ drafts: batDrafts }, null, 2));
   process.stdout.write(`${JSON.stringify({ results, testMode: test })}\n`);
 }
 
 // A question the tech has now answered: the post's old "waiting" row (the
 // ask, "<ts>:none") would keep it coming back every run, so once this run
 // writes a different row for that post (the quote, a skip, ...), the
-// waiting row becomes "answered". Bat drafts keep their own key, so an
-// approval simply replaces that row.
+// waiting row becomes "answered".
 function answeredRows(rows, posts) {
   const written = new Set(rows.map((r) => r['Post ID']));
   const touched = new Set([...written].map((id) => String(id).split(':')[0]));
@@ -822,4 +787,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { sheetRow, answeredRows, batDraftMessage, groupTask, fitTaskTitle, textSendAt, taskDue, textNumbers, logBody, taskDescription, mergedRows, sheetPostId };
+module.exports = { sheetRow, answeredRows, groupTask, fitTaskTitle, textSendAt, taskDue, textNumbers, logBody, taskDescription, mergedRows, sheetPostId };

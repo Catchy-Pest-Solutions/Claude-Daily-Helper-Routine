@@ -104,6 +104,8 @@ function recordProperties(r) {
     status: r.status || 'sent',
     customerId: String(r.customer.customerId),
     draftId: r.draftId,
+    // Core plans quoted, "key:initial" (the app's "Customer said yes" offers them).
+    plans: (r.core?.plans || []).map((p) => `${p.key}:${p.initial}`).join(','),
   };
 }
 

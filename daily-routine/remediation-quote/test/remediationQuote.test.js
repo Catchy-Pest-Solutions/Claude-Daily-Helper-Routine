@@ -72,6 +72,10 @@ test('exclusion: roof safety on Complete for steep and metal roofs; vent guards 
   assert.ok(!metal.options.essential.lines.some((l) => l.key === 'roof'));
   assert.equal(P.quote({ exclusion: { ...house, roof: 'steep' } }, book).options.complete.lines.find((l) => l.key === 'roof').amount, 200);
   assert.ok(!P.quote({ exclusion: { ...house, roof: 'shingle' } }, book).options.complete.lines.some((l) => l.key === 'roof'));
+  assert.equal(P.quote({ exclusion: { ...house, roof: 'shingle', steepRoof: true } }, book).options.complete.lines.find((l) => l.key === 'roof').amount, 200);
+  const steepMetal = P.quote({ exclusion: { ...house, roof: 'metal', steepRoof: true } }, book).options.complete.lines.find((l) => l.key === 'roof');
+  assert.equal(steepMetal.amount, 500);
+  assert.match(steepMetal.text, /steep metal roof/);
   const e = metal.options.essential.lines;
   assert.match(e.find((l) => l.key === 'foundationVents').text, /steel vent guards \(4\)/);
   assert.equal(e.find((l) => l.key === 'replaceVents').amount, 190);
@@ -187,7 +191,7 @@ const { pdfModel } = require('../render');
 const { build } = require('../build');
 
 function submissionFor(inputs, { credit = 177, rep = 'joey' } = {}) {
-  const q = P.quote(inputs, book, { creditAvailable: credit, scopes: config.reps.find((r) => r.id === rep).scopes });
+  const q = P.quote(inputs, book, { creditAvailable: credit, scopes: config.reps.find((r) => r.id === rep).scopes, plans: customer.plans });
   return {
     draftId: 'abcd1234efgh5678',
     rep,
@@ -201,7 +205,7 @@ function submissionFor(inputs, { credit = 177, rep = 'joey' } = {}) {
       { key: 'woodDamage', status: 'unknown', note: 'no access', photos: [] },
     ],
     inputs,
-    shown: { version: book.version, creditAvailable: credit, essential: q.options.essential.total, complete: q.options.complete.total },
+    shown: { version: book.version, creditAvailable: credit, essential: q.options.essential.total, complete: q.options.complete.total, plans: q.core.plans.map((x) => ({ key: x.key, initial: x.initial, every4Weeks: x.every4Weeks })) },
   };
 }
 const customer = { customerId: '19696', name: 'Sam Sample', first: 'Sam', address: '12 Example Rd, Asheville, NC', plans: ['TermiteShield Liquid Barrier'] };
@@ -211,7 +215,7 @@ test('record: built from the submission, plans cover termites, calls scheduled',
   const r = R.buildRecord({ submission: submissionFor({ encapsulation: crawl }), config, customer, now: NOW });
   assert.equal(r.quoteId, 'RQ-19696-1215-ABCD');
   assert.equal(r.validUntil, '2027-03-15');
-  assert.deepEqual(r.calls, ['2026-12-15', '2026-12-18', '2027-01-05']);
+  assert.deepEqual(r.calls, ['2026-12-15', '2026-12-18']);
   assert.equal(r.checklist.find((c) => c.key === 'termites').coveredBy, 'TermiteShield');
   assert.equal(R.problems(r).length, 2);
 });
@@ -322,7 +326,7 @@ test('PDF photos keep their shape and the circles land in place', () => {
 test('sold on site: the choice is checked, the customer gets a thank-you, not a pitch', () => {
   const sub = { ...submissionFor({ encapsulation: crawl, exclusion: house }), accepted: { option: 'complete', plan: 'monthly', at: '2026-12-16T15:00:00Z' } };
   const r = R.buildRecord({ submission: sub, config, customer, now: NOW });
-  assert.deepEqual(r.accepted, { option: 'complete', plan: 'monthly', at: '2026-12-16T15:00:00Z', signature: null });
+  assert.deepEqual(r.accepted, { option: 'complete', plan: 'monthly', plans: [], at: '2026-12-16T15:00:00Z', signature: null });
   const m = R.messages(r, { pdf: 'https://x', memo: null }, config);
   assert.match(m.text, /Thank you for choosing Complete Protection/);
   assert.doesNotMatch(m.text, /Two options/);
@@ -393,4 +397,174 @@ test('PDF: signed on site adds the agreement and the notice of cancellation', ()
   assert.match(m.signed.sellerAddress, /Hendersonville Rd/);
   assert.equal(m.signed.copies.length, 2);
   assert.equal(pdfModel(R.buildRecord({ submission: submissionFor({ exclusion: house }), config, customer, now: NOW }), words, config, { photoFile: () => null, testMode: false, today: '2026-12-15' }).signed, null);
+});
+
+test('work order: a steep metal roof is one hazard line with both', () => {
+  const r = R.buildRecord({ submission: submissionFor({ exclusion: { ...house, roof: 'metal', steepRoof: true } }), config, customer, now: NOW });
+  assert.match(S.workOrder(r, 'complete', 'completion', { soldDate: '2026-12-16' }), /HAZARD: STEEP METAL roof \(slick/);
+  const plan = R.soldPlan(r, 'complete', 'completion', config, { today: '2026-12-16', soldBy: 'x' });
+  assert.match(S.soldSummary(r, 'complete', 'completion', plan), /STEEP METAL roof, harness/);
+});
+
+test('record: follow-up reminder lands on a business day', () => {
+  // Fri Dec 18 + 3 = Mon Dec 21; Tue Dec 22 + 3 = Fri Dec 25 (Christmas) -> Mon Dec 28.
+  assert.deepEqual(R.followUpDays('2026-12-18', [0, 3]), ['2026-12-18', '2026-12-21']);
+  assert.deepEqual(R.followUpDays('2026-12-22', [0, 3]), ['2026-12-22', '2026-12-28']);
+});
+
+test('pricing: attic insulation, Essential R-38 and Complete R-49 with air sealing and hatch', () => {
+  const q = P.quote({ attic: { on: true, sqft: 1500 } }, book, {});
+  assert.ok(q.ok, q.errors.join(' '));
+  assert.equal(q.options.essential.work, 6150); // 1500 x (1.75 + 0.50 + 1.85)
+  assert.equal(q.options.complete.work, 8800); // 1500 x (1.75 + 0.50 + 1.00 + 2.35) + 395, rounded up
+  assert.match(q.options.complete.lines.map((l) => l.text).join('|'), /R-49 \(1,500 sq ft\)/);
+  const small = P.quote({ attic: { on: true, sqft: 300, removeOld: false } }, book, {});
+  assert.equal(small.options.essential.work, 2500); // the minimum
+  assert.ok(!small.options.essential.lines.some((l) => l.key === 'removal'));
+  assert.match(P.quote({ attic: { on: true } }, book, {}).errors.join(' '), /attic floor size/);
+  assert.equal(P.quote({ attic: { on: true, sqft: 1500 } }, book, { scopes: ['encapsulation'] }).ok, false);
+});
+
+test('pricing: core plans, buy one get one 50% off, critter without exclusion, termite tiers', () => {
+  const none = P.corePlans({ signature: true, critter: true, termite: true, homeSqft: 2000 }, book, { plans: [] });
+  const by = (r, k) => r.plans.find((p) => p.key === k);
+  // No plan yet: the priciest (TermiteShield $797) is full price, the rest added.
+  assert.deepEqual([by(none, 'termite').initial, by(none, 'termite').every4Weeks, by(none, 'termite').added], [797, 29, false]);
+  assert.deepEqual([by(none, 'signature').initial, by(none, 'signature').every4Weeks], [174, 44]);
+  assert.deepEqual([by(none, 'critter').initial, by(none, 'critter').every4Weeks], [324, 34]);
+  const alone = P.corePlans({ signature: true }, book, { plans: [] });
+  assert.deepEqual([by(alone, 'signature').initial, by(alone, 'signature').every4Weeks, by(alone, 'signature').added], [347, 59, false]);
+  // Already on a plan: every added plan gets the added price; the plan they have isn't offered.
+  const has = P.corePlans({ signature: true, critter: true }, book, { plans: ['HomeShield - Signature Pest Control'], exclusionOn: true });
+  assert.equal(has.available.signature, false);
+  assert.deepEqual(has.plans.map((p) => [p.key, p.initial, p.every4Weeks]), [['critter', 224, 34]]);
+  assert.deepEqual(P.corePlans({ signature: true }, book, { plans: ['Catchy Club'] }).plans, []);
+  assert.equal(by(P.corePlans({ termite: true, homeSqft: 1000 }, book, {}), 'termite').initial, 697);
+  assert.match(P.corePlans({ termite: true, homeSqft: 6000 }, book, {}).errors.join(' '), /custom quote/);
+  assert.match(P.corePlans({ termite: true }, book, {}).errors.join(' '), /home size/);
+  // Plans aren't part of the remediation price.
+  const q = P.quote({ attic: { on: true, sqft: 1500 }, core: { signature: true } }, book, { plans: [] });
+  assert.equal(q.options.essential.work, 6150);
+  assert.equal(q.core.plans[0].initial, 347);
+});
+
+test('record: attic and core plans, the plans the rep showed, sold on site with a plan', () => {
+  const plain = { ...customer, plans: [] };
+  const inputs = { attic: { on: true, sqft: 1500 }, core: { signature: true, critter: true } };
+  const q = P.quote(inputs, book, { creditAvailable: 0, scopes: config.reps[0].scopes, plans: [] });
+  const sub = { ...submissionFor(inputs, { credit: 0 }), shown: { version: book.version, creditAvailable: 0, essential: q.options.essential.total, complete: q.options.complete.total, plans: q.core.plans.map((x) => ({ key: x.key, initial: x.initial, every4Weeks: x.every4Weeks })) } };
+  const r = R.buildRecord({ submission: { ...sub, accepted: { option: 'complete', plan: 'completion', plans: ['critter', 'bogus'] } }, config, customer: plain, now: NOW });
+  assert.deepEqual(r.scopes, ['attic']);
+  assert.deepEqual(r.core.plans.map((p) => [p.key, p.initial]), [['signature', 174], ['critter', 647]]);
+  assert.deepEqual(r.accepted.plans, ['critter']);
+  assert.throws(() => R.buildRecord({ submission: { ...sub, shown: { ...sub.shown, plans: [] } }, config, customer: plain, now: NOW }), /core plans came to/);
+  const m = R.messages(r, { pdf: 'https://x/pdf' }, config);
+  assert.match(m.text, /attic insulation/);
+  assert.match(m.text, /adding HomeShield - Critter Control/);
+  const plan = R.soldPlan(r, 'complete', 'completion', config, { today: '2026-12-16', soldBy: 'Joey J' });
+  assert.match(plan.task.description, /4\. Add HomeShield - Critter Control on a 12-month agreement: \$647 to start/);
+  assert.match(plan.instructions, /ATTIC INSULATION: 1,500 sq ft of attic floor, R-49/);
+  assert.match(plan.instructions, /Air seal the top plates/);
+  assert.match(plan.instructions, /CORE PLANS ALSO SOLD/);
+  const unsold = R.buildRecord({ submission: sub, config, customer: plain, now: NOW });
+  const mm = R.messages(unsold, { pdf: 'https://x/pdf' }, config);
+  assert.match(mm.text, /pricing for HomeShield - Signature Pest Control and HomeShield - Critter Control/);
+  assert.match(mm.email.paragraphs.join(' '), /Signature Pest Control \(\$174 to start, then \$44 every 4 weeks\)/);
+  assert.ok(S.quoteSummary(unsold).length <= 255);
+  assert.match(S.quoteSummary(unsold), /ATTIC/);
+});
+
+test('pricing: bats are always the whole-home exclusion, plus tubes, nesting sites and the return visit', () => {
+  const x = { on: true, length: 50, width: 30, stories: '1', condition: 'standard', roof: 'metal' };
+  const q = P.quote({ exclusion: x, bat: { on: true, tubes: 3, nestingSites: 1, atticSqft: 1500 } }, book, {});
+  assert.ok(q.ok, q.errors.join(' '));
+  assert.deepEqual(q.scopes, ['exclusion', 'bat']);
+  const keys = (o) => q.options[o].lines.map((l) => `${l.scope}:${l.key}`);
+  // Both options seal to the roof (roof pay too); only Complete cleans out the attic.
+  for (const o of ['essential', 'complete']) {
+    assert.ok(keys(o).includes('exclusion:upper'));
+    assert.ok(keys(o).includes('exclusion:roof'));
+    assert.ok(['bat:tubes', 'bat:nests', 'bat:returnVisit'].every((k) => keys(o).includes(k)));
+  }
+  assert.equal(q.options.essential.byScope.exclusion, q.options.complete.byScope.exclusion);
+  // 3 x $75 + $350 + $250 = $825, rounded to $830 (minimum $750).
+  assert.equal(q.options.essential.byScope.bat, 830);
+  // Complete adds 1,500 sq ft x ($1.75 + $0.50 + $2.35) = $6,900.
+  assert.equal(q.options.complete.byScope.bat, 7730);
+  assert.ok(keys('complete').includes('bat:batBlowIn'));
+  assert.match(q.options.complete.lines.find((l) => l.key === 'batBlowIn').text, /R-49/);
+  assert.equal(q.options.complete.warranty.years, 5);
+  // The minimum, and bats without exclusion.
+  assert.equal(P.quote({ exclusion: x, bat: { on: true, tubes: 1, nestingSites: 1, atticSqft: 100 } }, book, {}).options.essential.byScope.bat, 750);
+  assert.match(P.quote({ bat: { on: true, tubes: 1, nestingSites: 1, atticSqft: 1000 } }, book, {}).errors.join(' '), /whole-home exclusion/);
+  assert.match(P.quote({ exclusion: x, bat: { on: true, nestingSites: 1, atticSqft: 1000 } }, book, {}).errors.join(' '), /tubes/);
+  // Quoted with attic insulation: the attic scope does the attic, no attic size needed here.
+  const both = P.quote({ exclusion: x, bat: { on: true, tubes: 1, nestingSites: 2 }, attic: { on: true, sqft: 1200 } }, book, {});
+  assert.ok(both.ok, both.errors.join(' '));
+  assert.ok(!both.options.complete.lines.some((l) => l.key === 'guanoRemoval'));
+  // Steve doesn't quote exclusion or bats.
+  assert.deepEqual(P.quote({ exclusion: x, bat: { on: true, tubes: 1, nestingSites: 1, atticSqft: 1000 } }, book, { scopes: config.reps.find((r) => r.id === 'steve').scopes }).scopes, []);
+});
+
+test('record: a bat job, its work order, return visit and pup season', () => {
+  const x = { on: true, length: 50, width: 30, stories: '2', condition: 'standard', roof: 'shingle', steepRoof: true };
+  const inputs = { exclusion: x, bat: { on: true, tubes: 2, nestingSites: 1, atticSqft: 1400 } };
+  const r = R.buildRecord({ submission: submissionFor(inputs), config, customer, now: NOW });
+  assert.deepEqual(r.scopes, ['exclusion', 'bat']);
+  const m = R.messages(r, { pdf: 'https://x/pdf' }, config);
+  assert.match(m.text, /your bat removal and exclusion quote/);
+  assert.doesNotMatch(m.text, /exclusion and bat/);
+  assert.match(m.email.paragraphs.join(' '), /terms-and-conditions/);
+  // Essential is whole home too: the roof hazard and the bat steps, no "no one-way doors".
+  const plan = R.soldPlan(r, 'essential', 'completion', config, { today: '2026-12-16', soldBy: 'Joey J' });
+  assert.match(plan.instructions, /foundation to the roof \(whole home: bat job\)/);
+  assert.match(plan.instructions, /HAZARD: STEEP roof/);
+  assert.match(plan.instructions, /BATS: 2 tube spot\(s\), 1 nesting site\(s\)\./);
+  assert.match(plan.instructions, /Install the 2 one-way bat tube/);
+  assert.doesNotMatch(plan.instructions, /No one-way doors/);
+  assert.doesNotMatch(plan.instructions, /R-49/);
+  // Crew days, then the return visit 2 weeks after the last one ($0, 2 hours).
+  const last = plan.appointments[plan.days - 1].date;
+  assert.equal(plan.appointments.length, plan.days + 1);
+  const ret = plan.appointments[plan.days];
+  assert.deepEqual([ret.visit, ret.price, ret.hours], ['bat return', 0, 2]);
+  assert.ok(ret.date >= require('../../src/callReview/calendar').addDays(last, 14));
+  assert.match(plan.task.description, /the return visit \(take the tubes down, seal those spots\) on /);
+  const complete = R.soldPlan(r, 'complete', 'completion', config, { today: '2026-12-16', soldBy: 'Joey J' });
+  assert.match(complete.instructions, /guano-soiled insulation \(1,400 sq ft\)/);
+  // Sold in June: no tubes until August, then the return 2 weeks later.
+  const june = R.soldPlan(r, 'essential', 'completion', config, { today: '2027-06-07', soldBy: 'Joey J' });
+  assert.match(june.instructions, /PUP SEASON/);
+  assert.doesNotMatch(june.instructions, /Install the 2 one-way/);
+  assert.deepEqual(june.batVisits.map((v) => [v.visit, v.date]), [['bat tubes', '2027-08-02'], ['bat return', '2027-08-16']]);
+  assert.ok(S.quoteSummary(r).length <= 255);
+  assert.match(S.quoteSummary(r), /BATS: 2 bat tubes/);
+  assert.ok(S.soldSummary(r, 'complete', 'completion', complete).length <= 255);
+});
+
+test('PDF: the scope of work page, per service and for every service, with the terms link', () => {
+  const x = { on: true, length: 50, width: 30, stories: '1', condition: 'standard' };
+  const r = R.buildRecord({ submission: submissionFor({ encapsulation: crawl, exclusion: x, bat: { on: true, tubes: 1, nestingSites: 1, atticSqft: 1000 } }), config, customer, now: NOW });
+  const words = { summary: 'Summary sentence long enough to pass the check, about the crawl space.', findings: { moisture: 'Damp framing.', termites: 'Mud tubes.' } };
+  const m = pdfModel(r, words, config, { photoFile: () => null, testMode: false, today: '2026-12-15' });
+  assert.equal(m.headline, 'Your encapsulation and bat removal quote');
+  assert.deepEqual(m.scopeServices.map((sv) => sv.name), ['Crawl space encapsulation', 'Exclusion', 'Bat removal']);
+  assert.ok(m.scopeGeneral.some((g) => /not a general contractor/.test(g) && /foundations/.test(g) && /plumbing, electrical or HVAC/.test(g)));
+  assert.ok(m.scopeGeneral.some((g) => /roof or ceilings/.test(g)));
+  assert.ok(m.scopeGeneral.some((g) => /free of pests or mold/.test(g)));
+  assert.ok(m.scopeGeneral.some((g) => /doesn't guarantee you'll never see a pest/.test(g)));
+  assert.equal(m.termsUrl, 'https://catchypestsolutions.com/terms-and-conditions/');
+  assert.ok(m.hasBat);
+  const tpl = fs.readFileSync(path.join(__dirname, '..', 'templates', 'quote.html'), 'utf8');
+  assert.match(tpl, /What our work covers, and what it doesn't/);
+  assert.match(tpl, /Terms and Conditions at \{\{termsText\}\}/);
+  // Every scope a rep can quote has its box, and the words stay customer-safe.
+  for (const sc of ['encapsulation', 'exclusion', 'bat', 'attic']) assert.ok(config.scopeOfWork.services[sc], sc);
+});
+
+test('build: the page has the bat screen and the scope of work for the signing card', () => {
+  const { page } = build({ url: 'https://script.google.com/macros/s/TEST/exec' });
+  assert.ok(page.includes('SCREENS.bat'));
+  assert.ok(page.includes('"termsUrl":"https://catchypestsolutions.com/terms-and-conditions/"'));
+  assert.ok(!page.includes(String.fromCharCode(38)));
 });

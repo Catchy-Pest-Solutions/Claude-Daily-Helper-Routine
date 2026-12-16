@@ -3,10 +3,12 @@
 // "Inspection & Quote" visit per home instead of an office task:
 //   encapsulation  moisture over 20%, fungi/mold (standing water until Dec 9; an
 //                  "upsell" decision: nothing goes to the customer)
-//   exclusion      droppings, bats included (on a Critter Control or Bat
-//                  Remediation quote that went out; the quote itself only
-//                  covers trapping or the bats, sealing up the whole home is
-//                  this separate job)
+//   exclusion      droppings (on a Critter Control quote that went out;
+//                  the quote itself only covers trapping, sealing up the
+//                  whole home is this separate job)
+//   bat            bats (an "upsell" decision, Dec 17: the rep quotes Bat
+//                  Remediation on site in the remediation quote app; this
+//                  routine never prices bats)
 // The visit is a service in category 12509 ($0) whose initial and regular
 // instructions say why it was made and what to quote, plus one appointment
 // (type 13028) with no technician, two business days after the tech's visit:
@@ -36,12 +38,11 @@ const pricing = require('./pricing');
 
 const allFindings = (d) => [...new Set([...(d.findings || []), ...(d.alsoPosts || []).flatMap((a) => a.findings || [])])];
 
-// The remediation scopes a decision books: an encapsulation upsell, or a
-// Critter Control / Bat Remediation quote that went out with droppings.
+// The remediation scopes a decision books: an encapsulation or bat upsell,
+// or a Critter Control quote that went out with droppings.
 function scopesOf(decision, config) {
   if (!config.remediation) return [];
-  const isBatDraft = decision.action === 'quote' && decision.plan === 'bat' && !decision.bat?.approved;
-  const booking = decision.action === 'upsell' || (decision.action === 'quote' && !isBatDraft);
+  const booking = decision.action === 'upsell' || decision.action === 'quote';
   if (!booking) return [];
   const scopes = new Set();
   for (const k of allFindings(decision)) {

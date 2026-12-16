@@ -38,15 +38,33 @@ const SHORT = {
   garageDoors: 'Garage door seals',
   digDefense: 'Dig barrier at decks and porches',
   upper: 'Entry points sealed, windows to the roof',
+  removal: 'Old attic insulation vacuumed out',
+  sanitize: 'Attic sanitized and deodorized',
+  airSeal: 'Attic air sealed before insulating',
+  hatch: 'Insulated attic hatch cover',
   gableVents: 'Gable vents screened',
   ridgeVent: 'Ridge vent guard',
+  tubes: 'One-way bat tubes',
+  nests: 'Nesting sites cleaned and sanitized',
+  returnVisit: 'Return visit: tubes down, spots sealed',
+  guanoRemoval: 'Guano-soiled attic insulation removed',
+  atticSanitize: 'Whole attic sanitized',
 };
-const SCOPE_NAMES = { encapsulation: 'Crawl space encapsulation', exclusion: 'Exclusion (keeping animals out)' };
+const SCOPE_NAMES = { encapsulation: 'Crawl space encapsulation', exclusion: 'Exclusion (keeping animals out)', bat: 'Bat removal', attic: 'Attic insulation replacement' };
+const HEAD_WORDS = { encapsulation: 'crawl space encapsulation', exclusion: 'exclusion', bat: 'bat removal and exclusion', attic: 'attic insulation' };
 
 function headline(record) {
-  const s = record.scopes;
-  if (s.length === 2) return 'Your encapsulation and exclusion quote';
-  return s[0] === 'encapsulation' ? 'Your crawl space encapsulation quote' : 'Your home exclusion quote';
+  // A bat job's exclusion is part of "bat removal and exclusion".
+  const s = record.scopes.filter((x) => !(x === 'exclusion' && record.scopes.includes('bat')));
+  if (s.length === 1 && s[0] === 'exclusion') return 'Your home exclusion quote';
+  const w = s.map((x) => (s.length > 1 ? HEAD_WORDS[x].replace('crawl space ', '').replace(' and exclusion', '') : HEAD_WORDS[x]));
+  return `Your ${w.length > 1 ? `${w.slice(0, -1).join(', ')} and ${w[w.length - 1]}` : w[0]} quote`;
+}
+
+// A card's short name; blown-in insulation names its R-value.
+function shortName(l) {
+  if (l.key === 'blowIn' || l.key === 'batBlowIn') return `New blown-in insulation, ${(String(l.text).match(/R-\d+/) || [''])[0]}`.replace(/, $/, '');
+  return SHORT[l.key] || l.text;
 }
 
 // A JPEG's pixel size from its SOF marker (the app's photos are JPEGs made
@@ -98,9 +116,31 @@ function paymentText(p) {
 function pdfModel(record, words, config, { photoFile, photoSize = () => null, signatureFile = null, testMode, today }) {
   const complete = record.options.complete;
   const essential = record.options.essential;
-  const keyOf = (l) => `${l.scope}:${l.key}`;
+  const keyOf = (l) => `${l.scope}:${l.key}:${l.text}`;
   const inEssential = new Set(essential.lines.filter((l) => l.text).map(keyOf));
+  // Same work at a lower grade in Essential (R-38 vs R-49 attic insulation).
+  const essentialGrade = (l) => {
+    const e = essential.lines.find((x) => x.text && x.scope === l.scope && x.key === l.key);
+    return e && e.text !== l.text ? (String(e.text).match(/R-\d+/) || ['Basic'])[0] : null;
+  };
   const extras = complete.lines.filter((l) => l.text && !inEssential.has(keyOf(l)));
+  // A card holds about 12 lines next to a 3-line summary; the rest are on the side-by-side page.
+  const MAX_HIGHLIGHTS = 12;
+  // Over that, the longest service's smallest lines give way first, so
+  // every service keeps its main lines on the card.
+  const cardList = (o) => {
+    let rows = o.key === 'complete' ? extras : o.lines.filter((l) => l.text);
+    const total = rows.length;
+    if (total <= MAX_HIGHLIGHTS) return { highlights: rows.map(shortName), more: null };
+    while (rows.length > MAX_HIGHLIGHTS - 1) {
+      const count = {};
+      for (const l of rows) count[l.scope] = (count[l.scope] || 0) + 1;
+      const big = Object.keys(count).sort((x, y) => count[y] - count[x])[0];
+      const cheapest = rows.filter((l) => l.scope === big).sort((x, y) => x.amount - y.amount)[0];
+      rows = rows.filter((l) => l !== cheapest);
+    }
+    return { highlights: rows.map(shortName), more: `${total - rows.length} more, all listed side by side on the next page` };
+  };
   const options = [complete, essential].map((o) => ({
     name: o.name,
     rec: o.key === 'complete',
@@ -108,13 +148,13 @@ function pdfModel(record, words, config, { photoFile, photoSize = () => null, si
     years: o.warranty.years,
     credit: o.credit ? $(o.credit) : null,
     plusLabel: o.key === 'complete' ? 'Everything in Essential, plus:' : null,
-    highlights: (o.key === 'complete' ? extras : o.lines.filter((l) => l.text)).map((l) => SHORT[l.key] || l.text),
+    ...cardList(o),
     payments: o.payments.map((p) => ({ label: p.label, deposit: p.deposit ? $(p.deposit) : null, rest: paymentText(p) })),
   }));
   const compare = [];
   for (const sc of record.scopes) {
     if (record.scopes.length > 1) compare.push({ group: SCOPE_NAMES[sc] });
-    for (const l of complete.lines.filter((x) => x.text && x.scope === sc)) compare.push({ text: l.text, e: inEssential.has(keyOf(l)) });
+    for (const l of complete.lines.filter((x) => x.text && x.scope === sc)) compare.push({ text: l.text, e: inEssential.has(keyOf(l)), eText: essentialGrade(l) });
   }
   const problemCount = R.problems(record).length;
   const photoHeight = problemCount <= 2 ? 210 : problemCount <= 4 ? 170 : 140;
@@ -141,6 +181,8 @@ function pdfModel(record, words, config, { photoFile, photoSize = () => null, si
     logoUrl: `file://${LOGO}`,
     options,
     compare,
+    compactTable: compare.length > 18,
+    tighterTable: compare.length > 28,
     essentialTotal: $(essential.total),
     completeTotal: $(complete.total),
     depositNote: deposits ? `A 25% deposit gets you on the schedule (jobs of $1,000 or more). ${startNote ? `Our ${startNote}; reserve your spot now.` : 'We schedule your crew as soon as it is in.'}` : null,
@@ -152,10 +194,33 @@ function pdfModel(record, words, config, { photoFile, photoSize = () => null, si
     annualFee: $(complete.warranty.annualFee),
     hasEncapsulation: record.scopes.includes('encapsulation'),
     hasExclusion: record.scopes.includes('exclusion'),
+    hasAttic: record.scopes.includes('attic'),
+    hasBat: record.scopes.includes('bat'),
+    corePlans: planCards(record.core?.plans || []),
+    // What each service does and doesn't include (config.scopeOfWork).
+    scopeServices: record.scopes.map((sc) => config.scopeOfWork.services[sc]).filter(Boolean),
+    scopeGeneral: config.scopeOfWork.general,
+    termsUrl: config.scopeOfWork.termsUrl,
+    termsText: config.scopeOfWork.termsText,
     startNote,
     plural: days > 1,
     officePhone: config.officePhone,
     signed: signedModel(record, config, signatureFile),
+  };
+}
+
+// Core plans quoted with the remediation: their own page, priced apart.
+function planCards(plans) {
+  if (!plans.length) return null;
+  return {
+    plural: plans.length > 1,
+    cards: plans.map((p) => ({
+      name: p.name,
+      initial: $(p.initial),
+      every4Weeks: $(p.every4Weeks),
+      covers: p.covers || [],
+      savings: p.savings ? `Multi-plan price: ${$(p.savings)} off the first fee, and ${$(p.fullEvery4Weeks - p.every4Weeks)} less every 4 weeks` : null,
+    })),
   };
 }
 
@@ -173,6 +238,7 @@ function signedModel(record, config, signatureFile) {
     years: o.warranty.years,
     annualFee: $(o.warranty.annualFee),
     planLabel: plan.label,
+    addedPlans: (record.core?.plans || []).filter((p) => (record.accepted.plans || []).includes(p.key)).map((p) => `${p.name}: ${$(p.initial)} to start (first 3 months), then ${$(p.every4Weeks)} every 4 weeks`),
     planSteps: plan.steps.map((st) => (st.monthly ? `${st.when}: ${st.monthly.map($).join(', ')}` : `${st.when}: ${$(st.amount)}`)),
     name: sig.name,
     date: R.fmtDate(sig.signedDate),
@@ -181,6 +247,7 @@ function signedModel(record, config, signatureFile) {
     signatureUrl: `file://${signatureFile}`,
     repName: record.rep.name,
     sellerName: seller.name,
+    termsText: config.scopeOfWork.termsText,
     sellerAddress: `${seller.street}, ${seller.city}, ${seller.state} ${seller.zip}`,
     copies: [{ copy: 'Keep this copy' }, { copy: 'Copy to send if you cancel' }],
   };
@@ -216,7 +283,7 @@ async function main() {
     const pdf = await page.pdf();
     await page.close();
     const pages = pdfPageCount(pdf);
-    if (pages > 8) throw new Error(`the quote PDF is ${pages} pages; shorten the findings`);
+    if (pages > 10) throw new Error(`the quote PDF is ${pages} pages; shorten the findings`);
     fs.writeFileSync(path.join(dir, 'quote.pdf'), pdf);
     const status = { status: 'rendered', pages, bytes: pdf.length };
     writeJson(path.join(dir, 'render.json'), status);
