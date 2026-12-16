@@ -178,7 +178,7 @@
 
   function newDraft(customer) {
     var checklist = {};
-    visibleChecklist().forEach(function (c) { checklist[c.key] = { status: null, note: '', reading: '', photos: [] }; });
+    CHECKLIST.forEach(function (c) { checklist[c.key] = { status: null, note: '', reading: '', photos: [] }; });
     S = {
       draftId: rid() + rid(),
       started: new Date().toISOString(),
@@ -202,10 +202,17 @@
   function visibleChecklist() {
     return CHECKLIST.filter(function (c) {
       if (c.hidden) return false;
-      if (c.area === 'core') return true;
+      if (c.area === 'core') return c.plan ? coreOffered(c.plan) : true;
       return canQuote(c.area);
     });
   }
+  // Core plans the customer already has (or Catchy Club) are hidden from
+  // the rep: no checklist item, no card, no step when none are left.
+  function coreOffered(key) {
+    if (!S) return true;
+    return P.corePlans({}, BOOK, { plans: S.customer.plans || [] }).available[key] === true;
+  }
+  function coreKeys() { return Object.keys(BOOK.core.plans).filter(coreOffered); }
 
   // ---------- pricing ----------
   function inputs() {
@@ -231,6 +238,7 @@
       if (s === 'exc') return canQuote('exclusion');
       if (s === 'bat') return canQuote('bat');
       if (s === 'att') return canQuote('attic');
+      if (s === 'core') return coreKeys().length > 0;
       if (s === 'present') return S.home === true;
       return true;
     });
@@ -339,7 +347,7 @@
     atticSqft: ['Attic floor', 'Square feet of attic floor to insulate: usually the length x width of the heated part of the house below it (not the garage or porches). Two-story house: the top floor only. Pace or laser it outside if the attic is hard to walk.'],
     removeOld: ['Remove the old insulation?', 'Yes when the old insulation is soiled (droppings, urine, nesting), wet, moldy or packed down. No when it is clean and only needs topping up: the new insulation goes right over it.'],
     sanitize: ['Sanitize', 'Spray the attic floor with disinfectant and deodorizer after the old insulation comes out. Always yes when there were droppings or nesting.'],
-    core: ['Core services', 'Our regular plans, priced on their own (not part of the remediation price): the first fee covers the first 3 months, then a set amount every 4 weeks on a 12-month agreement. A second plan gets the multi-plan price automatically. Plans the customer already has are not offered.'],
+    core: ['Core services', 'Our regular plans, priced on their own (not part of the remediation price): the first fee covers the first 3 months, then a set amount every 4 weeks on a 12-month agreement. A second plan gets the multi-plan price automatically. Plans the customer already has are not shown.'],
     homeSqft: ['Home size', 'Finished living space in square feet (all floors), from Zillow or the customer. TermiteShield is priced by size: under 1,200, 1,200 to 3,000, 3,001 to 5,000. Over 5,000 is a custom quote from the office.'],
     hazards: ['Hazards', 'Anything that makes the job harder or riskier for the crew. Put any details in the notes below.'],
   };
@@ -445,7 +453,7 @@
       exclusion: ['Professional Exclusion', 'Entry points and rodent or wildlife signs, crawl space to the roof.'],
       bat: ['Bat Remediation', 'Bats or guano at the roof line, attic, chimney or porches.'],
       attic: ['Attic Insulation Replacement', 'What you see in the attic.'],
-      core: ['Core services', 'Signature Pest, Critter Control and TermiteShield: problems one of our plans takes care of.'],
+      core: ['Core services', 'Problems one of our plans takes care of (' + coreKeys().map(function (k) { return BOOK.core.plans[k].short; }).join(', ') + ').'],
     };
     var last = null;
     visibleChecklist().forEach(function (c) {
@@ -642,22 +650,18 @@
       h('p', { class: 'steps', text: 'Core services' }),
       h('div', { class: 'card' }, heading('Add a core plan to this quote?', 'core'),
         h('p', { class: 'muted', text: 'Priced on its own, not part of the remediation price. Leave them off if the customer does not need one.' })));
-    Object.keys(BOOK.core.plans).forEach(function (key) {
+    coreKeys().forEach(function (key) {
       var p = BOOK.core.plans[key];
       var marked = CHECKLIST.filter(function (c) { return c.plan === key ? (S.checklist[c.key] ? S.checklist[c.key].status === 'problem' : false) : false; });
       var card = h('div', { class: 'card' + (k[key] === true ? ' ok' : '') }, h('h3', { text: p.name }));
-      if (!cp.available[key]) {
-        add(card, h('p', { class: 'muted', text: 'They already have this plan (or Catchy Club), so it is not offered.' }));
-      } else {
-        if (marked.length) add(card, h('p', { class: 'muted', text: 'Suggested: you marked ' + marked.map(function (c) { return c.label.toLowerCase(); }).join(', ') + '.' }));
-        add(card, pills(k, key, [[false, 'Not now'], [true, 'Add to the quote']], 'two'));
-        if (key === 'termite' ? k.termite === true : false) {
-          add(card, lbl('Home size (sq ft)', 'homeSqft'),
-            h('input', { class: 'field', inputmode: 'numeric', placeholder: 'e.g. 2000', value: k.homeSqft || '', onchange: function (ev) { k.homeSqft = ev.target.value; app.error = null; save(); render(); } }));
-        }
-        var row = cp.plans.filter(function (x) { return x.key === key; })[0];
-        if (row) add(card, h('p', { text: planPrice(row) + (row.added ? ' (multi-plan price, ' + money(row.savings) + ' off the first fee)' : '') }));
+      if (marked.length) add(card, h('p', { class: 'muted', text: 'Suggested: you marked ' + marked.map(function (c) { return c.label.toLowerCase(); }).join(', ') + '.' }));
+      add(card, pills(k, key, [[false, 'Not now'], [true, 'Add to the quote']], 'two'));
+      if (key === 'termite' ? k.termite === true : false) {
+        add(card, lbl('Home size (sq ft)', 'homeSqft'),
+          h('input', { class: 'field', inputmode: 'numeric', placeholder: 'e.g. 2000', value: k.homeSqft || '', onchange: function (ev) { k.homeSqft = ev.target.value; app.error = null; save(); render(); } }));
       }
+      var row = cp.plans.filter(function (x) { return x.key === key; })[0];
+      if (row) add(card, h('p', { text: planPrice(row) + (row.added ? ' (multi-plan price, ' + money(row.savings) + ' off the first fee)' : '') }));
       add(out, card);
     });
     add(out, bar({}));

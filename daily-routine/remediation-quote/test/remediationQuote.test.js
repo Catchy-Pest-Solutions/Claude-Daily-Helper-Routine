@@ -568,3 +568,15 @@ test('build: the page has the bat screen and the scope of work for the signing c
   assert.ok(page.includes('"termsUrl":"https://catchypestsolutions.com/terms-and-conditions/"'));
   assert.ok(!page.includes(String.fromCharCode(38)));
 });
+
+test('build: core checklist items carry their plan, so plans the customer has are hidden', () => {
+  const { page } = build({ url: 'https://script.google.com/macros/s/TEST/exec' });
+  for (const [key, plan] of [['insects', 'signature'], ['critters', 'critter'], ['termites', 'termite']]) {
+    assert.ok(page.includes(`"key":"${key}","area":"core","scope":"core","plan":"${plan}"`), key);
+  }
+  assert.ok(page.includes("if (s === 'core') return coreKeys().length > 0;"));
+  // Signature on the account: only Critter and TermiteShield are left to offer.
+  const avail = P.corePlans({}, config.pricing, { plans: ['HomeShield - Signature Pest Control'] }).available;
+  assert.deepEqual(avail, { signature: false, critter: true, termite: true });
+  assert.deepEqual(P.corePlans({}, config.pricing, { plans: ['Catchy Club'] }).available, { signature: false, critter: false, termite: false });
+});

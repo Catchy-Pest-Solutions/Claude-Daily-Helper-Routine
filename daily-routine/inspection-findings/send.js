@@ -678,7 +678,7 @@ async function main() {
   const visitOut = [];
   for (const [pk, items] of visitQueue) {
     const first = items[0];
-    const date = Rem.visitDate(first.post.visit?.date || first.post.postDate, today, config);
+    const date = Rem.visitDate(first.post.visit?.date || first.post.postDate, today, config, first.post.customer?.id);
     const text = Rem.instructions(items, config, { today });
     const serviceText = Rem.shortInstructions(items, config, { today });
     const scopes = [...new Set(items.flatMap((it) => it.scopes))];

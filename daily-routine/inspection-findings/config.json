@@ -114,6 +114,8 @@
   "remediation": {
     "_doc": "Daniel, Dec 8, 2026: findings with a remediation scope (encapsulation: moisture, mold, standing water until Dec 9; exclusion: droppings; bat: bats, Dec 17) book an Inspection & Quote visit in Remediation & Specialty Services instead of an office task: send.js creates a service (category 12509, $0) with initial and regular instructions saying why it was made and what to quote (at most 255 characters, Briostack's limit), and one appointment (type 13028) with no technician (Daniel, Dec 15: unassigned, where the office drags open appointments onto the schedule; technician null), businessDays after the visit (never before the next business day). One visit per home per run covers every scope found. No new visit when the home already has a 12509 service created in the last repeatDays (any status). Droppings at a Critter Control customer book nothing (Critter includes exclusion); bats book a visit whatever the plan (no plan covers bats). Test mode creates nothing.",
     "since": "2026-12-08",
+    "bookFrom": "2027-01-04",
+    "_bookFrom": "Daniel, Dec 16: remediation starts Jan 1, 2027, so a visit that would land before bookFrom goes on one of the first five business days from it (Jan 4-8), spread by customer ID. The 13 visits that failed Dec 9-16 (255-character limit) were booked by hand on Dec 16 for Jan 4-8, grouped by area.",
     "categoryId": "12509",
     "categoryName": "Remediation & Specialty Services",
     "appointmentTypeId": "13028",
