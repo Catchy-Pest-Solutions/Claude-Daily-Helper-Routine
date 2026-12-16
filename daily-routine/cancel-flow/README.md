@@ -50,6 +50,30 @@ keep the customer, and hands the office a finished task either way
 Steve's task is never in the Cancel Request group or assigned to Claude AI,
 so it can't start the flow again.
 
+## Freeze form (Daniel, Dec 16, 2026)
+
+Customers who only want to pause (freeze, put on hold, stop for the
+season) get the **freeze form** instead: same Cancel Request task, same
+link and page, but `start.js --freeze` saves the link with mode `freeze`
+and the page then shows only "Which service would you like to pause?",
+2 / 3 / 4 months and an optional note. Nothing about cancelling, no fee,
+no offers. The text says "your link to pause your service with us".
+
+The routine decides: the dry run writes `history.txt` (Communications tab
+with bodies, appointments, the last ATS Texting message, `historyDays`),
+the routine also searches Gmail for the customer, and sends the freeze
+form when they asked to pause and nothing says they want to end it. Mixed
+or unclear: it holds and asks Daniel. See `ROUTINE_PROMPT.md`.
+
+`finish.js` turns a freeze form into a `Freeze form: PAUSED until <month>`
+task for Steve B (freeze steps only; no final bill), logs `[AI TASK] Freeze
+form completed ...` and texts the pause confirmation. The page knows the
+mode from the plans in the link record (`mode` on each plan), so the Apps
+Script relay needs no change. `start.js --freeze` checks the live page for
+`data-modes="cancel freeze"` first and refuses (`freeze_page_not_live`)
+until the new `cancel-page.html` is pasted into WordPress. Demo:
+`?t=demo-freeze`.
+
 ## The rules (all in `lib/rules.js` + `config.json` + `content.json`)
 
 - **Offers by reason** (most saveable reasons first on the page):
@@ -85,7 +109,12 @@ so it can't start the flow again.
   3 business days (tomorrow only before noon Eastern). Final visit: business
   days 3–5. Either can be "Other date". Final visit is required for Critter,
   Termite and Catchy Club (stations come out), optional for Signature,
-  none for Mosquito. We never book the appointment; Steve does.
+  none for Mosquito. We never book the appointment; Steve does. The final
+  visit's tech note names the plan's stations, never both (Daniel, Dec 16):
+  Critter "REMOVE ALL RODENT STATIONS", TermiteShield "REMOVE ALL TERMITE
+  STATIONS", Catchy Club "REMOVE ALL STATIONS ON THE PROPERTY", Signature
+  just "perform complimentary final service if customer would like"
+  (`finalVisitNote`).
 - **$50 early-cancel fee**: shown only when *all* of these hold, otherwise
   never mentioned (Daniel: "if anything is unclear, don't charge it"):
   no other active plan (the trapping companion service doesn't count) ·
@@ -112,11 +141,12 @@ so it can't start the flow again.
 
 | File | What |
 |---|---|
-| `start.js` | Part A: send the link (`--payload` or `--task`, `--dry-run`) |
+| `start.js` | Part A: send the link (`--payload` or `--task`, `--dry-run`, `--freeze`); writes `history.txt` |
 | `finish.js` | Part B: results task, log, close, `context.txt` |
 | `note.js` | Adds the routine's summary as a task note |
 | `lib/rules.js` | Fee rule, page data, offers, results task text (pure, tested) |
 | `lib/drive.js` | Link records in office@'s Drive |
+| `lib/history.js` | The account history text (start.js `history.txt`, finish.js `context.txt`) |
 | `config.json` | IDs, test mode, prices, fee rule |
 | `content.json` | Page copy per plan: coverage lines, fix and eco offers |
 | `relay/Code.gs` | Apps Script: webhook filter, page data, submit |

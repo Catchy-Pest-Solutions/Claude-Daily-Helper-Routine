@@ -26,7 +26,15 @@
 //   --sign-company  sign the text, email and confirmation "Catchy Pest Solutions",
 //                   not the first name of whoever created the task
 //   --no-fee        show no early-cancel fee on the page and bill none
+//   --freeze        the customer only wants to pause (Daniel, Dec 16, 2026): send the
+//                   freeze form, which offers a 2-4 month pause and nothing about
+//                   cancelling. Refused (status freeze_page_not_live) until the live
+//                   WordPress page has the freeze mode, so a customer never gets the
+//                   cancel page by mistake.
 // The note itself always goes to Steve B's results task and Daniel's Slack.
+// Every run (dry run too) writes $S/history.txt: the last historyDays of the
+// account (Communications tab with bodies, appointments, last ATS text), which
+// the routine reads with Gmail to decide between the cancel and freeze forms.
 require('../lead-followup/lib/proxy');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
@@ -38,6 +46,7 @@ const { textablePhone } = require('../src/callReview/systemTasks');
 const cal = require('../src/callReview/calendar');
 const rules = require('./lib/rules');
 const drive = require('./lib/drive');
+const { accountHistory } = require('./lib/history');
 const google = require('../lead-followup/lib/google');
 
 const LOGO = path.join(__dirname, '..', 'lead-followup', 'assets', 'logo-email.png');
@@ -51,14 +60,15 @@ function taskIdFromPayload(raw) {
 }
 
 async function main() {
-  const args = parseArgs(process.argv.slice(2), { values: ['payload', 'out', 'task'], flags: ['dry-run', 'sign-company', 'no-fee'] });
-  if (!args.out || (!args.payload && !args.task)) throw new Error('usage: start.js --payload payload.json --out DIR [--dry-run] [--sign-company] [--no-fee]');
+  const args = parseArgs(process.argv.slice(2), { values: ['payload', 'out', 'task'], flags: ['dry-run', 'sign-company', 'no-fee', 'freeze'] });
+  if (!args.out || (!args.payload && !args.task)) throw new Error('usage: start.js --payload payload.json --out DIR [--dry-run] [--sign-company] [--no-fee] [--freeze]');
   const dry = !!args['dry-run'];
+  const mode = args.freeze ? 'freeze' : 'cancel';
   const raw = args.payload ? fs.readFileSync(args.payload, 'utf8') : '';
   const taskId = args.task || taskIdFromPayload(raw);
   let about = {};
   const out = (o) => {
-    const result = { ...o, ...about, signCompany: !!args['sign-company'], noFee: !!args['no-fee'], dryRun: dry, testMode: config.testMode };
+    const result = { ...o, ...about, form: mode, signCompany: !!args['sign-company'], noFee: !!args['no-fee'], dryRun: dry, testMode: config.testMode };
     fs.writeFileSync(path.join(args.out, 'start.json'), JSON.stringify(result, null, 2));
     console.log(JSON.stringify(result, null, 2));
   };
@@ -80,7 +90,7 @@ async function main() {
   // so the close doesn't start the flow again. finish.js copes with an already-closed task.
   const closeTask = async (how) => {
     if (dry) return 'not closed (dry run)';
-    const note = `${rules.PREFIX} Cancel link sent ${how}. Nothing more for the office unless the customer finishes the form (then a results task comes to Steve B). Closing this task.`;
+    const note = `${rules.PREFIX} ${mode === 'freeze' ? 'Freeze form link' : 'Cancel link'} sent ${how}. Nothing more for the office unless the customer finishes the form (then a results task comes to Steve B). Closing this task.`;
     return brio
       .updateTask(taskId, { statusId: rules.DONE, description: `${task.description || task.title || ''}\n\n${note}`.trim() })
       .then(() => 'closed', (e) => `failed: ${e.message}`.slice(0, 200));
@@ -93,8 +103,7 @@ async function main() {
   const customerId = String(task.partyId);
   const customer = await brio.getCustomer(customerId);
   const comms = await brio.listCommunications(customerId);
-  const sentBefore = comms.some((c) => String(c.subject || '').includes(rules.sentMarker(taskId)));
-  if (sentBefore) {
+  if (rules.sentBefore(comms, taskId)) {
     const closed = await closeTask('earlier (see the Communications tab)');
     return out({ status: 'already_sent', taskId, customerId, closed });
   }
@@ -103,25 +112,38 @@ async function main() {
   const creator = employees.find((e) => String(e.userName || '').toLowerCase() === String(task.createdBy || '').toLowerCase());
   const signer = !args['sign-company'] && creator && String(creator.employeeId) !== config.claudeEmployeeId ? String(creator.firstName || '').trim() || null : null;
   const name = [customer.firstName, customer.lastName].map((x) => String(x || '').trim()).filter(Boolean).join(' ');
+  const phone = textablePhone(customer);
+  const email = rules.emailOf(customer);
+  // What the customer has said lately, for the routine's cancel-or-freeze call.
+  fs.writeFileSync(
+    path.join(args.out, 'history.txt'),
+    await accountHistory({ brio, customerId, comms, appointments, services, nowMs, days: config.historyDays, phone10: phone?.phone10 || null, textable: textableCredentials() || false }),
+  );
+  about.history = path.join(args.out, 'history.txt');
+  about.customerEmail = email?.address || null;
+
+  // The freeze form needs the WordPress page that knows it (marker data-modes on the root div).
+  if (mode === 'freeze') {
+    const live = await fetch(config.pageUrl).then((r) => r.text()).then((h) => /data-modes="[^"]*\bfreeze\b/.test(h), () => false);
+    if (!live) return out({ status: 'freeze_page_not_live', taskId, customerId, name, why: `${config.pageUrl} doesn't have the freeze mode yet (paste wordpress/cancel-page.html into the page)` });
+  }
 
   const token = crypto.randomBytes(12).toString('base64url');
-  const snapshot = rules.buildSnapshot({ token, task, customer, services, appointments, signer, nowMs, config, content, noFee: !!args['no-fee'] });
+  const snapshot = rules.buildSnapshot({ token, task, customer, services, appointments, signer, nowMs, config, content, noFee: !!args['no-fee'], mode });
   if (!snapshot.page.plans.length) {
-    const note = await noteOnTask(`${rules.PREFIX} No active plan to cancel.`, `${name || 'This customer'} has no active plan in Briostack, so no cancel link was sent.`);
+    const note = await noteOnTask(`${rules.PREFIX} No active plan to ${mode === 'freeze' ? 'pause' : 'cancel'}.`, `${name || 'This customer'} has no active plan in Briostack, so no ${mode === 'freeze' ? 'freeze' : 'cancel'} link was sent.`);
     return out({ status: 'no_plans', taskId, customerId, name, note });
   }
   const url = rules.linkUrl(config, token);
   const expires = `${cal.formatDay(Date.parse(snapshot.expiresAt))} ${cal.formatTime(Date.parse(snapshot.expiresAt))}`;
   const plans = snapshot.page.plans.map((p) => ({ name: p.name, fee: p.fee, feeReason: snapshot.office.find((o) => o.serviceId === p.serviceId).feeReason }));
-  const message = rules.linkText({ firstName: snapshot.page.firstName, url, signerFirst: signer, hours: config.linkHours });
-  const phone = textablePhone(customer);
+  const message = rules.linkText({ firstName: snapshot.page.firstName, url, signerFirst: signer, hours: config.linkHours, mode });
   const base = { taskId, customerId, name, signer, url, expires, plans, message };
 
   if (!dry) await drive.saveRecord(config.driveFolderName, token, snapshot);
 
-  const email = rules.emailOf(customer);
   if (!phone && !email) {
-    const note = await noteOnTask(`${rules.PREFIX} No textable number or email.`, `Get the customer this cancel link (expires ${expires}): ${url}`);
+    const note = await noteOnTask(`${rules.PREFIX} No textable number or email.`, `Get the customer this ${mode === 'freeze' ? 'freeze' : 'cancel'} link (expires ${expires}): ${url}`);
     return out({ status: 'no_contact', ...base, note });
   }
 
@@ -138,7 +160,7 @@ async function main() {
   const mail = { to: null, result: email ? 'not sent (dry run)' : 'no email' };
   if (email) {
     mail.to = config.testMode ? config.testEmail : email.address;
-    const m = rules.linkEmail({ firstName: snapshot.page.firstName, url, signerFirst: signer, hours: config.linkHours });
+    const m = rules.linkEmail({ firstName: snapshot.page.firstName, url, signerFirst: signer, hours: config.linkHours, mode });
     if (!dry) {
       mail.result = await google
         .sendMail({
@@ -156,7 +178,7 @@ async function main() {
   const sent = { text, email: mail };
   if (dry) return out({ status: 'sent', ...base, ...sent });
   if (text.result !== 'sent' && mail.result !== 'sent') {
-    const note = await noteOnTask(`${rules.PREFIX} The cancel link didn't go out (text: ${text.result}; email: ${mail.result}).`, `Get the customer this link (expires ${expires}): ${url}`);
+    const note = await noteOnTask(`${rules.PREFIX} The ${mode === 'freeze' ? 'freeze' : 'cancel'} link didn't go out (text: ${text.result}; email: ${mail.result}).`, `Get the customer this link (expires ${expires}): ${url}`);
     return out({ status: 'send_failed', ...base, ...sent, note });
   }
   const lines = [
@@ -168,7 +190,7 @@ async function main() {
   ].filter((x) => x !== null);
   const cmId = rules.contactMethodFor(comms, text.result === 'sent' ? phone.contactMethodId : email?.contactMethodId);
   await brio.createCommunication(customerId, {
-    subject: rules.sentMarker(taskId),
+    subject: rules.sentMarker(taskId, mode),
     content: lines.join('\n'),
     communicationTypeId: text.result === 'sent' ? 'SMS' : 'EMAIL_COMMUNICATION',
     date: cal.easternIso(nowMs),
