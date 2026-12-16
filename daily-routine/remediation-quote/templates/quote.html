@@ -12,13 +12,16 @@
   .page.flow { height: auto; min-height: 1056px; overflow: visible; padding-bottom: 40px; }
   .finding { break-inside: avoid; }
   .heavy { font-family: "Arial Black", "Arial Bold", Arial, "Liberation Sans", sans-serif; font-weight: 900; }
-  .band { background: #0B3D0A; color: #fff; padding: 26px 48px 22px; }
-  .band .top { display: flex; justify-content: space-between; align-items: flex-start; }
-  .band img { height: 46px; background: #fff; border-radius: 8px; padding: 5px 9px; }
-  .band .meta { text-align: right; font-size: 11.5px; line-height: 1.6; color: #CFE6CE; }
-  .band .meta b { color: #fff; }
-  .band h1 { font-size: 27px; line-height: 1.12; margin-top: 16px; letter-spacing: -0.3px; }
-  .band .for { margin-top: 6px; font-size: 14px; color: #CFE6CE; }
+  .band { padding: 24px 48px 0; }
+  .band .top { display: flex; justify-content: space-between; align-items: center; padding-bottom: 14px; border-bottom: 3px solid #11960B; }
+  .band img { height: 74px; display: block; }
+  .band .meta { display: grid; grid-template-columns: auto auto; column-gap: 14px; row-gap: 2px; font-size: 11.5px; line-height: 1.45; text-align: right; }
+  .band .meta span { color: #6B756C; text-transform: uppercase; letter-spacing: 1.2px; font-size: 9.5px; padding-top: 2px; }
+  .band .meta b { color: #0E120E; }
+  .band .title { display: flex; justify-content: space-between; align-items: baseline; gap: 24px; padding: 14px 0 2px; }
+  .band h1 { font-size: 23px; line-height: 1.15; letter-spacing: -0.3px; color: #0B3D0A; }
+  .band .for { font-size: 12.5px; color: #4A554B; text-align: right; white-space: nowrap; }
+  .band .for b { color: #0E120E; display: block; font-size: 13.5px; }
   .test { background: #FFF4D6; color: #6B4E00; font-weight: 700; text-align: center; padding: 6px; font-size: 12px; }
   .body { padding: 20px 48px 0; }
   .kicker { font-size: 11.5px; letter-spacing: 2.4px; text-transform: uppercase; color: #11960B; font-weight: 700; }
@@ -106,10 +109,17 @@
   <div class="band">
     <div class="top">
       <img src="{{logoUrl}}" alt="Catchy Pest Solutions">
-      <div class="meta">Quote <b>{{quoteId}}</b><br>{{date}}<br>Good through <b>{{validUntil}}</b><br>Prepared by <b>{{repName}}</b></div>
+      <div class="meta">
+        <span>Quote</span><b>{{quoteId}}</b>
+        <span>Date</span><b>{{date}}</b>
+        <span>Good through</span><b>{{validUntil}}</b>
+        <span>Prepared by</span><b>{{repName}}</b>
+      </div>
     </div>
-    <h1 class="heavy">{{headline}}</h1>
-    <p class="for">{{customerName}} · {{address}}</p>
+    <div class="title">
+      <h1 class="heavy">{{headline}}</h1>
+      <p class="for"><b>{{customerName}}</b>{{address}}</p>
+    </div>
   </div>
   <div class="body">
     <p class="kicker">What we found</p>
