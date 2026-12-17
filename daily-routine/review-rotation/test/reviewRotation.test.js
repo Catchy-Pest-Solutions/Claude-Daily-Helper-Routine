@@ -80,7 +80,7 @@ test('spread: 100 new customers split evenly over the five active profiles, none
   const { pick, tabs } = load();
   const got = {};
   for (let i = 1; i <= 100; i++) {
-    const r = pick({ c: String(20000 + i), s: 'gp-regular' });
+    const r = pick({ cid: String(20000 + i), s: 'gp-regular' });
     assert.ok(r.url.startsWith('https://search.google.com/local/writereview?placeid='));
     got[r.profile] = (got[r.profile] || 0) + 1;
   }
@@ -92,9 +92,9 @@ test('spread: 100 new customers split evenly over the five active profiles, none
 
 test('same visit: text, email and a second service on the visit all go to one profile', () => {
   const { pick, tabs } = load();
-  const a = pick({ c: '12025', s: 'gp-regular' });
-  const b = pick({ c: '12025', s: 'critter-regular' });
-  const c = pick({ c: '12025', s: 'gp-regular' });
+  const a = pick({ cid: '12025', s: 'gp-regular' });
+  const b = pick({ cid: '12025', s: 'critter-regular' });
+  const c = pick({ cid: '12025', s: 'gp-regular' });
   assert.strictEqual(b.profile, a.profile);
   assert.strictEqual(c.profile, a.profile);
   assert.strictEqual(tabs.Customers.rows.length, 2); // header + one customer, one entry
@@ -109,7 +109,7 @@ test('regular customer every 10 weeks: all five profiles once before any repeat,
   const day = (n) => new Date(Date.UTC(2025, 0, 6) + n * 86400000).toISOString().slice(0, 10);
   for (let visit = 0; visit < 7; visit++) {
     ctx.sandbox.TODAY = day(visit * 70);
-    seen.push(ctx.pick({ c: '555', s: 'gp-regular' }).profile);
+    seen.push(ctx.pick({ cid: '555', s: 'gp-regular' }).profile);
   }
   assert.deepStrictEqual(seen.slice(0, 5).sort(), ACTIVE5);
   assert.strictEqual(seen[5], seen[0]);
@@ -122,10 +122,10 @@ test('regular customer every 10 weeks: all five profiles once before any repeat,
 test('balance: a new customer goes to the profile with the fewest this week', () => {
   const { pick, props } = load();
   props.counts = JSON.stringify({ '2026-12-13': { Arden: 3, Asheville: 3, 'Black Mountain': 3, Hendersonville: 1, Morganton: 3 } });
-  assert.strictEqual(pick({ c: '1' }).profile, 'Hendersonville');
+  assert.strictEqual(pick({ cid: '1' }).profile, 'Hendersonville');
   // Counts older than 7 days are dropped.
   props.counts = JSON.stringify({ '2026-12-01': { Arden: 50 }, '2026-12-14': { Asheville: 1, 'Black Mountain': 1, Hendersonville: 1, Morganton: 1 } });
-  assert.strictEqual(pick({ c: '2' }).profile, 'Arden');
+  assert.strictEqual(pick({ cid: '2' }).profile, 'Arden');
   assert.deepStrictEqual(Object.keys(JSON.parse(props.counts)), ['2026-12-14']);
 });
 
@@ -136,27 +136,27 @@ test('pause, resume date and weight come from the Profiles tab', () => {
   rows[2][4] = 0; // Asheville weight 0 = off
   rows[6][3] = '2026-12-20'; // Waynesville resumes Dec 20
   const got = new Set();
-  for (let i = 0; i < 30; i++) got.add(ctx.pick({ c: String(100 + i) }).profile);
+  for (let i = 0; i < 30; i++) got.add(ctx.pick({ cid: String(100 + i) }).profile);
   assert.deepStrictEqual([...got].sort(), ['Black Mountain', 'Hendersonville', 'Morganton']);
   ctx.sandbox.TODAY = '2026-12-20';
   const after = new Set();
-  for (let i = 0; i < 40; i++) after.add(ctx.pick({ c: String(500 + i) }).profile);
+  for (let i = 0; i < 40; i++) after.add(ctx.pick({ cid: String(500 + i) }).profile);
   assert.ok(after.has('Waynesville'));
   // Half weight: half as many as the others in the week.
   const w = load();
   w.tabs.Profiles.rows[6][2] = 'Active';
   w.tabs.Profiles.rows[6][4] = 0.5;
   const n = {};
-  for (let i = 0; i < 110; i++) { const p = w.pick({ c: String(900 + i) }).profile; n[p] = (n[p] || 0) + 1; }
+  for (let i = 0; i < 110; i++) { const p = w.pick({ cid: String(900 + i) }).profile; n[p] = (n[p] || 0) + 1; }
   assert.strictEqual(n.Waynesville, 10);
   assert.strictEqual(n.Morganton, 20);
 });
 
 test('a profile paused after a customer was sent there: they go somewhere new, even within 21 days', () => {
   const ctx = load();
-  const first = ctx.pick({ c: '77' }).profile;
+  const first = ctx.pick({ cid: '77' }).profile;
   ctx.tabs.Profiles.rows.find((r) => r[0] === first)[2] = 'Paused';
-  const second = ctx.pick({ c: '77' }).profile;
+  const second = ctx.pick({ cid: '77' }).profile;
   assert.notStrictEqual(second, first);
 });
 
@@ -165,7 +165,7 @@ test('customer key: Briostack ID first, else the device; unfilled merge field ig
   assert.strictEqual(sandbox.customerKey_('12025', 'abcdefghij12'), 'C12025');
   assert.strictEqual(sandbox.customerKey_('${customerId}', 'abcdefghij12'), 'Dabcdefghij12');
   assert.strictEqual(sandbox.customerKey_('', 'short'), '');
-  const a = pick({ c: '${customerId}', d: 'PhoneDevice0001' });
+  const a = pick({ cid: '${customerId}', d: 'PhoneDevice0001' });
   const b = pick({ d: 'PhoneDevice0001' });
   assert.strictEqual(a.profile, b.profile);
   assert.strictEqual(tabs.Customers.rows[1][0], 'DPhoneDevice0001');
@@ -176,12 +176,12 @@ test('customer key: Briostack ID first, else the device; unfilled merge field ig
 
 test('no lock: still picks, writes nothing; no active profiles: error for the page fallback', () => {
   const ctx = load({ lockOk: false });
-  assert.ok(ACTIVE5.includes(ctx.pick({ c: '1' }).profile));
+  assert.ok(ACTIVE5.includes(ctx.pick({ cid: '1' }).profile));
   assert.strictEqual(ctx.tabs.Customers.rows.length, 1);
   assert.strictEqual(ctx.tabs.Log.rows.length, 1);
   const off = load();
   off.tabs.Profiles.rows.slice(1).forEach((r) => { r[2] = 'Paused'; });
-  assert.deepStrictEqual(off.pick({ c: '1' }), { error: 'No active profiles' });
+  assert.deepStrictEqual(off.pick({ cid: '1' }), { error: 'No active profiles' });
 });
 
 test('page fallback list matches the profiles and resume dates in Code.gs', () => {
@@ -199,7 +199,7 @@ test('Waynesville comes back Jan 1, 2027 into the rotation, without catching up 
   for (let d = 25; d <= 31; d++) week[`2026-12-${d}`] = { Arden: 20, Asheville: 20, 'Black Mountain': 20, Hendersonville: 20, Morganton: 20 };
   ctx.props.counts = JSON.stringify(week);
   const seq = [];
-  for (let i = 0; i < 30; i++) seq.push(ctx.pick({ c: String(3000 + i) }).profile);
+  for (let i = 0; i < 30; i++) seq.push(ctx.pick({ cid: String(3000 + i) }).profile);
   const n = {};
   seq.forEach((p) => { n[p] = (n[p] || 0) + 1; });
   for (const p of [...ACTIVE5, 'Waynesville']) assert.strictEqual(n[p], 5, p);
@@ -207,7 +207,7 @@ test('Waynesville comes back Jan 1, 2027 into the rotation, without catching up 
   for (let r = 0; r < 5; r++) assert.strictEqual(seq[r * 6], 'Waynesville');
   // Still paused on Dec 31.
   const before = load({ today: '2026-12-31' });
-  for (let i = 0; i < 12; i++) assert.notStrictEqual(before.pick({ c: String(i + 1) }).profile, 'Waynesville');
+  for (let i = 0; i < 12; i++) assert.notStrictEqual(before.pick({ cid: String(i + 1) }).profile, 'Waynesville');
 });
 
 test('page script has no ampersand (WordPress turns it into &#038; and the script dies)', () => {
@@ -228,16 +228,16 @@ test('every template code in the README links is in the page text (?s= is WordPr
 test('backup pick from the page: logged and remembered; replaces a late pick of another profile today', () => {
   const ctx = load();
   // New customer, the page's own pick.
-  assert.deepStrictEqual(JSON.parse(ctx.sandbox.doPost({ parameter: { action: 'fallback', c: '18944', s: 'gp-regular', p: 'Black Mountain', w: 'timeout 8s' } }).text), { ok: true });
+  assert.deepStrictEqual(JSON.parse(ctx.sandbox.doPost({ parameter: { action: 'fallback', cid: '18944', s: 'gp-regular', p: 'Black Mountain', w: 'timeout 8s' } }).text), { ok: true });
   assert.strictEqual(ctx.tabs.Customers.rows[1][1], 'Black Mountain 2026-12-14');
   assert.match(ctx.tabs.Log.rows[1][4], /^page backup pick \(timeout 8s\)$/);
   assert.strictEqual(ctx.tabs.Profiles.rows[3][5], 1); // Black Mountain sent 1
   // Next click: same visit, same profile.
-  assert.strictEqual(ctx.pick({ c: '18944' }).profile, 'Black Mountain');
+  assert.strictEqual(ctx.pick({ cid: '18944' }).profile, 'Black Mountain');
   // The script's pick finished late (Arden), then the page's backup (Morganton) arrives: Morganton wins, counts move.
-  const late = ctx.pick({ c: '555' }).profile;
+  const late = ctx.pick({ cid: '555' }).profile;
   const other = ACTIVE5.find((n) => n !== late);
-  JSON.parse(ctx.sandbox.doGet({ parameter: { action: 'fallback', c: '555', p: other, w: 'timeout 8s' } }).text);
+  JSON.parse(ctx.sandbox.doGet({ parameter: { action: 'fallback', cid: '555', p: other, w: 'timeout 8s' } }).text);
   assert.strictEqual(ctx.tabs.Customers.rows[2][1], `${other} 2026-12-14`);
   assert.match(ctx.tabs.Log.rows.at(-1)[4], new RegExp(`replaces ${late}$`));
   const sent = Object.fromEntries(ctx.tabs.Profiles.rows.slice(1).map((r) => [r[0], r[5]]));
@@ -245,7 +245,7 @@ test('backup pick from the page: logged and remembered; replaces a late pick of 
   assert.strictEqual(sent[other], other === 'Black Mountain' ? 2 : 1);
   // Unknown profile or junk is refused, nothing written.
   const rows = ctx.tabs.Log.rows.length;
-  assert.deepStrictEqual(JSON.parse(ctx.sandbox.doGet({ parameter: { action: 'fallback', c: '9', p: 'Nowhere' } }).text), { error: 'unknown profile' });
+  assert.deepStrictEqual(JSON.parse(ctx.sandbox.doGet({ parameter: { action: 'fallback', cid: '9', p: 'Nowhere' } }).text), { error: 'unknown profile' });
   assert.strictEqual(ctx.tabs.Log.rows.length, rows);
 });
 
@@ -254,7 +254,18 @@ test('Sent last 7 days column is written in one call', () => {
   let calls = 0;
   const orig = ctx.tabs.Profiles.getRange;
   ctx.tabs.Profiles.getRange = (...a) => { const r = orig(...a); const sv = r.setValues; const v = r.setValue; r.setValues = (x) => { calls++; return sv(x); }; r.setValue = (x) => { calls++; return v(x); }; return r; };
-  ctx.pick({ c: '1' });
+  ctx.pick({ cid: '1' });
   assert.strictEqual(calls, 1);
   assert.deepStrictEqual(ctx.tabs.Profiles.rows.slice(1).map((r) => r[5]).reduce((a, b) => a + b, 0), 1);
+});
+
+test('the page never sends c= to the Apps Script (reserved: Google answers 400 before the script runs)', () => {
+  const page = fs.readFileSync(path.join(__dirname, '..', 'wordpress', 'review-page.html'), 'utf8');
+  const script = page.slice(page.indexOf('<script>'));
+  assert.ok(!/'c='/.test(script));
+  assert.ok(!/'sid='/.test(script));
+  assert.strictEqual((script.match(/'cid=' \+ encodeURIComponent\(c\)/g) || []).length, 2);
+  const code = fs.readFileSync(path.join(__dirname, '..', 'relay', 'Code.gs'), 'utf8');
+  assert.ok(!/\bp\.c\b/.test(code));
+  assert.ok(!/\bp\.sid\b/.test(code));
 });

@@ -49,6 +49,14 @@ first confirmed send that afternoon (General Pest Regular, text and email,
    the "Sent last 7 days" column was written one cell at a time; it's one
    write now.)
 
+**The page sends the customer ID to the Apps Script as `cid`, never `c`.**
+Apps Script reserves `c` (and `sid`) and answers any value but `1` with a 400
+"Sorry, unable to open the file" before the script runs, so nothing shows in
+Executions. Found Dec 17, 2026: from Dec 14 to 17 every real customer's click
+failed that way. The page's backup pick still sent them to Google (reviews kept
+landing on the rotation profiles), but nothing reached the Log, and our tests
+with `c=1` passed. The Briostack links keep `?c=` for the page itself.
+
 The customer is the Briostack customer ID from the link (`c`). If the link
 has no ID, or the merge field didn't fill in, the page uses an ID it keeps
 on that phone or computer, so a customer who always opens the texts on the

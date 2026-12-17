@@ -4,6 +4,8 @@
   APPS_SCRIPT_URL below is the live Apps Script web app (Dec 14, 2026).
 
   Link format (Briostack "Review - ..." notifications): see README.md.
+  The customer ID goes to the Apps Script as cid=, never c=: Apps Script
+  reserves "c" and rejects the request (Dec 17, 2026).
   The script must never contain an ampersand: WordPress turns it into an
   HTML entity inside page content and the whole script stops running
   (Dec 14, 2026: the page sat on "Opening Google..." until this was fixed).
@@ -82,7 +84,7 @@
   // click still lands in the Log and the customer's history. sendBeacon
   // survives the page leaving for Google.
   function report(name, why) {
-    var q = APPS_SCRIPT_URL + '?' + ['action=fallback', 's=' + encodeURIComponent(s), 'c=' + encodeURIComponent(c), 'd=' + encodeURIComponent(mem.device), 'p=' + encodeURIComponent(name), 'w=' + encodeURIComponent(why)].join(AMP);
+    var q = APPS_SCRIPT_URL + '?' + ['action=fallback', 's=' + encodeURIComponent(s), 'cid=' + encodeURIComponent(c), 'd=' + encodeURIComponent(mem.device), 'p=' + encodeURIComponent(name), 'w=' + encodeURIComponent(why)].join(AMP);
     try {
       if (navigator.sendBeacon) { if (navigator.sendBeacon(q, '')) return; }
     } catch (e) {}
@@ -112,7 +114,7 @@
 
   var AMP = String.fromCharCode(38); // no ampersand in the script (see top)
   var timer = setTimeout(function () { fallback('timeout 8s'); }, 8000);
-  var url = APPS_SCRIPT_URL + '?' + ['action=pick', 's=' + encodeURIComponent(s), 'c=' + encodeURIComponent(c), 'd=' + encodeURIComponent(mem.device)].join(AMP);
+  var url = APPS_SCRIPT_URL + '?' + ['action=pick', 's=' + encodeURIComponent(s), 'cid=' + encodeURIComponent(c), 'd=' + encodeURIComponent(mem.device)].join(AMP);
   fetch(url)
     .then(function (r) { return r.json(); })
     .then(function (j) {

@@ -5,7 +5,13 @@
  * Every Briostack "Review - ..." notification links to
  * catchypestsolutions.com/review/?s=<template>&c=<customer ID>. That page
  * asks this script which Google Business Profile to open
- * (GET ?action=pick&c=..&d=..&s=..) and sends the customer there.
+ * (GET ?action=pick&cid=..&d=..&s=..) and sends the customer there.
+ *
+ * The customer ID goes to this script as "cid", never "c": Apps Script
+ * reserves "c" (and "sid") and answers any other value of it with a 400
+ * "Sorry, unable to open the file" before the script runs (found Dec 17,
+ * 2026: every real customer's click failed that way; only c=1, our test
+ * customer, got through). The Briostack links keep ?c= for the page.
  *
  * How a profile is picked (Daniel, Dec 14, 2026: a slow, even build on every
  * profile instead of batches that Google flags):
@@ -87,7 +93,7 @@ function setup() {
 // ---------- picking ----------
 
 function pick_(p) {
-  var key = customerKey_(p.c, p.d);
+  var key = customerKey_(p.cid, p.d);
   var template = String(p.s || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40);
   var lock = LockService.getScriptLock();
   var locked = lock.tryLock(8000);
@@ -124,7 +130,7 @@ function pick_(p) {
 // finished late and chose a different profile, the backup's profile replaces
 // it (that's where the customer actually went).
 function fallback_(p) {
-  var key = customerKey_(p.c, p.d);
+  var key = customerKey_(p.cid, p.d);
   var template = String(p.s || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40);
   var why = String(p.w || '').toLowerCase().replace(/[^a-z0-9 :._-]/g, '').slice(0, 60) || 'unknown';
   var lock = LockService.getScriptLock();
@@ -277,7 +283,7 @@ function bumpCount_(today, name, delta) {
 
 // ---------- helpers ----------
 
-// Briostack customer ID when the link has one, else the page's device ID.
+// Briostack customer ID (cid) when the link has one, else the page's device ID.
 // An unfilled merge field ("${customerId}") isn't digits, so it's ignored.
 function customerKey_(c, d) {
   c = String(c || '').trim();
