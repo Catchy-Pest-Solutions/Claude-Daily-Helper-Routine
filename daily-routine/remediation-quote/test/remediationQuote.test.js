@@ -190,9 +190,14 @@ const R = require('../lib/record');
 const { pdfModel } = require('../render');
 const { build } = require('../build');
 
-function submissionFor(inputs, { credit = 177, rep = 'joey' } = {}) {
+// Daniel's link quotes every service (Dec 18: no other rep quotes both encapsulation and exclusion).
+// asked: every service and plan the customer asked for (both boxes), so the
+// guard rail passes; the guard rail test passes its own.
+const ALL_ASKED = Object.fromEntries(['encapsulation', 'exclusion', 'bat', 'attic', 'signature', 'critter', 'termite'].map((k) => [k, { asked: true, confirmed: true }]));
+function submissionFor(inputs, { credit = 177, rep = 'daniel', asked = ALL_ASKED } = {}) {
   const q = P.quote(inputs, book, { creditAvailable: credit, scopes: config.reps.find((r) => r.id === rep).scopes, plans: customer.plans });
   return {
+    asked,
     draftId: 'abcd1234efgh5678',
     rep,
     customerId: '19696',
@@ -235,12 +240,12 @@ test('words: every problem needs a sentence; no prices, AI or scare words', () =
 });
 
 test('messages: text names both prices and the rep; no monthly talk under $1,000', () => {
-  const r = R.buildRecord({ submission: submissionFor({ encapsulation: crawl }), config, customer, now: NOW });
+  const r = R.buildRecord({ submission: submissionFor({ encapsulation: crawl }, { rep: 'steve' }), config, customer, now: NOW });
   const m = R.messages(r, { pdf: 'https://x/pdf', memo: null }, config);
-  assert.match(m.text, /Hi Sam, this is Joey/);
+  assert.match(m.text, /Hi Sam, this is Steve/);
   assert.match(m.text, new RegExp(P.dollars(r.options.complete.total).replace('$', '\\$')));
   assert.match(m.email.paragraphs.join(' '), /monthly plan/);
-  const small = R.buildRecord({ submission: submissionFor({ exclusion: { on: true, length: 10, width: 10, condition: 'light' } }), config, customer, now: NOW });
+  const small = R.buildRecord({ submission: submissionFor({ exclusion: { on: true, length: 10, width: 10, condition: 'light' } }, { rep: 'joey' }), config, customer, now: NOW });
   assert.doesNotMatch(R.messages(small, { pdf: 'x', memo: null }, config).email.paragraphs.join(' '), /monthly/);
 });
 
@@ -425,51 +430,52 @@ test('pricing: attic insulation, Essential R-38 and Complete R-49 with air seali
   assert.equal(P.quote({ attic: { on: true, sqft: 1500 } }, book, { scopes: ['encapsulation'] }).ok, false);
 });
 
-test('pricing: core plans, buy one get one 50% off, critter without exclusion, termite tiers', () => {
-  const none = P.corePlans({ signature: true, critter: true, termite: true, homeSqft: 2000 }, book, { plans: [] });
+test('pricing: core plans at 2027 prices, buy one get any other 40% off the no-contract price, critter kinds, termite S/M/L', () => {
+  const none = P.corePlans({ signature: true, critter: true, termite: true, homeSize: 'M' }, book, { plans: [] });
   const by = (r, k) => r.plans.find((p) => p.key === k);
-  // No plan yet: the priciest (TermiteShield $797) is full price, the rest added.
-  assert.deepEqual([by(none, 'termite').initial, by(none, 'termite').every4Weeks, by(none, 'termite').added], [797, 29, false]);
-  assert.deepEqual([by(none, 'signature').initial, by(none, 'signature').every4Weeks], [174, 44]);
-  assert.deepEqual([by(none, 'critter').initial, by(none, 'critter').every4Weeks], [324, 34]);
+  // No plan yet: the priciest (TermiteShield M, $697 on 12 months) is full price, the rest 40% off no-contract.
+  assert.deepEqual([by(none, 'termite').initial, by(none, 'termite').every4Weeks, by(none, 'termite').added], [697, 29, false]);
+  assert.deepEqual([by(none, 'signature').initial, by(none, 'signature').every4Weeks, by(none, 'signature').savings], [208, 44, 139]);
+  assert.deepEqual([by(none, 'critter').initial, by(none, 'critter').every4Weeks, by(none, 'critter').variant], [238, 34, 'small']);
   const alone = P.corePlans({ signature: true }, book, { plans: [] });
-  assert.deepEqual([by(alone, 'signature').initial, by(alone, 'signature').every4Weeks, by(alone, 'signature').added], [347, 59, false]);
+  assert.deepEqual([by(alone, 'signature').initial, by(alone, 'signature').every4Weeks, by(alone, 'signature').added], [297, 59, false]);
+  assert.equal(by(P.corePlans({ critter: true, critterKind: 'wildlife' }, book, { plans: [] }), 'critter').initial, 447);
   // Already on a plan: every added plan gets the added price; the plan they have isn't offered.
-  const has = P.corePlans({ signature: true, critter: true }, book, { plans: ['HomeShield - Signature Pest Control'], exclusionOn: true });
+  const has = P.corePlans({ signature: true, critter: true, critterKind: 'wildlife' }, book, { plans: ['HomeShield - Signature Pest Control'] });
   assert.equal(has.available.signature, false);
-  assert.deepEqual(has.plans.map((p) => [p.key, p.initial, p.every4Weeks]), [['critter', 224, 34]]);
+  assert.deepEqual(has.plans.map((p) => [p.key, p.initial, p.every4Weeks, p.noContract]), [['critter', 298, 34, 497]]);
   assert.deepEqual(P.corePlans({ signature: true }, book, { plans: ['Catchy Club'] }).plans, []);
-  assert.equal(by(P.corePlans({ termite: true, homeSqft: 1000 }, book, {}), 'termite').initial, 697);
-  assert.match(P.corePlans({ termite: true, homeSqft: 6000 }, book, {}).errors.join(' '), /custom quote/);
-  assert.match(P.corePlans({ termite: true }, book, {}).errors.join(' '), /home size/);
+  assert.deepEqual(['S', 'M', 'L'].map((v) => by(P.corePlans({ termite: true, homeSize: v }, book, {}), 'termite').initial), [597, 697, 797]);
+  assert.deepEqual(['S', 'M', 'L'].map((v) => by(P.corePlans({ termite: true, homeSize: v }, book, { plans: ['Signature Pest'] }), 'termite').initial), [388, 448, 508]);
+  assert.match(P.corePlans({ termite: true }, book, {}).errors.join(' '), /tap the home size \(S, M or L\).*custom quote/);
   // Plans aren't part of the remediation price.
   const q = P.quote({ attic: { on: true, sqft: 1500 }, core: { signature: true } }, book, { plans: [] });
   assert.equal(q.options.essential.work, 6150);
-  assert.equal(q.core.plans[0].initial, 347);
+  assert.equal(q.core.plans[0].initial, 297);
 });
 
 test('record: attic and core plans, the plans the rep showed, sold on site with a plan', () => {
   const plain = { ...customer, plans: [] };
   const inputs = { attic: { on: true, sqft: 1500 }, core: { signature: true, critter: true } };
-  const q = P.quote(inputs, book, { creditAvailable: 0, scopes: config.reps[0].scopes, plans: [] });
+  const q = P.quote(inputs, book, { creditAvailable: 0, scopes: config.reps.find((x) => x.id === 'daniel').scopes, plans: [] });
   const sub = { ...submissionFor(inputs, { credit: 0 }), shown: { version: book.version, creditAvailable: 0, essential: q.options.essential.total, complete: q.options.complete.total, plans: q.core.plans.map((x) => ({ key: x.key, initial: x.initial, every4Weeks: x.every4Weeks })) } };
   const r = R.buildRecord({ submission: { ...sub, accepted: { option: 'complete', plan: 'completion', plans: ['critter', 'bogus'] } }, config, customer: plain, now: NOW });
   assert.deepEqual(r.scopes, ['attic']);
-  assert.deepEqual(r.core.plans.map((p) => [p.key, p.initial]), [['signature', 174], ['critter', 647]]);
+  assert.deepEqual(r.core.plans.map((p) => [p.key, p.initial]), [['signature', 208], ['critter', 347]]);
   assert.deepEqual(r.accepted.plans, ['critter']);
   assert.throws(() => R.buildRecord({ submission: { ...sub, shown: { ...sub.shown, plans: [] } }, config, customer: plain, now: NOW }), /core plans came to/);
   const m = R.messages(r, { pdf: 'https://x/pdf' }, config);
   assert.match(m.text, /attic insulation/);
   assert.match(m.text, /adding HomeShield - Critter Control/);
   const plan = R.soldPlan(r, 'complete', 'completion', config, { today: '2026-12-16', soldBy: 'Joey J' });
-  assert.match(plan.task.description, /4\. Add HomeShield - Critter Control on a 12-month agreement: \$647 to start/);
+  assert.match(plan.task.description, /4\. Add HomeShield - Critter Control \(Small rodents\) on a 12-month agreement: \$347 to start/);
   assert.match(plan.instructions, /ATTIC INSULATION: 1,500 sq ft of attic floor, R-49/);
   assert.match(plan.instructions, /Air seal the top plates/);
   assert.match(plan.instructions, /CORE PLANS ALSO SOLD/);
   const unsold = R.buildRecord({ submission: sub, config, customer: plain, now: NOW });
   const mm = R.messages(unsold, { pdf: 'https://x/pdf' }, config);
   assert.match(mm.text, /pricing for HomeShield - Signature Pest Control and HomeShield - Critter Control/);
-  assert.match(mm.email.paragraphs.join(' '), /Signature Pest Control \(\$174 to start, then \$44 every 4 weeks\)/);
+  assert.match(mm.email.paragraphs.join(' '), /Signature Pest Control \(\$208 to start, then \$44 every 4 weeks\)/);
   assert.ok(S.quoteSummary(unsold).length <= 255);
   assert.match(S.quoteSummary(unsold), /ATTIC/);
 });
@@ -509,7 +515,11 @@ test('pricing: bats are always the whole-home exclusion, plus tubes, nesting sit
 test('record: a bat job, its work order, return visit and pup season', () => {
   const x = { on: true, length: 50, width: 30, stories: '2', condition: 'standard', roof: 'shingle', steepRoof: true };
   const inputs = { exclusion: x, bat: { on: true, tubes: 2, nestingSites: 1, atticSqft: 1400 } };
-  const r = R.buildRecord({ submission: submissionFor(inputs), config, customer, now: NOW });
+  // Bats marked on step 2: the bat quote is found, and its exclusion goes with it.
+  const sub = submissionFor(inputs, { asked: {} });
+  sub.checklist.push({ key: 'bats', status: 'problem', note: 'guano at the gable', photos: ['p9'] });
+  const r = R.buildRecord({ submission: sub, config, customer, now: NOW });
+  assert.deepEqual(r.reasons, { bat: 'found', exclusion: 'bat job' });
   assert.deepEqual(r.scopes, ['exclusion', 'bat']);
   const m = R.messages(r, { pdf: 'https://x/pdf' }, config);
   assert.match(m.text, /your bat removal and exclusion quote/);
@@ -579,4 +589,61 @@ test('build: core checklist items carry their plan, so plans the customer has ar
   const avail = P.corePlans({}, config.pricing, { plans: ['HomeShield - Signature Pest Control'] }).available;
   assert.deepEqual(avail, { signature: false, critter: true, termite: true });
   assert.deepEqual(P.corePlans({}, config.pricing, { plans: ['Catchy Club'] }).available, { signature: false, critter: false, termite: false });
+});
+
+test('who quotes what (Dec 18): encapsulation Steve H and Sidney M, exclusion and bats Joey J and Aaron W', () => {
+  const scopes = Object.fromEntries(config.reps.map((r) => [r.id, r.scopes]));
+  assert.deepEqual(scopes.steve, ['encapsulation', 'attic']);
+  assert.deepEqual(scopes.sidney, ['encapsulation']);
+  assert.deepEqual(scopes.joey, ['exclusion', 'bat', 'attic']);
+  assert.deepEqual(scopes.aaron, ['exclusion', 'bat', 'attic']);
+  // Joey's link can't send an encapsulation quote; Sidney's can't send exclusion.
+  assert.throws(() => R.buildRecord({ submission: { ...submissionFor({ encapsulation: crawl }, { rep: 'steve' }), rep: 'joey' }, config, customer, now: NOW }), /encapsulation|quote/i);
+  assert.match(P.quote({ exclusion: { on: true, length: 10, width: 10, condition: 'light' } }, book, { scopes: scopes.sidney }).errors.join(' '), /Pick at least one service/); // exclusion isn't one of Sidney's
+});
+
+test('guard rail (Dec 18): quote only what was found or what the customer asked for', () => {
+  const ex = { exclusion: { on: true, length: 10, width: 10, condition: 'light' } };
+  // Nothing marked for exclusion and no boxes: refused.
+  assert.throws(() => R.buildRecord({ submission: submissionFor(ex, { asked: {} }), config, customer, now: NOW }), /nothing was marked for exclusion/);
+  // One box isn't enough: both are needed.
+  assert.throws(() => R.buildRecord({ submission: submissionFor(ex, { asked: { exclusion: { asked: true, confirmed: false } } }), config, customer, now: NOW }), /nothing was marked/);
+  // A problem marked without a photo doesn't count.
+  const noPhoto = submissionFor(ex, { asked: {} });
+  noPhoto.checklist.push({ key: 'groundGaps', status: 'problem', photos: [] });
+  assert.throws(() => R.buildRecord({ submission: noPhoto, config, customer, now: NOW }), /nothing was marked/);
+  // Found: an entry point marked with a photo.
+  const found = submissionFor(ex, { asked: {} });
+  found.checklist.push({ key: 'groundGaps', status: 'problem', photos: ['p4'] });
+  const rf = R.buildRecord({ submission: found, config, customer, now: NOW });
+  assert.deepEqual(rf.reasons, { exclusion: 'found' });
+  assert.match(R.messages(rf, { pdf: 'x' }, config).text, /your exclusion quote/);
+  assert.equal(R.sheetRow(rf)['Customer asked'], '');
+  // Asked: both boxes. The customer's text says they asked (they're the second check),
+  // and the sheet and the sold task say so.
+  const ra = R.buildRecord({ submission: submissionFor(ex, { asked: { exclusion: { asked: true, confirmed: true } } }), config, customer, now: NOW });
+  assert.deepEqual(ra.reasons, { exclusion: 'asked' });
+  assert.match(R.messages(ra, { pdf: 'x' }, config).text, /the exclusion quote you asked for/);
+  assert.match(R.messages(ra, { pdf: 'x' }, config).email.paragraphs.join(' '), /The quote you asked for is attached/);
+  assert.equal(R.sheetRow(ra)['Customer asked'], 'exclusion');
+  assert.match(R.soldPlan(ra, 'essential', 'completion', config, { today: '2026-12-16', soldBy: 'Joey J' }).task.description, /The customer asked for exclusion \(nothing was found for it on the visit\)/);
+  // Core plans: a matching step 2 item (insects -> Signature) or both boxes.
+  const none = { ...customer, plans: [] };
+  const withPlan = (asked, extra = []) => {
+    const inputs = { ...ex, core: { signature: true, critter: false, termite: false, critterKind: 'small', homeSize: '' } };
+    const q = P.quote(inputs, book, { creditAvailable: 0, scopes: config.reps.find((x) => x.id === 'daniel').scopes, plans: [] });
+    const sub = submissionFor(inputs, { asked, credit: 0 });
+    sub.checklist.push({ key: 'groundGaps', status: 'problem', photos: ['p4'] }, ...extra);
+    sub.shown.plans = q.core.plans.map((x) => ({ key: x.key, initial: x.initial, every4Weeks: x.every4Weeks }));
+    sub.shown.essential = q.options.essential.total;
+    sub.shown.complete = q.options.complete.total;
+    return R.buildRecord({ submission: sub, config, customer: none, now: NOW });
+  };
+  assert.throws(() => withPlan({}), /nothing was marked for HomeShield - Signature Pest Control/);
+  assert.equal(withPlan({}, [{ key: 'insects', status: 'problem', photos: ['p5'] }]).reasons.signature, 'found');
+  assert.equal(withPlan({ signature: { asked: true, confirmed: true } }).reasons.signature, 'asked');
+  // The same check runs in the app (pricing.js is shared).
+  const why = P.quoteReasons({ attic: { on: true } }, { atticDroppings: { status: 'problem', photos: ['a'] } }, {}, config.checklist, { scopes: ['attic'] });
+  assert.deepEqual(why, { reasons: { attic: 'found' }, missing: [] });
+  assert.deepEqual(P.quoteReasons({ attic: { on: true } }, {}, {}, config.checklist, { scopes: ['attic'] }).missing, ['attic']);
 });

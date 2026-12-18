@@ -166,7 +166,7 @@ function logBody({ prefix, kind, key, model, post, status, recipient, whenMs, se
     `When: ${when}`,
     ...(together.length ? [`Sent in the same ${kind.toLowerCase()} as: ${together.join(', ')}`] : []),
     `Found by: ${post.tech?.name || model.techName} (Slack post ${post.link}${alsoLinks.length ? `, also ${alsoLinks.join(', ')}` : ''})`,
-    `Plan: ${model.planName}${model.exclusion === false ? ' (no exclusion)' : model.exclusion ? ' (with exclusion)' : ''}`,
+    `Plan: ${model.planName}${model.variantLabel ? ` (${model.variantLabel})` : ''}`,
     `Plan key: ${model.plan}`,
     `Property: ${model.address}`,
     `Price: ${model.priceOffice}`,
@@ -201,7 +201,7 @@ function taskBlocks({ decision, post, model, results, action, sentAtMs, visit })
     blocks.push(
       [
         'Quote:',
-        `${model.planName}${model.exclusion === false ? ' (no exclusion)' : model.exclusion ? ' (with exclusion)' : ''}${model.largeHome ? ' (large home)' : ''}`,
+        `${model.planName}${model.variantLabel ? ` (${model.variantLabel})` : ''}`,
         model.priceOffice,
       ],
       model.credit ? [`Credit: ${model.credit}, good through ${model.creditExpires}.`, `(${model.creditReasonOffice[0].toUpperCase()}${model.creditReasonOffice.slice(1)}.)`] : ['No credit on this one.'],
@@ -304,7 +304,7 @@ function sheetRow({ decision, post, model, status, counted, reason, bonus, confi
     Customer: model?.customerName || [post.customer?.firstName, post.customer?.lastName].filter(Boolean).join(' '),
     'Customer ID': post.customer?.id || post.customerIdPosted || '',
     Finding: labels.join('; '),
-    Plan: planKey ? `${config.plans[planKey]?.name || (config.upsells?.[planKey]?.name || planKey)}${model?.exclusion === false ? ' (no exclusion)' : ''}` : '',
+    Plan: planKey ? `${config.plans[planKey]?.name || (config.upsells?.[planKey]?.name || planKey)}${model?.variantLabel ? ` (${model.variantLabel})` : ''}` : '',
     Quote: model ? model.price.initial : '',
     Credit: model ? model.price.credit : '',
     Bonus: bonus ?? 0,

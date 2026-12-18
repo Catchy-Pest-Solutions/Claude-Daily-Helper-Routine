@@ -97,7 +97,7 @@ test('remediation: the rep\'s quote app link, a deep link at Inspection and Quot
   const crawl = { on: true, sections: [{ length: 30, width: 50 }], heightIn: 36, vents: 8, piers: 8, accessDoor: 'good' };
   const q = P.quote({ encapsulation: crawl }, rqConfig.pricing, { scopes: ['encapsulation'] });
   const record = RQ.buildRecord({
-    submission: { rep: 'steve', draftId: 'abcd1234', inputs: { encapsulation: crawl }, checklist: [], shown: { version: rqConfig.pricing.version, essential: q.options.essential.total, complete: q.options.complete.total } },
+    submission: { rep: 'steve', draftId: 'abcd1234', inputs: { encapsulation: crawl }, checklist: [{ key: 'moisture', status: 'problem', reading: '25', photos: ['p1'] }], shown: { version: rqConfig.pricing.version, essential: q.options.essential.total, complete: q.options.complete.total } },
     config: { ...rqConfig, testPhone: null, testEmail: null }, customer: { customerId: '50', name: 'Jo Crawl', first: 'Jo', address: '5 Damp Rd, Asheville', plans: [] }, now: Date.parse('2026-12-15T15:00:00Z'),
   });
   record.status = 'sold';

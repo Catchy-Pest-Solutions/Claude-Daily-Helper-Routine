@@ -168,8 +168,12 @@
     // Drafts from before the attic and core plans (Dec 17).
     if (d) {
       if (!d.att) d.att = { on: false, sqft: '', removeOld: true, sanitize: true };
-      if (!d.core) d.core = { signature: false, critter: false, termite: false, homeSqft: '' };
+      if (!d.core) d.core = { signature: false, critter: false, termite: false, critterKind: 'small', homeSize: '' };
+      // 2027 prices (Dec 18): critter kind and home size S/M/L, no sq ft.
+      if (!d.core.critterKind) d.core.critterKind = 'small';
+      if (d.core.homeSize === undefined) d.core.homeSize = '';
       if (!d.bat) d.bat = { on: false, tubes: '', nestingSites: '1', atticSqft: '' };
+      if (!d.asked) d.asked = {};
       CHECKLIST.forEach(function (c) { if (!d.checklist[c.key]) d.checklist[c.key] = { status: null, note: '', reading: '', photos: [] }; });
     }
     return d;
@@ -189,7 +193,8 @@
       exc: { on: false, length: '', width: '', stories: '1', condition: 'standard', foundation: 'crawl', siding: 'vinyl', roof: 'shingle', steepRoof: false, garageDoors: '', digDefenseFt: '', foundationVents: '', replaceVents: '', exhaustVents: '', gableVents: '', ridgeVentFt: '' },
       bat: { on: false, tubes: '', nestingSites: '1', atticSqft: '' },
       att: { on: false, sqft: '', removeOld: true, sanitize: true },
-      core: { signature: false, critter: false, termite: false, homeSqft: '' },
+      core: { signature: false, critter: false, termite: false, critterKind: 'small', homeSize: '' },
+      asked: {},
       ladder: 'none',
       hazards: [],
       notes: '',
@@ -224,7 +229,46 @@
     return P.quote(inputs(), BOOK, { creditAvailable: S.customer.creditAvailable || 0, scopes: app.rep.scopes, plans: S.customer.plans || [] });
   }
   function corePriced() {
-    return P.corePlans(S.core, BOOK, { plans: S.customer.plans || [], exclusionOn: both(S.exc.on, canQuote('exclusion')) });
+    return P.corePlans(S.core, BOOK, { plans: S.customer.plans || [] });
+  }
+  // Guard rail (Daniel, Dec 18): quote a service or plan only when you
+  // marked a problem for it in step 2 (with a photo) or the customer asked
+  // for it (two boxes). lib/pricing.js quoteReasons; the routine checks again.
+  function reasons() {
+    var answers = {};
+    visibleChecklist().forEach(function (c) {
+      var a = S.checklist[c.key];
+      answers[c.key] = { status: a.status, photos: a.photos.map(function (x) { return x.id; }).filter(Boolean) };
+    });
+    return P.quoteReasons(inputs(), answers, S.asked, CHECKLIST, { scopes: app.rep.scopes, plans: corePriced().plans.map(function (x) { return x.key; }) });
+  }
+  var REASON_WORDS = { encapsulation: 'crawl space encapsulation', exclusion: 'exclusion', bat: 'bat removal', attic: 'attic insulation', signature: 'Signature Pest Control', critter: 'Critter Control', termite: 'TermiteShield' };
+  function askedCard(key) {
+    var why = reasons().reasons[key];
+    if (why ? why !== 'asked' : false) return null;
+    if (!S.asked) S.asked = {};
+    if (!S.asked[key]) S.asked[key] = { asked: false, confirmed: false };
+    var a = S.asked[key];
+    var what = REASON_WORDS[key] || key;
+    var first = S.customer.first || 'the customer';
+    var box = function (field, text) {
+      return h('button', { class: 'chip' + (a[field] ? ' on' : ''), style: 'width:100%;text-align:left;margin-top:8px', onclick: function () {
+        a[field] = !a[field];
+        if (!a.asked) a.confirmed = false;
+        save(); render();
+      }, text: (a[field] ? '\u2611 ' : '\u2610 ') + text });
+    };
+    var card = h('div', { class: 'card' + (a.confirmed ? ' ok' : ' prob') },
+      h('p', { text: 'Nothing is marked for ' + what + ' on step 2. Quote it only if you found a problem (go back and mark it, with a photo) or the customer asked you for this quote.' }),
+      box('asked', 'The customer asked for ' + (/^[aeiou]/i.test(what) ? 'an ' : 'a ') + what + ' quote'));
+    if (a.asked) add(card, box('confirmed', 'I confirm ' + first + ' asked me for this quote today'));
+    return card;
+  }
+  function reasonError(keys) {
+    var r = reasons();
+    var miss = r.missing.filter(function (k) { return keys.indexOf(k) >= 0; });
+    if (!miss.length) return null;
+    return 'Nothing is marked for ' + miss.map(function (k) { return REASON_WORDS[k] || k; }).join(', ') + ' on step 2. Go back and mark what you found (with a photo), or tick both boxes if the customer asked for the quote.';
   }
   function planPrice(p) { return money(p.initial) + ' to start, then ' + money(p.every4Weeks) + ' every 4 weeks'; }
 
@@ -267,14 +311,15 @@
       var noReading = visibleChecklist().filter(function (c) { var a = S.checklist[c.key]; return both(c.reading, both(a.status === 'problem', !num(a.reading))); });
       if (noReading.length) return 'Enter the moisture reading.';
     }
-    if (screen === 'enc') { if (S.enc.on) { var q = P.quote({ encapsulation: S.enc }, BOOK, {}); if (!q.ok) return q.errors.join(' '); } }
-    if (screen === 'bat') { if (S.bat.on) { var qb = P.bat(S.bat, BOOK, both(S.att.on, canQuote('attic'))); if (qb.errors.length) return qb.errors.join(' '); } }
+    if (screen === 'enc') { if (S.enc.on) { var q = P.quote({ encapsulation: S.enc }, BOOK, {}); if (!q.ok) return q.errors.join(' '); var re = reasonError(['encapsulation']); if (re) return re; } }
+    if (screen === 'bat') { if (S.bat.on) { var qb = P.bat(S.bat, BOOK, both(S.att.on, canQuote('attic'))); if (qb.errors.length) return qb.errors.join(' '); var rb = reasonError(['bat']); if (rb) return rb; } }
     if (screen === 'exc') {
       if (batOn()) { if (!S.exc.on) return 'A bat job always includes the whole-home exclusion. Quote exclusion, or go back and turn off bats.'; }
-      if (S.exc.on) { var q2 = P.quote({ exclusion: S.exc }, BOOK, {}); if (!q2.ok) return q2.errors.join(' '); }
+      if (S.exc.on) { var q2 = P.quote({ exclusion: S.exc }, BOOK, {}); if (!q2.ok) return q2.errors.join(' '); var rx = reasonError(['exclusion']); if (rx) return rx; }
     }
-    if (screen === 'att') { if (S.att.on) { var q3 = P.quote({ attic: S.att }, BOOK, {}); if (!q3.ok) return q3.errors.join(' '); } }
-    if (screen === 'core') { var cp = corePriced(); if (cp.errors.length) return cp.errors.join(' '); }
+    if (screen === 'att') { if (S.att.on) { var q3 = P.quote({ attic: S.att }, BOOK, {}); if (!q3.ok) return q3.errors.join(' '); var ra = reasonError(['attic']); if (ra) return ra; } }
+    if (screen === 'core') { var cp = corePriced(); if (cp.errors.length) return cp.errors.join(' '); var rc = reasonError(['signature', 'critter', 'termite']); if (rc) return rc; }
+    if (screen === 'price') { var rr = reasonError(['encapsulation', 'exclusion', 'bat', 'attic', 'signature', 'critter', 'termite']); if (rr) return rr; }
     if (screen === 'price') { var p = priced(); if (!p.ok) return p.errors.join(' '); }
     if (screen === 'present') {
       if (S.accepted ? !(S.accepted.signature || S.accepted.signLater) : false) return 'Have the customer sign, or tap "sign later" so the office sends an e-signature.';
@@ -348,7 +393,8 @@
     removeOld: ['Remove the old insulation?', 'Yes when the old insulation is soiled (droppings, urine, nesting), wet, moldy or packed down. No when it is clean and only needs topping up: the new insulation goes right over it.'],
     sanitize: ['Sanitize', 'Spray the attic floor with disinfectant and deodorizer after the old insulation comes out. Always yes when there were droppings or nesting.'],
     core: ['Core services', 'Our regular plans, priced on their own (not part of the remediation price): the first fee covers the first 3 months, then a set amount every 4 weeks on a 12-month agreement. A second plan gets the multi-plan price automatically. Plans the customer already has are not shown.'],
-    homeSqft: ['Home size', 'Finished living space in square feet (all floors), from Zillow or the customer. TermiteShield is priced by size: under 1,200, 1,200 to 3,000, 3,001 to 5,000. Over 5,000 is a custom quote from the office.'],
+    homeSize: ['Home size', 'Finished living space (all floors), from Zillow or the customer. S: under 1,200 sq ft. M: 1,200 to 3,000. L: 3,000 to 5,000. Over 5,000 is a custom quote: leave TermiteShield off and tell the office.'],
+    critterKind: ['Small rodents or wildlife', 'Small rodents: mice, rats, voles, moles, chipmunks. Wildlife: squirrels, groundhogs, raccoons, opossums, skunks, snakes. Wildlife costs more to start, same monthly.'],
     hazards: ['Hazards', 'Anything that makes the job harder or riskier for the crew. Put any details in the notes below.'],
   };
   function tip(key) {
@@ -535,6 +581,7 @@
         crawlProblems ? h('p', { class: 'muted', text: crawlProblems + ' crawl space problem(s) marked.' }) : null,
         pills(e, 'on', [[true, 'Yes'], [false, 'No']], 'two')));
     if (e.on) {
+      add(out, askedCard('encapsulation'));
       var sec = h('div', { class: 'card' }, heading('Crawl space size (feet)', 'crawlSize'));
       e.sections.forEach(function (s, i) {
         add(sec, h('div', { class: 'grid2' }, field(i ? 'Section ' + (i + 1) + ' length' : 'Length', s, 'length'), field('Width', s, 'width')));
@@ -566,6 +613,7 @@
         batOn() ? h('p', { class: 'muted', text: 'Bat job: both options seal the whole home, foundation to the roof.' }) : null,
         pills(x, 'on', [[true, 'Yes'], [false, 'No']], 'two')));
     if (x.on) {
+      add(out, askedCard('exclusion'));
       add(out, h('div', { class: 'card' }, heading('House size (feet)', 'houseSize'),
         h('div', { class: 'grid2' }, field('Length', x, 'length'), field('Width', x, 'width')),
         heading('Stories', 'stories'), pills(x, 'stories', [['1', '1'], ['1.5', '1.5'], ['2', '2'], ['3', '3+']], 'four'),
@@ -613,6 +661,7 @@
           return h('button', { class: 'pill' + (b.on === c[0] ? ' on' : ''), onclick: function () { b.on = c[0]; if (c[0]) S.exc.on = true; save(); render(); }, text: c[1] });
         }))));
     if (b.on) {
+      add(out, askedCard('bat'));
       add(out, h('div', { class: 'card' },
         h('div', { class: 'grid2' }, field('One-way bat tubes', b, 'tubes', { inputmode: 'numeric', placeholder: 'e.g. 2', help: 'batTubes' }), field('Nesting sites', b, 'nestingSites', { inputmode: 'numeric', placeholder: 'e.g. 1', help: 'nestingSites' })),
         S.att.on ? h('p', { class: 'muted', text: 'The attic is on the Attic Insulation Replacement quote, so the bat quote skips its attic cleanup.' }) : field('Attic floor (sq ft) for the attic cleanup', b, 'atticSqft', { inputmode: 'numeric', placeholder: 'e.g. 1500', help: 'batAttic' }),
@@ -632,6 +681,7 @@
         probs ? h('p', { class: 'muted', text: probs + ' attic problem(s) marked.' }) : null,
         pills(a, 'on', [[true, 'Yes'], [false, 'No']], 'two')));
     if (a.on) {
+      add(out, askedCard('attic'));
       add(out, h('div', { class: 'card' },
         field('Attic floor (sq ft)', a, 'sqft', { inputmode: 'numeric', placeholder: 'e.g. 1500', help: 'atticSqft' }),
         batOn() ? h('p', { class: 'muted', text: 'Bat job: this attic work replaces the bat quote\u2019s attic cleanup.' }) : null,
@@ -656,12 +706,20 @@
       var card = h('div', { class: 'card' + (k[key] === true ? ' ok' : '') }, h('h3', { text: p.name }));
       if (marked.length) add(card, h('p', { class: 'muted', text: 'Suggested: you marked ' + marked.map(function (c) { return c.label.toLowerCase(); }).join(', ') + '.' }));
       add(card, pills(k, key, [[false, 'Not now'], [true, 'Add to the quote']], 'two'));
+      if (key === 'critter' ? k.critter === true : false) {
+        add(card, lbl('What is it?', 'critterKind'),
+          pills(k, 'critterKind', Object.keys(p.kinds).map(function (v) { return [v, p.kinds[v].label]; }), 'two'),
+          h('p', { class: 'muted', text: p.kinds[k.critterKind] ? p.kinds[k.critterKind].hint : '' }));
+      }
       if (key === 'termite' ? k.termite === true : false) {
-        add(card, lbl('Home size (sq ft)', 'homeSqft'),
-          h('input', { class: 'field', inputmode: 'numeric', placeholder: 'e.g. 2000', value: k.homeSqft || '', onchange: function (ev) { k.homeSqft = ev.target.value; app.error = null; save(); render(); } }));
+        add(card, lbl('Home size', 'homeSize'),
+          pills(k, 'homeSize', Object.keys(p.sizes).map(function (v) { return [v, v + ': ' + p.sizes[v].label]; })),
+          h('p', { class: 'muted', text: p.over || '' }));
       }
       var row = cp.plans.filter(function (x) { return x.key === key; })[0];
-      if (row) add(card, h('p', { text: planPrice(row) + (row.added ? ' (multi-plan price, ' + money(row.savings) + ' off the first fee)' : '') }));
+      if (row) add(card, askedCard(key));
+      if (key === 'termite' ? both(k.termite === true, !k.homeSize) : false) add(card, h('p', { class: 'err', text: 'Tap the home size to see the price.' }));
+      else if (row) add(card, h('p', { text: planPrice(row) + (row.added ? ' (multi-plan price: 40% off the ' + money(row.noContract) + ' no-contract fee)' : '') }));
       add(out, card);
     });
     add(out, bar({}));
@@ -996,6 +1054,7 @@
       serviceId: S.customer.serviceId || null,
       home: S.home,
       checklist: checklist,
+      asked: S.asked || {},
       inputs: { encapsulation: S.enc, exclusion: S.exc, bat: S.bat, attic: S.att, core: S.core, ladder: S.ladder, hazards: S.hazards },
       notes: S.notes,
       memo: S.memo,

@@ -102,7 +102,7 @@ together for a few days, aiming to go live the week of Nov 9, 2026.
 | Hornet nest (wasp and yellow jacket nests still count) | HomeShield Signature quote | $2 |
 | Carpenter bees | HomeShield Signature quote | $3 (Dec 9; $4 Dec 7-8) |
 | Droppings: rodent, wildlife or bats | HomeShield Critter Control quote (Daniel's plan: an in-person visit later to sell upgraded exclusion, not built yet) | $4 |
-| Mole, vole or groundhog burrows | HomeShield Critter Control quote (no exclusion) | $4 |
+| Mole, vole or groundhog burrows | HomeShield Critter Control quote (small rodents; groundhogs wildlife) | $4 |
 | Signs of termites | Carolina TermiteShield quote | $10 |
 | Wood to ground | Carolina TermiteShield quote | $2 |
 | Moisture over 20% | Encapsulation: in-person upsell visit (office task) | $4 |
@@ -203,37 +203,28 @@ What each plan covers (for the coverage check):
   this area).
 - **Catchy Club**: everything above (skip these customers).
 
-## Pricing (12-month price by default)
+## Pricing (2027 price sheet, Dec 18, 2026)
 
-**Customer has another active plan** ("buy one, get any other 50% off"):
+One plan per quote, never a second option (the table is in README.md
+"Prices"). **Customer has another active plan** ("buy one, get any other
+40% off"): 40% off the no-contract initial fee (Signature $347 -> $208,
+Critter Control small rodents $397 -> $238 or wildlife $497 -> $298,
+TermiteShield $647 / $747 / $847 -> $388 / $448 / $508 by home size S, M,
+L), the discounted monthly, and **no contract** (Daniel, Nov 24: the
+card, email, PDF and Briostack log say "No contract, cancel anytime").
 
-| Adding | Initial (covers 3 months) | Then every 4 weeks |
-|---|---:|---:|
-| Signature | $174 (normally $347) | $44 (normally $59) |
-| Critter Control, with exclusion | $324 (normally $647) | $34 (normally $49) |
-| Critter Control, no exclusion | $224 (normally $447) | $34 |
-| TermiteShield (1,200-3,000 sq ft) | $399 (normally $797) | $19 (normally $29) |
+**Everyone else**: the 12-month price (Signature $297, Critter $347 /
+$447, TermiteShield $597 / $697 / $797). A customer whose only service was
+an Inspection (12501) or One Time Service (12504) in the last 90 days gets
+what they paid for it off (Critter small $347 - $247 = $100); anyone else
+gets 10% off as a returning customer. Until Dec 18, 2026 it was 50% off
+the 12-month price, Critter Control had a with-exclusion price, large
+homes paid $100 more, and a no-commitment option cost $50 more.
 
-Halves round up to whole dollars. **No contract for these customers**
-(Daniel, Nov 24): they already have an active plan, so there's no 12-month
-commitment and no +$50 no-commitment price; the card, email, PDF and
-Briostack log say "No contract, cancel anytime".
-
-Everyone else (below): the 12-month price; the no-annual-commitment version
-is $50 more on the initial fee, same monthly.
-
-**Customer's only service was an Inspection (12501) or One Time Service
-(12504)**, no other active plan: regular 12-month initial price minus what
-they paid for that visit (read the real amount from Briostack; usually $149
-or $247), with the regular monthly fee. Examples: Signature $347 - $149 =
-$198; Critter $647 - $247 = $400; TermiteShield $797 - $149 = $648.
-
-**No active plan otherwise**: regular 12-month price.
-
-The 50% (or the visit credit) is presented as **the regular price struck
+The discount (or the visit credit) is presented as **the regular price struck
 through next to the price, with the discount in words, good for 90 days**
-(~~$347~~ $174, "50% off for current customers · good through Feb 3"; the
-text says "$174 (normally $347, 50% off since you're already a
+(~~$347~~ $208, "40% off for current customers · good through Feb 3"; the
+text says "$208 (normally $347, 40% off since you're already a
 customer)"). Until Dec 2 it was an account credit in dollars ("Your $173
 credit"), which customers confused with the price. It is not entered in
 Briostack; the office honors it at booking from the Communications log.

@@ -5,7 +5,7 @@
 //   node tech-notes.js --posts $S/posts.json --decisions $S/decisions.json
 //
 // Prints {"notes": [{ts, tech, text}]}. One note per post:
-//   counted   "Quote sent to Karen Gerry (TermiteShield, $399). $2 bonus
+//   counted   "Quote sent to Karen Gerry (TermiteShield, $448). $2 bonus
 //              added, thank you Aaron! Your bonuses this pay week (Nov 5 -
 //              Nov 11): $8."
 //   tip       counted, with the decision's techMessage (what was missing,

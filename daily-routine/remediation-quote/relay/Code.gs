@@ -60,9 +60,12 @@ var LINKS_FILE = 'rep-links.json';
 
 // Keep in step with config.json "reps" (a test checks).
 var REPS = {
-  joey: { id: 'joey', name: 'Joey J', first: 'Joey', employeeId: '19570', scopes: ['encapsulation', 'exclusion', 'bat', 'attic'] },
+  // Who quotes what (Daniel, Dec 18): encapsulation Steve H and Sidney M;
+  // exclusion and bats Joey J and Aaron W.
+  joey: { id: 'joey', name: 'Joey J', first: 'Joey', employeeId: '19570', scopes: ['exclusion', 'bat', 'attic'] },
   steve: { id: 'steve', name: 'Steve H', first: 'Steve', employeeId: '17047', scopes: ['encapsulation', 'attic'] },
-  aaron: { id: 'aaron', name: 'Aaron W', first: 'Aaron', employeeId: '15783', scopes: ['encapsulation', 'exclusion', 'bat', 'attic'] },
+  aaron: { id: 'aaron', name: 'Aaron W', first: 'Aaron', employeeId: '15783', scopes: ['exclusion', 'bat', 'attic'] },
+  sidney: { id: 'sidney', name: 'Sidney M', first: 'Sidney', employeeId: '15724', scopes: ['encapsulation'] },
   daniel: { id: 'daniel', name: 'Daniel W', first: 'Daniel', employeeId: '12883', scopes: ['encapsulation', 'exclusion', 'bat', 'attic'], seesAllStops: true },
 };
 

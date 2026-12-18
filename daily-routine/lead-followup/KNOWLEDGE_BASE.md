@@ -30,6 +30,21 @@
 19. **Multi-plan pricing (Nov 6, 2026).** "Buy one service, get any other service 50% off": an added plan is 50% off its 12-month initial fee, with a reduced recurring fee. Signature **$174, then $44 a month**; Critter Control **$324 ($224 without exclusion), then $34 a month**; TermiteShield **$399, then $19 a month**. Full table in Section 8. This replaces the October 29 "no initial fee + $59" Signature add-on. The multi-plan price is the customer's one discount (0.3): never add the 10% on top of it.
 
 20. **What the first fee covers (Nov 10, 2026).** Tell unbooked customers what the initial fee buys, in the text and on the quote card (the card's lines are fixed in `programs.json`). **Signature:** the first 3 treatments over the first 3 months; the first two are 2 weeks apart, and the third comes just before the monthly charge starts in month 4. **Critter Control:** inspection, full trap and station setup, 7 days of daily visits (remove animals, reset bait, clean traps), a two-week follow-up, entry-point sealing on the with-exclusion price, and 3 months of coverage (free return visits). **TermiteShield:** liquid soil treatment, bait station system installed, retreatment and damage warranty (fine to name the damage warranty plainly; this relaxes Section 5's caution for the card and text, but never promise a payout amount or coverage of existing damage). Every recurring plan: "then $X a month, starting month 4."
+21. **2027 prices (Daniel, Dec 18, 2026). This wins over items 3, 4, 12 and 19 and over Sections 3–5 and 8 wherever they differ.** Prices the rep says on the call still come first (Section 1.1, ROUTINE_PROMPT Step 3b); use this table for prices the rep didn't say. Recurring charges still start in month 4.
+
+| Plan | 12-month agreement | No annual commitment | Then a month |
+|---|---:|---:|---:|
+| HomeShield Signature | **$297** | **$347** | $59 |
+| HomeShield Critter Control, small rodents (mice, rats, voles, moles, chipmunks) | **$347** | **$397** | $49 |
+| HomeShield Critter Control, wildlife (squirrels, groundhogs, raccoons, opossums, skunks, snakes) | **$447** | **$497** | $49 |
+| Carolina TermiteShield, home under 1,200 sq. ft. | **$597** | **$647** | $29 |
+| Carolina TermiteShield, 1,200–3,000 sq. ft. (the default, item 12) | **$697** | **$747** | $29 |
+| Carolina TermiteShield, 3,000–5,000 sq. ft. | **$797** | **$847** | $29 |
+
+   - **Critter Control has no with/without-exclusion price any more.** It's priced by the animal (small rodents or wildlife) and doesn't include exclusion: entry-point sealing is a separate job our exclusion specialists quote on site. Always set `"exclusion": false` on a Critter Control option, and don't offer "with vs. without exclusion" as option B. TermiteShield over 5,000 sq. ft. stays a custom quote.
+   - **Added plan (replaces the 50% multi-plan price in item 19):** a customer who already has any recurring plan with us (Signature, Critter Control, TermiteShield or Catchy Club) gets **40% off the no-contract price, with no contract**: Signature **$208, then $44 a month**; Critter Control **$238** small rodents or **$298** wildlife, **then $34 a month**; TermiteShield **$388 / $448 / $508** by home size, **then $19 a month**. Its `priceNote` is "No annual commitment". It's still the customer's one discount (item 3): no 10% on top.
+   - Present one plan, plus the One Time Service as option B (unchanged: $247, credited toward a plan within 90 days). The no-commitment version is $50 more than the 12-month price on every plan, as before. The 10% returning or neighborhood discount (item 3) still applies the same way.
+   - The $149 inspection (new customers; free for current customers) is credited toward service within 90 days.
 
 ---
 
@@ -410,7 +425,7 @@ All below are **USD**. Main-program initial prices cover **the first three month
 - WDIR: **$275** standard; full service credit for **new homeowners only**.
 - Mosquito add-on for existing recurring customers: **$49 per treatment every ~3 weeks**, no initial charge.
 - Mosquito-only season: **full advance payment required**; use the **2027** start-month pricing in Section 7, not $49 pay per visit.
-- Adding a second plan (Section 8): **50% off the added plan's 12-month initial fee** plus a reduced recurring fee: Signature **$174 + $44**, Critter **$324 (or $224 without exclusion) + $34**, TermiteShield **$399 + $19** (every 4 weeks from month four).
+- **From Dec 18, 2026 the added plan is 40% off the no-contract price, no contract (0.21).** Before that, adding a second plan (Section 8): **50% off the added plan's 12-month initial fee** plus a reduced recurring fee: Signature **$174 + $44**, Critter **$324 (or $224 without exclusion) + $34**, TermiteShield **$399 + $19** (every 4 weeks from month four).
 
 ---
 

@@ -24,7 +24,7 @@
 //     cleanup; not needed when attic is quoted too) }. Needs exclusion on:
 //     a bat job is always the whole-home exclusion, in both options.
 //   core: { signature, critter, termite (bools: core plans to add),
-//     homeSqft (for TermiteShield) }
+//     critterKind ('small' or 'wildlife'), homeSize ('S', 'M' or 'L') }
 // book: config.json "pricing".
 (function (root, factory) {
   var api = factory();
@@ -261,10 +261,13 @@
 
   // ---------- core plans (added to the quote, priced on their own) ----------
 
-  // c: { signature, critter, termite, homeSqft }; opts: { plans (the
-  // customer's active plan names), exclusionOn }. Buy one, get any other
-  // 50% off: with a plan already, every added plan gets the added price;
-  // without one, the priciest picked is full price and the rest added.
+  // c: { signature, critter, termite, critterKind, homeSize }; opts: {
+  // plans (the customer's active plan names) }. 2027 prices (Daniel, Dec
+  // 18): initial is the 12-month price, added is 40% off the no-contract
+  // price. With a plan already, every added plan gets the added price;
+  // without one, the priciest picked is the 12-month price and the rest
+  // added. Critter Control: small rodents or wildlife (critterKind, small
+  // if not picked); TermiteShield: home size S, M or L (homeSize, needed).
   function corePlans(c, book, opts) {
     c = c || {};
     opts = opts || {};
@@ -287,20 +290,18 @@
       var p = cfg.plans[k];
       available[k] = all ? false : !has(p.match);
       if (!both(c[k] === true, available[k])) return;
-      var price = { initial: p.initial, added: p.added };
-      if (k === 'critter') {
-        if (opts.exclusionOn) price = p.noExclusion;
+      var price = p;
+      var variant = null;
+      if (p.kinds) {
+        variant = p.kinds[c.critterKind] ? c.critterKind : 'small';
+        price = p.kinds[variant];
       }
-      if (k === 'termite') {
-        var sq = whole(c.homeSqft);
-        var tier = p.tiers.filter(function (x) {
-          return sq <= x.maxSqft;
-        })[0];
-        if (!sq) errors.push('TermiteShield: enter the home size (sq ft).');
-        else if (!tier) errors.push('TermiteShield: over 5,000 sq ft is a custom quote. Take it off here and tell the office.');
-        price = sq ? tier || { initial: 0, added: 0 } : { initial: 0, added: 0 };
+      if (p.sizes) {
+        variant = p.sizes[c.homeSize] ? c.homeSize : null;
+        if (!variant) errors.push(p.short + ': tap the home size (S, M or L). ' + (p.over || ''));
+        price = variant ? p.sizes[variant] : { initial: 0, noContract: 0, added: 0 };
       }
-      rows.push({ key: k, name: p.name, short: p.short, covers: p.covers, fullInitial: price.initial, addedInitial: price.added, fullEvery4Weeks: p.every4Weeks, addedEvery4Weeks: p.addedEvery4Weeks });
+      rows.push({ key: k, name: p.name, short: p.short, covers: p.covers, variant: variant, variantLabel: variant ? (p.kinds || p.sizes)[variant].label : null, fullInitial: price.initial, noContract: price.noContract || price.initial, addedInitial: price.added, fullEvery4Weeks: p.every4Weeks, addedEvery4Weeks: p.addedEvery4Weeks });
     });
     var fullKey = null;
     if (!names.length) {
@@ -315,7 +316,8 @@
       r.added = r.key !== fullKey;
       r.initial = r.added ? r.addedInitial : r.fullInitial;
       r.every4Weeks = r.added ? r.addedEvery4Weeks : r.fullEvery4Weeks;
-      r.savings = r.fullInitial - r.initial;
+      // An added plan is 40% off the no-contract price: that's the saving.
+      r.savings = r.added ? r.noContract - r.initial : 0;
     });
     return { available: available, plans: rows, errors: errors };
   }
@@ -404,7 +406,7 @@
     scopes.forEach(function (s) {
       errors = errors.concat(parts[s].errors);
     });
-    var core = corePlans(inputs.core, book, { plans: opts.plans, exclusionOn: on('exclusion') });
+    var core = corePlans(inputs.core, book, { plans: opts.plans });
     errors = errors.concat(core.errors);
     if (!scopes.length) errors.push('Pick at least one service to quote.');
 
@@ -451,5 +453,45 @@
     return '$' + s;
   }
 
-  return { quote: quote, encapsulation: encapsulation, exclusion: exclusion, attic: attic, bat: bat, corePlans: corePlans, warrantyFor: warrantyFor, creditFor: creditFor, paymentsFor: paymentsFor, dollars: dollars, OPTIONS: OPTIONS };
+  // Guard rail (Daniel, Dec 18, 2026): a rep quotes a service or a core plan
+  // only when they found a problem for it in step 2 (marked Problem, with a
+  // photo) or the customer asked for that quote (two boxes: "the customer
+  // asked" and "I confirm they asked"). A bat job's exclusion goes with the
+  // bat quote ('bat job'). answers: checklist key -> { status, photos };
+  // asked: service or plan key -> { asked, confirmed }; opts.scopes: the
+  // rep's services; opts.plans: the core plan keys on the quote. Returns
+  // { reasons: key -> 'found', 'asked' or 'bat job', missing: [keys] }.
+  function quoteReasons(inputs, answers, asked, checklist, opts) {
+    inputs = inputs || {};
+    answers = answers || {};
+    asked = asked || {};
+    opts = opts || {};
+    var allowed = opts.scopes || ['encapsulation', 'exclusion', 'bat', 'attic'];
+    var on = function (s) {
+      return both(inputs[s] ? inputs[s].on : false, allowed.indexOf(s) >= 0);
+    };
+    var plans = opts.plans || [];
+    var keys = ['encapsulation', 'bat', 'exclusion', 'attic'].filter(on).concat(plans);
+    var reasons = {};
+    var missing = [];
+    keys.forEach(function (k) {
+      var isPlan = plans.indexOf(k) >= 0;
+      var found = (checklist || []).some(function (c) {
+        var a = answers[c.key];
+        if (!a) return false;
+        if (a.status !== 'problem') return false;
+        if (!(a.photos || []).length) return false;
+        if (isPlan) return c.plan === k;
+        return c.scope === k;
+      });
+      var a = asked[k];
+      if (found) reasons[k] = 'found';
+      else if (k === 'exclusion' ? both(on('bat'), reasons.bat) : false) reasons[k] = 'bat job';
+      else if (a ? both(a.asked === true, a.confirmed === true) : false) reasons[k] = 'asked';
+      else missing.push(k);
+    });
+    return { reasons: reasons, missing: missing };
+  }
+
+  return { quote: quote, encapsulation: encapsulation, exclusion: exclusion, attic: attic, bat: bat, corePlans: corePlans, quoteReasons: quoteReasons, warrantyFor: warrantyFor, creditFor: creditFor, paymentsFor: paymentsFor, dollars: dollars, OPTIONS: OPTIONS };
 });

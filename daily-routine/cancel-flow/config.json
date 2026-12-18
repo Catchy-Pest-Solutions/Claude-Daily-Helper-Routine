@@ -26,10 +26,10 @@
   "companionCategories": ["wildlife / rodent trapping"],
   "notPlanCategories": ["quote -", "leads marketing", "one time"],
   "twelveMonthInitialPrices": {
-    "_about": "Initial fees that mean the customer took the 12-month discount (KNOWLEDGE_BASE.md price sheet, incl. 50%-off added plans). Paid = initialAmount - initialDiscount.",
-    "signature": [347, 174],
-    "critter": [647, 447, 324, 224],
-    "termite": [697, 797, 897, 399, 349, 449],
+    "_about": "Initial fees that mean the customer took the 12-month discount (KNOWLEDGE_BASE.md price sheet: 2026 prices incl. 50%-off added plans, then the 2027 12-month prices from Dec 18, 2026). 2027 added plans are no contract, so their prices aren't here. Only checked when Briostack shows a 12-month contract. Paid = initialAmount - initialDiscount.",
+    "signature": [347, 174, 297],
+    "critter": [647, 447, 324, 224, 347],
+    "termite": [697, 797, 897, 399, 349, 449, 597],
     "club": [997]
   }
 }
