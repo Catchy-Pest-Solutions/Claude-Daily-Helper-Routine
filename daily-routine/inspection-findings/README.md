@@ -49,25 +49,35 @@ follow-up routine doesn't call them.
 
 ## Prices (computed, never typed)
 
-`lib/pricing.js`, first match wins:
+`lib/pricing.js` with Daniel's 2027 price sheet (Dec 18, 2026), first match
+wins. A quote shows one plan, never a second option:
 
 1. **Another active plan** on any of the customer's records (same primary
-   phone): 50% off the initial fee (halves round up), discounted monthly.
-2. **Only Inspection (12501) / One Time Service (12504)** in the last 60
-   days: regular initial minus everything paid for those visits (scratched
-   ones don't count), regular monthly. Example: $149 + $98 = $247
-   credit, Critter Control without exclusion $447 - $247 = $200.
+   phone): 40% off the **no-contract** initial fee, rounded to the dollar,
+   the discounted monthly, no contract (cancel anytime).
+2. **Only Inspection (12501) / One Time Service (12504)** in the last 90
+   days: the 12-month price minus everything paid for those visits
+   (scratched ones don't count), regular monthly. Example: $149 + $98 =
+   $247 credit, Critter Control small rodents $347 - $247 = $100.
 3. **Anyone else** (a completed plan, nothing active): 10% returning-
-   customer discount on the initial fee only, price rounded up. For
-   example: TermiteShield $797 -> $718 ($79 credit).
+   customer discount on the 12-month initial fee, rounded up. Example:
+   TermiteShield M $697 -> $628.
 
-Customers who already have an active plan (tier 1) get no contract at
-all: no 12-month commitment, cancel anytime, same price (Daniel, Nov 24).
-Everyone else: the 12-month price; no annual commitment is +$50 on the
-initial. The discount is shown as the regular price struck through next
-to the price, with the reason in words ("50% off for current customers",
-good for 90 days; Daniel, Dec 2: the old "$323 credit" next to a $324
-price confused customers). It is not entered in Briostack.
+| Plan | 12-month | No contract | Added (40% off no-contract) | Monthly / added |
+|---|---|---|---|---|
+| Signature | $297 | $347 | $208 | $59 / $44 |
+| Critter Control, small rodents (`critterKind: small`) | $347 | $397 | $238 | $49 / $34 |
+| Critter Control, wildlife (`critterKind: wildlife`) | $447 | $497 | $298 | $49 / $34 |
+| TermiteShield S, under 1,200 sq ft (`homeSize: S`) | $597 | $647 | $388 | $29 / $19 |
+| TermiteShield M, 1,200-3,000 (default) | $697 | $747 | $448 | $29 / $19 |
+| TermiteShield L, 3,000-5,000 (`homeSize: L`) | $797 | $847 | $508 | $29 / $19 |
+
+Over 5,000 sq ft is a custom quote for the office. Critter Control never
+includes exclusion (a remediation job since Dec 8). The discount is shown
+as the regular price struck through next to the price, with the reason in
+words ("40% off for current customers", good for 90 days; Daniel, Dec 2:
+the old "$323 credit" next to a $324 price confused customers). It is not
+entered in Briostack.
 
 The routine only writes words. `render.js` and `send.js` refuse a decision
 whose text quotes any price other than the computed initial fee (or the

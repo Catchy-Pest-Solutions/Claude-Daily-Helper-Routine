@@ -99,7 +99,20 @@ function checkDecision(decision, post, config, allPosts = [], { secondary = fals
 
   // Hard stops the routine should already have caught.
   const plan = decision.plan || plans[0];
-  if (decision.largeHome && !config.plans[plan]?.largeHome) errs.push(`largeHome: ${config.plans[plan]?.name || plan} has no large-home price (only ${Object.keys(config.plans).filter((k) => config.plans[k].largeHome).join(', ')})`);
+  // 2027 prices (Dec 18): Critter Control needs critterKind (small rodents
+  // or wildlife); TermiteShield takes homeSize S, M or L (M if left out;
+  // over 5,000 sq ft is a custom quote for the office).
+  if (decision.largeHome) errs.push('largeHome is gone (2027 prices): TermiteShield takes "homeSize": "S", "M" or "L" (over 5,000 sq ft: action "custom_quote")');
+  for (const [k, p] of Object.entries(config.plans)) {
+    const v = p.variants;
+    if (!v) continue;
+    const val = decision[v.field];
+    if (k !== plan) {
+      if (val !== undefined) errs.push(`${v.field} only goes on a ${p.name} quote`);
+      continue;
+    }
+    if (val === undefined ? (v.required || !v.default) : !v.options[val]) errs.push(`${p.name} needs "${v.field}": one of ${Object.keys(v.options).map((o) => `"${o}" (${v.options[o].label})`).join(', ')}${k === 'termite' ? '; over 5,000 sq ft: action "custom_quote"' : ''}`);
+  }
   if (post.checks?.catchyClub) errs.push('Catchy Club customer: skip');
   if (post.checks?.covered?.[plan]) errs.push(`already covered by ${post.checks.covered[plan]}: skip`);
   if ((post.checks?.priorOfferPlans || []).includes(plan) && !decision.allowRepeat) errs.push(`${plan} was already quoted and the offer is still open: skip`);
@@ -247,9 +260,8 @@ function priceCovers(plan, findings, exclusion, monthly, config) {
   return { lines: items.map((i) => i.text), items, monthlyLine: `Then ${monthly} a month, starting month 4`, text, details: pick(def.details), finePrint: def.finePrint || [] };
 }
 
-// "50% off for current customers": the discount in words, from the tier.
-// The percent is worked out from the prices, so a large home (+$100 after
-// the discount) says what it really is.
+// "40% off for current customers": the discount in words, from the tier.
+// The percent is worked out from the prices.
 function discountLabel(price, post) {
   const pct = Math.round((100 * price.credit) / price.regularInitial);
   if (price.tier === 'other_plan') return `${pct}% off for current customers`;
@@ -263,8 +275,11 @@ function quoteModel(decision, post, config, { today }) {
   const request = isQuoteRequest(decision);
   const findings = allFindings(decision);
   const plan = decision.plan || config.findings.find((f) => f.key === findings[0]).plan;
-  const exclusion = plan !== 'critter' ? null : request ? config.plans.critter.quoteExclusion !== false && !decision.techSaysNoExclusion : pricing.exclusionFor(findings, { techSaysNoExclusion: Boolean(decision.techSaysNoExclusion) }, config);
-  const price = pricing.priceFor(plan, post.plans, config, { exclusion: exclusion ?? true, largeHome: Boolean(decision.largeHome) });
+  // Critter Control never includes exclusion (Dec 8; no with-exclusion price
+  // since the 2027 prices): sealing up is a remediation job.
+  const exclusion = plan === 'critter' ? false : null;
+  const variantField = config.plans[plan]?.variants?.field;
+  const price = pricing.priceFor(plan, post.plans, config, { variant: variantField ? decision[variantField] : undefined });
   const creditExpires = pricing.creditExpiry(today, config);
   const bonus = pricing.bonusFor(decision.findings, { visitCategory: post.visit?.category, requestKind: plan }, config);
   const visitDate = post.visit?.date || post.postDate;
@@ -276,7 +291,8 @@ function quoteModel(decision, post, config, { today }) {
     plan,
     planName: price.planName,
     exclusion,
-    largeHome: Boolean(decision.largeHome),
+    variant: price.variant,
+    variantLabel: price.variantLabel,
     price,
     initial: money(price.initial),
     monthly: money(price.monthly),
@@ -295,19 +311,18 @@ function quoteModel(decision, post, config, { today }) {
     planLine: noCommitment ? `${price.planName} · No contract, cancel anytime` : `${price.planName}, 12-month plan`,
     detailsLine: noCommitment
         ? `Details: ${price.planName}, billed every 4 weeks. No contract: cancel anytime. The full quote is attached as a PDF.`
-        : `Details: ${price.planName}, 12-month plan, billed every 4 weeks. No annual commitment: ${money(price.noAnnualInitial)} initial, same monthly fee. The full quote is attached as a PDF.`,
+        : `Details: ${price.planName}, 12-month plan, billed every 4 weeks. The full quote is attached as a PDF.`,
     termsLine: noCommitment
       ? 'No contract: billed every 4 weeks, cancel anytime.'
-      : `12-month plan, billed every 4 weeks. No annual commitment: ${money(price.noAnnualInitial)} initial, same monthly fee.`,
+      : '12-month plan, billed every 4 weeks.',
     priceOffice: noCommitment
       ? `${money(price.initial)} to start, then ${money(price.monthly)} a month. No contract (they have an active plan): cancel anytime.`
-      : `${money(price.initial)} to start (12-month plan), then ${money(price.monthly)} a month. No annual commitment: ${money(price.noAnnualInitial)} to start.`,
+      : `${money(price.initial)} to start (12-month plan), then ${money(price.monthly)} a month.`,
     creditReason: { other_plan: `with your ${post.plans.otherPlans[0] || 'current plan'}`, visit_credit: 'what you paid for your inspection visit', returning: 'returning-customer discount' }[price.tier],
-    creditReasonOffice: { other_plan: `50% off because they have ${post.plans.otherPlans[0] || 'another plan'}`, visit_credit: 'what they paid for their inspection visits', returning: '10% returning-customer discount' }[price.tier],
+    creditReasonOffice: { other_plan: `${config.otherPlanDiscountPercent ?? 40}% off the no-contract price because they have ${post.plans.otherPlans[0] || 'another plan'}`, visit_credit: 'what they paid for their inspection visits', returning: '10% returning-customer discount' }[price.tier],
     creditExpires: shortDate(creditExpires),
     creditExpiresLong: longDate(creditExpires),
     creditExpiresYmd: creditExpires,
-    noAnnualInitial: money(price.noAnnualInitial),
     fixLine: `${money(price.initial)} covers ${covers.text}. Then ${money(price.monthly)} a month, starting month 4, on ${price.planName}.`,
     bonus: request ? bonus.perPlan.quote_request ?? 0 : bonus.perPlan[plan] ?? 0,
     // Every message comes from Catchy Pest Solutions; the tech is named in

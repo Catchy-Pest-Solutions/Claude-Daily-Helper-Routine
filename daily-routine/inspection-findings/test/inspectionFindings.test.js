@@ -22,29 +22,40 @@ const inspectionOnly = [
   svc('12504', 'CSC_COMPLETE', { initialAmount: 98, lastAppointmentDate: '2026-11-02' }),
 ];
 
-test('inspection-only customer gets a credit for everything paid ($447 - $247 = $200)', () => {
+test('inspection-only customer gets a credit for everything paid ($347 - $247 = $100, 2027 prices)', () => {
   const a = pricing.analyzeServices(inspectionOnly, config, { todayDate: '2026-11-06' });
   assert.equal(a.visitPaid, 247);
-  const p = pricing.priceFor('critter', a, config, { exclusion: false });
-  assert.deepEqual([p.tier, p.initial, p.monthly, p.credit, p.noAnnualInitial], ['visit_credit', 200, 49, 247, 250]);
-  assert.equal(pricing.priceFor('critter', a, config).initial, 400);
+  const p = pricing.priceFor('critter', a, config, { variant: 'small' });
+  assert.deepEqual([p.tier, p.regularInitial, p.initial, p.monthly, p.credit, p.commitment], ['visit_credit', 347, 100, 49, 247, '12-month']);
+  assert.equal(pricing.priceFor('critter', a, config, { variant: 'wildlife' }).initial, 200);
+  assert.equal(pricing.priceFor('critter', a, config).initial, 100); // small rodents if not given
+  assert.equal(p.noAnnualInitial, undefined); // one plan only, no no-contract option
 });
 
 test('a completed plan with nothing active is a returning customer: 10% off the initial only', () => {
   const a = pricing.analyzeServices([svc('RODENT', 'CSC_COMPLETE', { initialAmount: 375 })], config);
   const p = pricing.priceFor('termite', a, config);
-  assert.deepEqual([p.tier, p.initial, p.monthly, p.credit], ['returning', 718, 29, 79]);
-  assert.equal(pricing.priceFor('signature', a, config).initial, 313);
+  assert.deepEqual([p.tier, p.variant, p.initial, p.monthly, p.credit], ['returning', 'M', 628, 29, 69]);
+  assert.equal(pricing.priceFor('signature', a, config).initial, 268);
+  assert.equal(pricing.priceFor('termite', a, config, { variant: 'S' }).initial, 538);
+  assert.equal(pricing.priceFor('termite', a, config, { variant: 'L' }).initial, 718);
+  assert.throws(() => pricing.priceFor('termite', a, config, { variant: 'XL' }), /homeSize must be one of S, M, L/);
 });
 
-test('another active plan (any property) gets 50% off, halves rounded up', () => {
+test('another active plan (any property) gets 40% off the no-contract price (2027 sheet)', () => {
   const a = pricing.analyzeServices([svc('GPCONETIME', 'CSC_ACTIVE'), ...inspectionOnly], config);
-  const c = pricing.priceFor('critter', a, config);
-  assert.deepEqual([c.tier, c.initial, c.monthly, c.credit], ['other_plan', 324, 34, 323]);
-  assert.equal(pricing.priceFor('signature', a, config).initial, 174); // covered, but the price math still holds
-  assert.equal(pricing.priceFor('termite', a, config).initial, 399);
-  assert.equal(pricing.priceFor('critter', a, config, { exclusion: false }).initial, 224);
+  const c = pricing.priceFor('critter', a, config, { variant: 'small' });
+  assert.deepEqual([c.tier, c.regularInitial, c.initial, c.monthly, c.credit, c.commitment], ['other_plan', 397, 238, 34, 159, 'none']);
+  assert.equal(pricing.priceFor('critter', a, config, { variant: 'wildlife' }).initial, 298);
+  assert.equal(pricing.priceFor('signature', a, config).initial, 208); // covered, but the price math still holds
+  assert.equal(pricing.priceFor('signature', a, config).monthly, 44);
+  // TermiteShield by home size: $647 / $747 / $847 less 40%.
+  assert.deepEqual(['S', 'M', 'L'].map((v) => pricing.priceFor('termite', a, config, { variant: v }).initial), [388, 448, 508]);
+  assert.equal(pricing.priceFor('termite', a, config).monthly, 19);
   assert.equal(a.covered.signature, 'GPCONETIME');
+  // What collect.js hands the routine: every plan and variant.
+  const all = pricing.allPrices(a, config);
+  assert.deepEqual(Object.keys(all).sort(), ['critter_small', 'critter_wildlife', 'signature', 'termite', 'termite_L', 'termite_M', 'termite_S']);
 });
 
 test('Catchy Club covers everything; pending/complete plans cover nothing', () => {
@@ -111,18 +122,24 @@ const post = {
   checks: { covered: {}, priorOfferPlans: [] },
 };
 const decision = {
-  ts: '1.1', action: 'quote', findings: ['rodent_droppings'], plan: 'critter', techSaysNoExclusion: true, headline: 'Rodent droppings',
+  ts: '1.1', action: 'quote', findings: ['rodent_droppings'], plan: 'critter', critterKind: 'small', headline: 'Rodent droppings',
   found: ['x'], email: { intro: ['Hi Pat,'] },
-  text: { body: 'Hi Pat, this is Catchy Pest Solutions. During your service Friday, your technician, Dustin, found droppings. We can take care of it for $200 (details in the picture). Would you like us to schedule this? Reply YES and our office will get you on the schedule, or NO if not right now.' },
+  text: { body: 'Hi Pat, this is Catchy Pest Solutions. During your service Friday, your technician, Dustin, found droppings. We can take care of it for $100 (details in the picture). Would you like us to schedule this? Reply YES and our office will get you on the schedule, or NO if not right now.' },
 };
 
 test('a good decision passes; the text must quote the computed price and the right day', () => {
   assert.deepEqual(Q.checkDecision(decision, post, config), []);
   const m = Q.quoteModel(decision, post, config, { today: '2026-11-06' });
-  assert.equal(m.initial, '$200');
+  assert.equal(m.initial, '$100');
   assert.equal(m.creditExpiresYmd, '2027-02-04');
   assert.equal(Q.checkTextPrice(decision.text.body, m), null);
-  assert.match(Q.checkTextPrice(decision.text.body.replace('$200', '$400'), m), /initial fee \$200/);
+  assert.match(Q.checkTextPrice(decision.text.body.replace('$100', '$400'), m), /initial fee \$100/);
+  // Critter Control needs small rodents or wildlife; TermiteShield sizes are S, M, L.
+  const { critterKind, ...noKind } = decision;
+  assert.match(Q.checkDecision(noKind, post, config).join(), /needs "critterKind"/);
+  assert.match(Q.checkDecision({ ...decision, critterKind: 'bats' }, post, config).join(), /needs "critterKind"/);
+  assert.match(Q.checkDecision({ ...decision, homeSize: 'L' }, post, config).join(), /homeSize only goes on a Carolina TermiteShield quote/);
+  assert.match(Q.checkDecision({ ...decision, largeHome: true }, post, config).join(), /largeHome is gone/);
   assert.equal(Q.checkDayNames([decision.text.body], m), null);
   assert.match(Q.checkDayNames([decision.text.body.replace('Friday', 'Thursday')], m), /visit was Friday/);
 });
@@ -235,12 +252,12 @@ test('quote request for one of our plans is priced like a finding, without photo
   const req = {
     ts: '1.1', action: 'quote', findings: ['quote_request'], plan: 'termite', headline: 'Termite protection',
     found: ['Asked about termite protection.'], email: { intro: ['Hi Pat,'] },
-    text: { body: 'Hi Pat, this is Catchy Pest Solutions. During your service Friday you asked your technician, Dustin, about termite protection, so we put together a quote. We can protect your home for $550 (details in the picture). Would you like us to schedule this? Reply YES and our office will get you on the schedule, or NO if not right now.' },
+    text: { body: 'Hi Pat, this is Catchy Pest Solutions. During your service Friday you asked your technician, Dustin, about termite protection, so we put together a quote. We can protect your home for $450 (details in the picture). Would you like us to schedule this? Reply YES and our office will get you on the schedule, or NO if not right now.' },
   };
   const noPhotos = { ...post, photos: [] };
   assert.deepEqual(Q.checkDecision(req, noPhotos, config), []);
   const m = Q.quoteModel(req, noPhotos, config, { today: '2026-11-06' });
-  assert.deepEqual([m.request, m.plan, m.initial, m.bonus], [true, 'termite', '$550', 4]);
+  assert.deepEqual([m.request, m.plan, m.initial, m.bonus], [true, 'termite', '$450', 4]);
   assert.equal(Q.checkTextPrice(req.text.body, m), null);
   // Critter requests never include exclusion since Dec 8 (a remediation visit quotes it).
   assert.equal(Q.quoteModel({ ...req, plan: 'critter' }, noPhotos, config, { today: '2026-11-06' }).exclusion, false);
@@ -285,7 +302,7 @@ test('the text must say what the price covers in the fixed words', () => {
   const m = Q.quoteModel(decision, post, config, { today: '2026-11-06' });
   assert.equal(m.monthlyLine, `Then ${m.monthly} a month, starting month 4`);
   assert.match(Q.checkTextCovers(decision.text.body, m), /which covers 7 days of daily visits/);
-  const good = decision.text.body.replace('$200 (details', `$200, which covers ${m.coversText} (details`);
+  const good = decision.text.body.replace('$100 (details', `$100, which covers ${m.coversText} (details`);
   assert.equal(Q.checkTextCovers(good, m), null);
   assert.equal(Q.checkTextCovers(good.replace('7 days', '7  Days'), m), null);
 });
@@ -437,14 +454,18 @@ test('bats: an upsell that books a Bat Remediation visit, never a priced quote (
   assert.equal(config.batRemediation, undefined);
 });
 
-test('large home TermiteShield: $100 more on what the customer pays, same credit and monthly (Daniel, Nov 23)', () => {
-  const a = pricing.analyzeServices([svc('GPCONETIME', 'CSC_ACTIVE')], config, { todayDate: '2026-11-23' });
-  const normal = pricing.priceFor('termite', a, config);
-  const large = pricing.priceFor('termite', a, config, { largeHome: true });
-  assert.deepEqual([normal.initial, large.initial], [399, 499]);
-  assert.deepEqual([large.credit, large.monthly, large.noAnnualInitial], [normal.credit, normal.monthly, 499]); // active plan: no contract, no +$50
-  assert.equal(pricing.allPrices(a, config).termite_large_home.initial, 499);
-  assert.throws(() => pricing.priceFor('critter', a, config, { largeHome: true }), /no large-home price/);
+test('TermiteShield by home size: S, M (the default) or L; over 5,000 sq ft is a custom quote (2027 prices)', () => {
+  const active = { ...post, plans: pricing.analyzeServices([svc('GPCONETIME', 'CSC_ACTIVE')], config, { todayDate: '2026-12-18' }) };
+  const termite = { ts: '1.1', action: 'quote', findings: ['wood_to_ground'], plan: 'termite', headline: 'x', found: ['x'] };
+  const m = Q.quoteModel(termite, active, config, { today: '2026-12-18' });
+  assert.deepEqual([m.variant, m.wasPrice, m.initial, m.monthly], ['M', '$747', '$448', '$19']);
+  const big = Q.quoteModel({ ...termite, homeSize: 'L' }, active, config, { today: '2026-12-18' });
+  assert.deepEqual([big.wasPrice, big.initial, big.variantLabel], ['$847', '$508', 'home 3,000-5,000 sq ft']);
+  assert.equal(Q.quoteModel({ ...termite, homeSize: 'S' }, active, config, { today: '2026-12-18' }).initial, '$388');
+  assert.match(Q.checkDecision({ ...termite, homeSize: 'XL' }, active, config).join(), /needs "homeSize".*over 5,000 sq ft: action "custom_quote"/);
+  assert.doesNotMatch(Q.checkDecision({ ...termite, homeSize: 'S' }, active, config).join(), /homeSize/);
+  assert.doesNotMatch(Q.checkDecision(termite, active, config).join(), /homeSize/); // M when left out
+  assert.throws(() => pricing.priceFor('signature', active.plans, config, { variant: 'L' }), /has no variants/);
 });
 
 test('messages come from Catchy Pest Solutions and ask for YES or NO (Daniel, Nov 24)', () => {
@@ -466,7 +487,7 @@ test('customers with an active plan: no contract and no +$50; others keep the 12
   const active = { ...post, plans: pricing.analyzeServices([svc('GPCONETIME', 'CSC_ACTIVE')], config, { todayDate: '2026-11-24' }) };
   const m = Q.quoteModel(decision, active, config, { today: '2026-11-24' });
   assert.equal(m.noCommitment, true);
-  assert.equal(m.price.noAnnualInitial, m.price.initial);
+  assert.equal(m.price.noAnnualInitial, undefined);
   for (const line of [m.planLine, m.detailsLine, m.termsLine, m.priceOffice]) {
     assert.doesNotMatch(line, /12-month|annual/);
     assert.match(line, /cancel anytime/);
@@ -474,9 +495,11 @@ test('customers with an active plan: no contract and no +$50; others keep the 12
   const inspection = Q.quoteModel(decision, post, config, { today: '2026-11-24' });
   assert.equal(inspection.noCommitment, false);
   assert.match(inspection.planLine, /12-month plan/);
-  assert.match(inspection.termsLine, /No annual commitment: \$250 initial/);
+  // One plan only (2027): no no-annual-commitment option anywhere.
+  assert.equal(inspection.termsLine, '12-month plan, billed every 4 weeks.');
+  for (const line of [inspection.detailsLine, inspection.priceOffice]) assert.doesNotMatch(line, /annual commitment/i);
   // The credit date in the text has to be the real one.
-  const dated = { ...decision, text: { body: decision.text.body.replace('(details in the picture).', '(details in the picture). Your $447 credit is good through Feb 4.') } };
+  const dated = { ...decision, text: { body: decision.text.body.replace('(details in the picture).', '(details in the picture). Your $247 credit is good through Feb 4.') } };
   const all = [post];
   assert.deepEqual(Q.checkQuoteMessages(dated, post, config, [dated], all, { today: '2026-11-06' }).filter((e) => /good through/.test(e)), []);
   const wrong = { ...dated, text: { body: dated.text.body.replace('Feb 4', 'Feb 9') } };
@@ -561,18 +584,19 @@ test('two houses of one customer: separate texts, emails and tasks (Nov 30)', ()
 
 test('customers see the regular price struck through and the discount in words, not a "credit" (Daniel, Dec 2)', () => {
   const m = Q.quoteModel(decision, post, config, { today: '2026-11-06' });
-  assert.deepEqual([m.wasPrice, m.initial, m.offerLine], ['$447', '$200', '$247 off for your visit']);
+  assert.deepEqual([m.wasPrice, m.initial, m.offerLine], ['$347', '$100', '$247 off for your visit']);
   const club = { ...post, plans: pricing.analyzeServices([svc('GPCONETIME', 'CSC_ACTIVE')], config) };
   const termite = { ts: '1.1', action: 'quote', findings: ['wood_to_ground'], plan: 'termite', headline: 'x', found: ['x'] };
   const t = Q.quoteModel(termite, club, config, { today: '2026-11-06' });
-  assert.deepEqual([t.wasPrice, t.initial, t.offerLine], ['$797', '$399', '50% off for current customers']);
-  const large = Q.quoteModel({ ...termite, largeHome: true }, club, config, { today: '2026-11-06' });
-  assert.equal(large.offerLine, '44% off for current customers'); // $897 -> $499: the +$100 comes after the discount
+  // Current customers: 40% off the no-contract price, struck through.
+  assert.deepEqual([t.wasPrice, t.initial, t.offerLine], ['$747', '$448', '40% off for current customers']);
+  const large = Q.quoteModel({ ...termite, homeSize: 'L' }, club, config, { today: '2026-11-06' });
+  assert.deepEqual([large.wasPrice, large.initial, large.offerLine], ['$847', '$508', '40% off for current customers']);
   const back = Q.quoteModel(termite, { ...post, plans: pricing.analyzeServices([], config) }, config, { today: '2026-11-06' });
-  assert.deepEqual([back.wasPrice, back.initial, back.offerLine], ['$797', '$718', '10% off for returning customers']);
-  // The text may say the regular price ("normally $797"), but not the credit amount.
-  assert.equal(Q.checkTextPrice('for $399 (normally $797)', t), null);
-  assert.match(Q.checkTextPrice('for $399. Your $398 credit is good through Feb 4.', t), /isn't this quote: \$398/);
+  assert.deepEqual([back.wasPrice, back.initial, back.offerLine], ['$697', '$628', '10% off for returning customers']);
+  // The text may say the regular price ("normally $747"), but not the credit amount.
+  assert.equal(Q.checkTextPrice('for $448 (normally $747)', t), null);
+  assert.match(Q.checkTextPrice('for $448. Your $299 credit is good through Feb 4.', t), /isn't this quote: \$299/);
 });
 
 test('an answered question closes its "waiting" row once the quote is written', () => {

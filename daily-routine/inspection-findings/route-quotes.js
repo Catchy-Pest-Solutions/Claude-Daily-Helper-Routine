@@ -52,7 +52,7 @@ function openQuotes(rows, customerId, today) {
     .map((r) => ({ plan: String(r['Post ID']).split(':')[1] || null, planName: r.Plan, quote: r.Quote ? `$${sheet.toNumber(r.Quote).toLocaleString('en-US')}` : '', quoted: sheet.toYmd(r['Visit date']), until: sheet.toYmd(r['Credit good through']), tech: r.Tech }));
 }
 
-const shortPlan = (name) => String(name || '').replace(/^HomeShield\s+/i, '').replace(/^Carolina\s+/i, '').replace(/\s*\(no exclusion\)/i, '');
+const shortPlan = (name) => String(name || '').replace(/^HomeShield\s+/i, '').replace(/^Carolina\s+/i, '').replace(/\s*\((no exclusion|home [^)]*sq ft)\)/i, '');
 
 function techMessages({ appointments, rows, config, today }) {
   const messages = [];

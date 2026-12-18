@@ -201,17 +201,30 @@ retired** (Dec 8): a gap or entry point on its own doesn't count (skip:
 "Didn't count: exclusion is quoted when you find droppings now");
 exclusion is quoted at the remediation visit that droppings book.
 
-**Large homes** (TermiteShield; Daniel, Nov 23): when the tech says the
-home is large ("large home category"), or it's clearly over 3,000 sq ft,
-quote it as usual with `"largeHome": true`. The customer pays $100 more
-(`prices.termite_large_home.initial`; same credit and monthly). Don't send
-it to the office to price.
+**2027 prices** (Daniel's price sheet, Dec 18, 2026): every quote is one
+plan, no second option. The scripts do the math; you pick the variant:
+- **Critter Control**: always set `"critterKind"`. `"small"` (small
+  rodents: mice, rats, voles, moles, chipmunks; `prices.critter_small`) or
+  `"wildlife"` (squirrels, groundhogs, raccoons, opossums, skunks, snakes;
+  `prices.critter_wildlife`). Droppings with no animal named are
+  `"small"` unless the tech or the photos point at wildlife (squirrel or
+  raccoon droppings, a groundhog hole). Yard burrows: moles and voles
+  `"small"`, groundhogs `"wildlife"`.
+- **TermiteShield home size**: `"homeSize"` `"S"` (under 1,200 sq ft,
+  `prices.termite_S`), `"M"` (1,200-3,000, the default when left out,
+  `prices.termite`) or `"L"` (3,000-5,000, `prices.termite_L`). Use S or
+  L only when the tech says so or it's clear from the photos or
+  description ("large home", "small cabin"). Over 5,000 sq ft: action
+  `"custom_quote"`, a task for the office to price.
+- Customers with a recurring plan get 40% off the no-contract price and
+  no contract; everyone else gets the 12-month price, less what they paid
+  for an inspection or One Time Service in the last 90 days, or else 10%
+  off as a returning customer. `prices.<key>` has it all.
 
 **Droppings and exclusion** (Daniel, Dec 8): a Critter Control quote
 covers the trapping only: inspection, traps and stations, 7 days of daily
-visits, the follow-up, granular repellent (the no-exclusion price,
-`prices.critter_no_exclusion`; the scripts pick it, `techSaysNoExclusion`
-no longer matters). Never mention sealing, exclusion or another visit in
+visits, the follow-up, granular repellent (there is no with-exclusion
+price; `techSaysNoExclusion` no longer matters). Never mention sealing, exclusion or another visit in
 the text or email: the office tells the customer about sealing up the
 whole home separately. send.js books the remediation visit for it.
 **Droppings at a Critter Control customer** (`checks.covered.critter`):
@@ -271,7 +284,7 @@ on the card, email and task):
 - `checks.covered` only lists plans serviced at that address. A plan at
   another house (same account or another record) is in
   `checks.coveredElsewhere` and doesn't stop a quote: quote as usual (the
-  price still gets the 50% other-plan tier).
+  price still gets the 40% other-plan tier).
 - `priorOffers` only lists open quotes for that address. Open quotes for
   their other houses are in `offersElsewhere` and don't block this one.
 - Quotes for two different houses of the same customer go out as separate
@@ -370,16 +383,16 @@ Joey", and say plainly that the office will schedule it.
   sentence out. The scripts check it.
 - **Show the discount, not a "credit"** (Daniel, Dec 2: "$324 with a $323
   credit" confused customers). The card, email and PDF show the regular
-  price struck through next to the price (~~$647~~ $324) and say why in
-  words ("50% off for current customers · good through Mar 2"),
+  price struck through next to the price (~~$397~~ $238) and say why in
+  words ("40% off for current customers · good through Mar 2"),
   automatically. In the text, put the regular price
   (`prices.<plan>.regularInitial`) in parentheses after the price, with
   the reason that fits `prices.<plan>.tier`:
-  - `other_plan`: "$224 (normally $447, 50% off since you're already a
-    customer)". Use the percent the card shows (a large home is 44%).
-  - `returning`: "$718 (normally $797, 10% off since you've been with us
+  - `other_plan`: "$238 (normally $397, 40% off since you're already a
+    customer)". Use the percent the card shows.
+  - `returning`: "$628 (normally $697, 10% off since you've been with us
     before)".
-  - `visit_credit`: "$200 (normally $447, less the $247 you paid for your
+  - `visit_credit`: "$100 (normally $347, less the $247 you paid for your
     visit)".
   Never write "credit" for these, and never the credit amount on its own
   (except `visit_credit` as above). The
@@ -412,7 +425,7 @@ Joey", and say plainly that the office will schedule it.
   your technician, Joey, found vole activity in your mulch beds and mouse
   droppings in your crawl space. Normally we wouldn't reach out after a
   service, but since the voles and mice are active, we wanted you to know.
-  We can take care of it for $224 (normally $447, 50% off since you're
+  We can take care of it for $238 (normally $397, 40% off since you're
   already a customer), which covers 7 days of daily visits and a granular
   repellent (details in the picture). This
   price is good through Feb 22, and we also emailed you the photos and
@@ -424,20 +437,20 @@ Joey", and say plainly that the office will schedule it.
 - **Quote request text**: "Hi Pat, this is Catchy Pest Solutions. During
   your service on Friday you asked your technician, Dustin, about termite
   protection, so we put together a quote. We can protect your home for
-  $718 (normally $797, 10% off since you've been with us before), which
+  $628 (normally $697, 10% off since you've been with us before), which
   covers the soil treatment and bait stations, with a damage warranty
   (details in the picture). ..." For something the customer
   mentioned: "During your service on Wednesday you mentioned finding dead
   mice in your crawl space, so we put together a quote. We can take care
-  of it for $447, which covers 7 days of daily visits and a granular
+  of it for $313, which covers 7 days of daily visits and a granular
   repellent (details in the picture). ..." Don't
   claim the tech saw anything he didn't: if he checked and found nothing,
   don't say he did.
 - **Text**: short, confident, assumes the sale. The problem, why we're
-  reaching out, then the initial fee (`prices.<plan>.initial`; Critter
-  Control: always `prices.critter_no_exclusion`) with the regular price in parentheses,
+  reaching out, then the initial fee (`prices.<key>.initial` for the plan
+  and variant) with the regular price in parentheses,
   then what it covers in the fixed words, then "(details in the picture)":
-  "We can take care of it for $174 (normally $347, 50% off since you're
+  "We can take care of it for $208 (normally $347, 40% off since you're
   already a customer), which covers foaming the carpenter bee holes and
   your first 3 treatments (details in the picture)." No
   12-month plan, no monthly fee, no contract talk (the card and email
@@ -445,11 +458,11 @@ Joey", and say plainly that the office will schedule it.
   wrong weekday, without the covers words, or without the email sentence
   when there's an email address.
 - **Contract** (Daniel, Nov 24): customers who already have an active
-  plan (Signature, Critter Control, TermiteShield: the 50%-off tier) get
-  no 12-month commitment and no +$50 no-commitment price; the card,
+  plan (Signature, Critter Control, TermiteShield: the
+  40%-off tier) get no 12-month commitment; the card,
   email and PDF say "No contract, cancel anytime" automatically.
-  Inspection-only, one-time and returning customers keep the 12-month
-  plan wording. Don't write either in your words.
+  Inspection-only, one-time and returning customers get the 12-month
+  plan only (2027: no no-commitment option). Don't write either in your words.
 - **What the price covers** (`config.json` `priceCovers`; Daniel, Nov 10):
   the scripts put the "Price covers" list on the card and the PDF and the
   "How we fix it" paragraphs in the email and PDF, the same words every
@@ -519,7 +532,7 @@ node inspection-findings/tech-notes.js --posts $S/posts.json --decisions $S/deci
 ```
 
 It prints one note per post, read from the Leads sheet after sending:
-"Quote sent to Karen Gerry (TermiteShield, $399). $2 bonus added, thank
+"Quote sent to Karen Gerry (TermiteShield, $448). $2 bonus added, thank
 you Aaron! Your bonuses this pay week (Nov 5 - Nov 11): $8." (a quote
 with `missingSteps`: the `techMessage` tip right after the thank you; no
 bonus: the `techMessage` instead of the thank you; skip/ask: the

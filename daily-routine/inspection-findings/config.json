@@ -21,9 +21,10 @@
 
   "creditDays": 90,
   "repeatDays": 90,
-  "visitCreditLookbackDays": 60,
+  "visitCreditLookbackDays": 90,
   "returningDiscountPercent": 10,
-  "noAnnualExtra": 50,
+  "otherPlanDiscountPercent": 40,
+  "_prices2027": "Daniel's 2027 price sheet (Dec 18, 2026). One plan per quote, no second option. A customer with a recurring plan (otherPlanCategories, Catchy Club included) gets otherPlanDiscountPercent off the NO-CONTRACT initial fee, no contract, and the withOtherPlan monthly. Anyone else gets the 12-month price (initial): less what they paid for an inspection or One Time Service in the last visitCreditLookbackDays, or else returningDiscountPercent off. Critter Control: small rodents (mice, rats, voles, moles, chipmunks) or wildlife (squirrels, groundhogs, raccoons, opossums, skunks, snakes), the decision's critterKind. TermiteShield: home size S (under 1,200 sq ft), M (1,200-3,000, the default) or L (3,000-5,000), the decision's homeSize; over 5,000 sq ft is a custom quote for the office.",
 
   "textFrom": "+18282634804",
   "officePhone": "(828) 263-4804",
@@ -53,7 +54,7 @@
       "categories": ["GPCONETIME", "GPCBIMON", "GPCQTR", "GPCANNUAL", "10502", "GPCMONTHLY"],
       "video": "https://youtube.com/shorts/VVmB4DXNLFw",
       "covers": "ants, spiders, ticks, fleas, carpenter bees, carpenter ants, wasps, hornets, yellow jackets, roaches, stink bugs, Asian lady beetles, centipedes, boxelder bugs, millipedes, beetles, earwigs, silverfish, carpet beetles, pantry pests, moths, indoor gnats and flies",
-      "prices": { "standard": { "initial": 347, "monthly": 59 }, "withOtherPlan": { "monthly": 44 } }
+      "prices": { "standard": { "initial": 297, "noContract": 347, "monthly": 59 }, "withOtherPlan": { "monthly": 44 } }
     },
     "critter": {
       "name": "HomeShield Critter Control",
@@ -61,11 +62,16 @@
       "video": "https://youtube.com/shorts/jPJk2au6hZg",
       "covers": "mice, rats, moles, meadow voles, chipmunks, grey squirrels, flying squirrels, snakes, raccoons, opossums, groundhogs and skunks",
       "quoteExclusion": false,
-      "_quoteExclusionDoc": "Daniel, Dec 8, 2026: Critter Control quotes never include exclusion (the no-exclusion price). Sealing up the home is a separate Remediation & Specialty Services job, quoted at the Inspection & Quote visit that droppings book (config.remediation). true brings back the with-exclusion price for rodent signs inside.",
-      "prices": {
-        "standard": { "initial": 647, "monthly": 49 },
-        "noExclusion": { "initial": 447, "monthly": 49 },
-        "withOtherPlan": { "monthly": 34 }
+      "_quoteExclusionDoc": "Daniel, Dec 8, 2026: Critter Control quotes never include exclusion. Sealing up the home is a separate Remediation & Specialty Services job, quoted at the Inspection & Quote visit that droppings book (config.remediation). Since the 2027 prices (Dec 18) there is no with-exclusion price at all; keep this false.",
+      "prices": { "standard": { "initial": 347, "noContract": 397, "monthly": 49 }, "withOtherPlan": { "monthly": 34 } },
+      "variants": {
+        "field": "critterKind",
+        "default": "small",
+        "required": true,
+        "options": {
+          "small": { "label": "small rodents", "initial": 347, "noContract": 397, "monthly": 49 },
+          "wildlife": { "label": "wildlife", "initial": 447, "noContract": 497, "monthly": 49 }
+        }
       }
     },
     "termite": {
@@ -73,9 +79,16 @@
       "categories": ["TERMSRV"],
       "video": "https://youtube.com/shorts/S2_D-WmwC9s",
       "covers": "subterranean termites",
-      "prices": { "standard": { "initial": 797, "monthly": 29 }, "withOtherPlan": { "monthly": 19 } },
-      "sizeNote": "1,200-3,000 sq ft",
-      "largeHome": { "_doc": "Homes above average size (over 3,000 sq ft; Daniel, Nov 23): $100 more on the initial fee the customer pays, after any discount. Same monthly. The decision sets \"largeHome\": true.", "over": 3000, "add": 100 }
+      "prices": { "standard": { "initial": 697, "noContract": 747, "monthly": 29 }, "withOtherPlan": { "monthly": 19 } },
+      "variants": {
+        "field": "homeSize",
+        "default": "M",
+        "options": {
+          "S": { "label": "home under 1,200 sq ft", "initial": 597, "noContract": 647, "monthly": 29 },
+          "M": { "label": "home 1,200-3,000 sq ft", "initial": 697, "noContract": 747, "monthly": 29 },
+          "L": { "label": "home 3,000-5,000 sq ft", "initial": 797, "noContract": 847, "monthly": 29 }
+        }
+      }
     }
   },
   "catchyClubCategories": ["11001"],

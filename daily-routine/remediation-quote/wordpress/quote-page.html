@@ -168,7 +168,10 @@
     // Drafts from before the attic and core plans (Dec 17).
     if (d) {
       if (!d.att) d.att = { on: false, sqft: '', removeOld: true, sanitize: true };
-      if (!d.core) d.core = { signature: false, critter: false, termite: false, homeSqft: '' };
+      if (!d.core) d.core = { signature: false, critter: false, termite: false, critterKind: 'small', homeSize: '' };
+      // 2027 prices (Dec 18): critter kind and home size S/M/L, no sq ft.
+      if (!d.core.critterKind) d.core.critterKind = 'small';
+      if (d.core.homeSize === undefined) d.core.homeSize = '';
       if (!d.bat) d.bat = { on: false, tubes: '', nestingSites: '1', atticSqft: '' };
       CHECKLIST.forEach(function (c) { if (!d.checklist[c.key]) d.checklist[c.key] = { status: null, note: '', reading: '', photos: [] }; });
     }
@@ -189,7 +192,7 @@
       exc: { on: false, length: '', width: '', stories: '1', condition: 'standard', foundation: 'crawl', siding: 'vinyl', roof: 'shingle', steepRoof: false, garageDoors: '', digDefenseFt: '', foundationVents: '', replaceVents: '', exhaustVents: '', gableVents: '', ridgeVentFt: '' },
       bat: { on: false, tubes: '', nestingSites: '1', atticSqft: '' },
       att: { on: false, sqft: '', removeOld: true, sanitize: true },
-      core: { signature: false, critter: false, termite: false, homeSqft: '' },
+      core: { signature: false, critter: false, termite: false, critterKind: 'small', homeSize: '' },
       ladder: 'none',
       hazards: [],
       notes: '',
@@ -224,7 +227,7 @@
     return P.quote(inputs(), BOOK, { creditAvailable: S.customer.creditAvailable || 0, scopes: app.rep.scopes, plans: S.customer.plans || [] });
   }
   function corePriced() {
-    return P.corePlans(S.core, BOOK, { plans: S.customer.plans || [], exclusionOn: both(S.exc.on, canQuote('exclusion')) });
+    return P.corePlans(S.core, BOOK, { plans: S.customer.plans || [] });
   }
   function planPrice(p) { return money(p.initial) + ' to start, then ' + money(p.every4Weeks) + ' every 4 weeks'; }
 
@@ -348,7 +351,8 @@
     removeOld: ['Remove the old insulation?', 'Yes when the old insulation is soiled (droppings, urine, nesting), wet, moldy or packed down. No when it is clean and only needs topping up: the new insulation goes right over it.'],
     sanitize: ['Sanitize', 'Spray the attic floor with disinfectant and deodorizer after the old insulation comes out. Always yes when there were droppings or nesting.'],
     core: ['Core services', 'Our regular plans, priced on their own (not part of the remediation price): the first fee covers the first 3 months, then a set amount every 4 weeks on a 12-month agreement. A second plan gets the multi-plan price automatically. Plans the customer already has are not shown.'],
-    homeSqft: ['Home size', 'Finished living space in square feet (all floors), from Zillow or the customer. TermiteShield is priced by size: under 1,200, 1,200 to 3,000, 3,001 to 5,000. Over 5,000 is a custom quote from the office.'],
+    homeSize: ['Home size', 'Finished living space (all floors), from Zillow or the customer. S: under 1,200 sq ft. M: 1,200 to 3,000. L: 3,000 to 5,000. Over 5,000 is a custom quote: leave TermiteShield off and tell the office.'],
+    critterKind: ['Small rodents or wildlife', 'Small rodents: mice, rats, voles, moles, chipmunks. Wildlife: squirrels, groundhogs, raccoons, opossums, skunks, snakes. Wildlife costs more to start, same monthly.'],
     hazards: ['Hazards', 'Anything that makes the job harder or riskier for the crew. Put any details in the notes below.'],
   };
   function tip(key) {
@@ -656,12 +660,19 @@
       var card = h('div', { class: 'card' + (k[key] === true ? ' ok' : '') }, h('h3', { text: p.name }));
       if (marked.length) add(card, h('p', { class: 'muted', text: 'Suggested: you marked ' + marked.map(function (c) { return c.label.toLowerCase(); }).join(', ') + '.' }));
       add(card, pills(k, key, [[false, 'Not now'], [true, 'Add to the quote']], 'two'));
+      if (key === 'critter' ? k.critter === true : false) {
+        add(card, lbl('What is it?', 'critterKind'),
+          pills(k, 'critterKind', Object.keys(p.kinds).map(function (v) { return [v, p.kinds[v].label]; }), 'two'),
+          h('p', { class: 'muted', text: p.kinds[k.critterKind] ? p.kinds[k.critterKind].hint : '' }));
+      }
       if (key === 'termite' ? k.termite === true : false) {
-        add(card, lbl('Home size (sq ft)', 'homeSqft'),
-          h('input', { class: 'field', inputmode: 'numeric', placeholder: 'e.g. 2000', value: k.homeSqft || '', onchange: function (ev) { k.homeSqft = ev.target.value; app.error = null; save(); render(); } }));
+        add(card, lbl('Home size', 'homeSize'),
+          pills(k, 'homeSize', Object.keys(p.sizes).map(function (v) { return [v, v + ': ' + p.sizes[v].label]; })),
+          h('p', { class: 'muted', text: p.over || '' }));
       }
       var row = cp.plans.filter(function (x) { return x.key === key; })[0];
-      if (row) add(card, h('p', { text: planPrice(row) + (row.added ? ' (multi-plan price, ' + money(row.savings) + ' off the first fee)' : '') }));
+      if (key === 'termite' ? both(k.termite === true, !k.homeSize) : false) add(card, h('p', { class: 'err', text: 'Tap the home size to see the price.' }));
+      else if (row) add(card, h('p', { text: planPrice(row) + (row.added ? ' (multi-plan price: 40% off the ' + money(row.noContract) + ' no-contract fee)' : '') }));
       add(out, card);
     });
     add(out, bar({}));

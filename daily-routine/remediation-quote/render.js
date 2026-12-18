@@ -215,11 +215,11 @@ function planCards(plans) {
   return {
     plural: plans.length > 1,
     cards: plans.map((p) => ({
-      name: p.name,
+      name: p.name + (p.variantLabel ? ` (${p.variantLabel})` : ''),
       initial: $(p.initial),
       every4Weeks: $(p.every4Weeks),
       covers: p.covers || [],
-      savings: p.savings ? `Multi-plan price: ${$(p.savings)} off the first fee, and ${$(p.fullEvery4Weeks - p.every4Weeks)} less every 4 weeks` : null,
+      savings: p.savings ? `Multi-plan price: 40% off the ${$(p.noContract)} no-contract fee, and ${$(p.fullEvery4Weeks - p.every4Weeks)} less every 4 weeks` : null,
     })),
   };
 }

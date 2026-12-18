@@ -98,7 +98,7 @@ Write a text and an email following PLAYBOOK Section 8 (Booked). No prices, disc
 }
 ```
 - **One option: the service they booked**, with its Briostack service name and `services[].price`. The price has to be what the rep told them on the call. If the call and Briostack disagree, leave the PDF out. With no transcript, use the Briostack price unless the instructions say otherwise.
-- `priceNote`: "12-month agreement" or "No annual commitment" from the call and the price ($347 Signature is the 12-month price, $397 is no annual commitment; KB Section 16), or "One visit". Briostack's contract fields don't say this reliably; the instructions can settle it when they say so. If you can't tell which it is, leave the PDF out: the key terms depend on it. (A One Time Service is always "One visit".)
+- `priceNote`: "12-month agreement" or "No annual commitment" from the call and the price (the no-commitment price is $50 more than the 12-month price: in 2027, $297 Signature is the 12-month price and $347 is no annual commitment; KB 0.21; an added plan at the 40% multi-plan price is always "No annual commitment"), or "One visit". Briostack's contract fields don't say this reliably; the instructions can settle it when they say so. If you can't tell which it is, leave the PDF out: the key terms depend on it. (A One Time Service is always "One visit".)
 - `confirmedAt` only when the call transcript clearly shows the customer agreeing to the service ("yes, let's do it"); never from the instructions alone. It prints "Confirmed by phone with [rep] on [date] at [time]." Booked by text or with a vague yes: leave it out ("Booked with [rep] on [date]").
 - `firstServiceDate`/`timeWindow` only from `services[]`; null if Briostack has no date.
 - Never write the terms. `render.js` prints the fixed key terms from `terms.json`.
@@ -116,7 +116,6 @@ It prints `pdfPath` and `pdfUrl` (no card). Put `pdfPath` in `email.attachPdf` a
 - **Option A** = the program the rep recommended, on the 12-month agreement. If the customer objected to a contract, use the no-annual-commitment version instead. The usual pair (Daniel, Nov 10): Signature Pest Control on the 12-month agreement as option A, the One Time Service as option B.
 - **Option B** = the $247 One Time Service by default, even if it didn't come up on the call. It should be option B in most quotes. It's eligible for insects, mice and rats (wood rats included), and moles, voles and chipmunks. It's **not** eligible for termites, bed bugs, bats, or larger wildlife: squirrels, flying squirrels, raccoons, opossums, groundhogs, skunks and snakes. Pitch it as a way to get started: we recommend follow-up visits, and the $247 is always credited toward any plan they upgrade to. Skip it only when it isn't eligible or clearly doesn't fit the call (for example, the customer already said no to a one-time visit). Otherwise, use the alternative that best answers their objection (PLAYBOOK Section 3):
   - Contract objection: same program, no annual commitment (+$50).
-  - Unsure whether exclusion is needed: Critter Control with vs. without exclusion.
   - Several pest categories: Catchy Club vs. the main program.
   - Otherwise: same program, annual vs. no annual commitment.
 - Use Briostack's service names (HomeShield - Signature Pest Control, HomeShield - Critter Control, Carolina TermiteShield, Catchy Club, One Time Service).
@@ -142,13 +141,13 @@ It prints `pdfPath` and `pdfUrl` (no card). Put `pdfPath` in `email.attachPdf` a
   "options": [
     {
       "name": "HomeShield - Critter Control",
-      "exclusion": true,
-      "bestFor": "Getting rid of the mice and keeping them out",
+      "exclusion": false,
+      "bestFor": "Getting rid of the mice",
       "includes": [],
       "schedule": "Daily visits for 7 business days, a two-week follow-up, then preventive visits about every 10 weeks",
       "guarantee": "Free return visits as needed; money-back guarantee on annual plans",
-      "price": "$582",
-      "wasPrice": "$647",
+      "price": "$312",
+      "wasPrice": "$347",
       "priceNote": "12-month agreement"
     }
   ],
@@ -158,8 +157,8 @@ It prints `pdfPath` and `pdfUrl` (no card). Put `pdfPath` in `email.attachPdf` a
 ```
 - **What the first fee covers is fixed** (Daniel, Nov 10): `render.js` takes those lines from `programs.json` by the option's `name` (Briostack service name) and puts them on the card and the PDF, ending with "Then $49 a month, starting month 4." Don't write them yourself.
 - `priceNote` is only the agreement, a few words: "12-month agreement", "No annual commitment" or "One visit". `render.js` refuses anything long.
-- `exclusion`: Critter Control only. `false` for the without-exclusion price, so the card doesn't say entry points are sealed.
-- `monthly`: leave it out, except for an added plan at the multi-plan price (KB 0.19), e.g. `44` for Signature.
+- `exclusion`: Critter Control only. Always `false` from the 2027 prices on (KB 0.21: Critter Control no longer includes exclusion), so the card doesn't say entry points are sealed.
+- `monthly`: leave it out, except for an added plan at the multi-plan price (KB 0.21), e.g. `44` for Signature.
 - `includes`: usually empty. At most two short lines specific to this call (they show on the PDF only), never a repeat of the fixed lines. Describe coverage as included and treated (KB 0.17).
 - `discount` is usually `{"percent": 10, "reason": "..."}` (keep the reason this short; it goes on the card's badge), or `null` when there's no discount.
 
@@ -188,7 +187,7 @@ When `existingCustomer` is true (Daniel, Dec 8), it's a customer we already serv
 
 - **Short, sweet and to the point.** No welcome, no "thanks for choosing us," no "great talking with you," no introducing the company. Thank them for adding the service and get to the point. PLAYBOOK Section 8 (Existing customer) has the shapes.
 - **Booked:** the Service Summary PDF on the email as in Step 3a (no quote card, no video), the date if Briostack has one, and a heads-up to watch for the email to e-sign the service agreement for the new service ("I sent it over" only if the history shows it was sent; otherwise "you'll get an email from us"). Text 20–50 words.
-- **Unbooked** (a quote on their account): the quote card and PDF as in Step 3b. If they have an active recurring plan (`otherServices`) and the rep didn't quote another price, the added plan gets the multi-plan price (KB 0.19), which is their one discount: no 10% on top. Skip the pleasantries; one line on what it covers, the either/or close and the quick reply. Text 30–80 words.
+- **Unbooked** (a quote on their account): the quote card and PDF as in Step 3b. If they have an active recurring plan (`otherServices`) and the rep didn't quote another price, the added plan gets the multi-plan price (KB 0.21: 40% off the no-contract price, no contract), which is their one discount: no 10% on top. Skip the pleasantries; one line on what it covers, the either/or close and the quick reply. Text 30–80 words.
 - **Upgrade from a One Time Service or WDIR:** the credit goes toward the plan (KB 9, 13; usually within 90 days) and the office takes it off the first appointment's price by hand. Mention a credit or a net amount only when the call or the instructions say how it was applied. The Service Summary uses `services[].price` as usual.
 - **Signer:** as in Step 2. A service added with no call is signed by the office person who texted or emailed with them, else the one who created it, else the service's sales rep (`signer.reason` says which).
 - **Added by text or email** (Daniel, Dec 16; `written` set, no call): answer in the same thread's spirit. Thank them for the text or email ("Thanks for getting back to me," "Got your text"), never "great talking with you." Use only what the exchange and Briostack show: the plan, the price the office gave in writing (the Briostack price when nothing was written), and the date only from `services[]`. "Confirmed by phone" never applies; leave `confirmedAt` out of the Service Summary. Don't repeat what the office already wrote to them; add what it didn't say (the date, the summary, the e-sign heads-up).

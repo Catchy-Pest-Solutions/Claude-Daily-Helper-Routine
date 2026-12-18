@@ -4,8 +4,8 @@
 //
 // Price tiers, first match wins:
 //   1. other_plan  - the customer has another active recurring plan
-//                    (config.otherPlanCategories, CSC_ACTIVE): 50% off the
-//                    initial fee (halves round up), discounted monthly.
+//                    (config.otherPlanCategories, CSC_ACTIVE): 40% off the
+//                    no-contract initial fee (2027), discounted monthly.
 //   2. visit_credit - the customer's only services were Inspection (12501)
 //                    and/or One Time Service (12504): regular initial minus
 //                    everything they paid for those visits, regular monthly.
@@ -13,8 +13,9 @@
 //                    the initial fee (price rounds up), regular monthly.
 // Commitment (Daniel, Nov 24): a customer who already has an active plan
 // (other_plan) gets no 12-month commitment at all: no contract, cancel
-// anytime, same price. Everyone else gets the 12-month price, and the
-// no-annual-commitment version costs $50 more on the initial fee.
+// anytime. Everyone else gets the 12-month price. Since the 2027 prices
+// (Dec 18) a quote shows one plan only: no no-annual-commitment option, and
+// other_plan is 40% off the no-contract fee (see priceFor).
 // The discount is always shown as a dollar credit good for 90 days.
 const cal = require('../../src/callReview/calendar');
 
@@ -113,62 +114,86 @@ function analyzeServices(services, config, { todayDate, appointments = [], visit
   };
 }
 
-// The quote for one plan. exclusion only matters for critter. largeHome
-// (a home above average size, plans with config largeHome: TermiteShield)
-// adds largeHome.add to what the customer pays, after the discount, so the
-// credit stays the same (Daniel, Nov 23: "+$100 more").
-function priceFor(planKey, analysis, config, { exclusion = true, largeHome = false } = {}) {
+// The plan's price for one variant: Critter Control's critterKind (small
+// rodents or wildlife) and TermiteShield's homeSize (S, M, L), or the plan's
+// standard price. variant may be missing when the plan has a default.
+function variantPrice(planKey, config, variant) {
+  const plan = config.plans[planKey];
+  const v = plan.variants;
+  if (!v) {
+    if (variant) throw new Error(`${plan.name} has no variants (got "${variant}")`);
+    return { key: null, label: null, price: plan.prices.standard };
+  }
+  const key = variant || v.default;
+  if (!key) throw new Error(`${plan.name} needs ${v.field}: one of ${Object.keys(v.options).join(', ')}`);
+  const opt = v.options[key];
+  if (!opt) throw new Error(`${plan.name}: ${v.field} must be one of ${Object.keys(v.options).join(', ')} (got "${key}")`);
+  return { key, label: opt.label, price: opt };
+}
+
+// The quote for one plan (2027 prices, Daniel Dec 18, 2026; config
+// _prices2027). One plan, no second option:
+//   other_plan    they already have a recurring plan: otherPlanDiscountPercent
+//                 (40%) off the NO-CONTRACT initial fee, rounded to the
+//                 dollar, the withOtherPlan monthly, no contract.
+//   visit_credit  only an inspection / One Time Service on the account: the
+//                 12-month price less what they paid for those visits.
+//   returning     anyone else: returningDiscountPercent (10%) off the
+//                 12-month price (rounds up).
+function priceFor(planKey, analysis, config, { variant } = {}) {
   const plan = config.plans[planKey];
   if (!plan) throw new Error(`unknown plan ${planKey}`);
-  if (largeHome && !plan.largeHome) throw new Error(`${plan.name} has no large-home price`);
-  const base = planKey === 'critter' && !exclusion ? plan.prices.noExclusion : plan.prices.standard;
-  const regular = { initial: base.initial, monthly: base.monthly };
+  const v = variantPrice(planKey, config, variant);
+  const twelve = v.price.initial;
+  const noContract = v.price.noContract ?? twelve;
+  const regularMonthly = v.price.monthly ?? plan.prices.standard.monthly;
   let tier;
+  let regularInitial = twelve;
   let initial;
-  let monthly = regular.monthly;
+  let monthly = regularMonthly;
   let reason;
   if (analysis.otherPlans.length) {
     tier = 'other_plan';
-    initial = Math.ceil(regular.initial / 2);
-    monthly = plan.prices.withOtherPlan?.monthly ?? regular.monthly;
-    reason = `50% off because they already have ${analysis.otherPlans[0]}`;
+    const pct = config.otherPlanDiscountPercent ?? 40;
+    regularInitial = noContract;
+    initial = Math.round((noContract * (100 - pct)) / 100);
+    monthly = plan.prices.withOtherPlan?.monthly ?? regularMonthly;
+    reason = `${pct}% off the no-contract price because they already have ${analysis.otherPlans[0]}`;
   } else if (analysis.inspectionOnly && analysis.visitPaid > 0) {
     tier = 'visit_credit';
-    initial = Math.max(0, regular.initial - analysis.visitPaid);
+    initial = Math.max(0, twelve - analysis.visitPaid);
     reason = `credit for the $${analysis.visitPaid} they paid for their inspection / one-time visit`;
   } else {
     tier = 'returning';
-    initial = Math.ceil((regular.initial * (100 - config.returningDiscountPercent)) / 100);
+    initial = Math.ceil((twelve * (100 - config.returningDiscountPercent)) / 100);
     reason = `${config.returningDiscountPercent}% returning-customer discount on the initial fee`;
   }
-  const extra = largeHome ? plan.largeHome.add : 0;
-  regular.initial += extra;
-  initial += extra;
   return {
     plan: planKey,
     planName: plan.name,
-    largeHome: Boolean(largeHome),
-    exclusion: planKey === 'critter' ? Boolean(exclusion) : null,
+    variant: v.key,
+    variantLabel: v.label,
     tier,
     reason,
-    regularInitial: regular.initial,
-    regularMonthly: regular.monthly,
+    regularInitial,
+    regularMonthly,
     initial,
     monthly,
-    credit: regular.initial - initial,
+    credit: regularInitial - initial,
     // 'none': no contract, cancel anytime (they already have an active plan).
     commitment: tier === 'other_plan' ? 'none' : '12-month',
-    noAnnualInitial: tier === 'other_plan' ? initial : initial + config.noAnnualExtra,
   };
 }
 
-// Every plan, both critter variants: what collect.js hands the routine.
+// Every plan and every variant: what collect.js hands the routine
+// (prices.termite is the default size, prices.termite_L the large home,
+// prices.critter_small / prices.critter_wildlife).
 function allPrices(analysis, config) {
   const out = {};
   for (const key of Object.keys(config.plans)) {
-    out[key] = priceFor(key, analysis, config);
-    if (key === 'critter') out.critter_no_exclusion = priceFor(key, analysis, config, { exclusion: false });
-    if (config.plans[key].largeHome) out[`${key}_large_home`] = priceFor(key, analysis, config, { largeHome: true });
+    const v = config.plans[key].variants;
+    if (!v || (v.default && !v.required)) out[key] = priceFor(key, analysis, config);
+    for (const opt of Object.keys(v?.options || {})) out[`${key}_${opt}`] = priceFor(key, analysis, config, { variant: opt });
   }
   return out;
 }
@@ -215,4 +240,4 @@ function creditExpiry(quoteDate, config) {
   return cal.addDays(quoteDate, config.creditDays);
 }
 
-module.exports = { analyzeServices, sameProperty, normStreet, priceFor, allPrices, exclusionFor, bonusFor, quoteRequestBonus, creditExpiry, planOfCategory };
+module.exports = { analyzeServices, sameProperty, normStreet, variantPrice, priceFor, allPrices, exclusionFor, bonusFor, quoteRequestBonus, creditExpiry, planOfCategory };

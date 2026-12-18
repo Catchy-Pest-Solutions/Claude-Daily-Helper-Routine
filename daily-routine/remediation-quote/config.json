@@ -37,10 +37,12 @@
     "officeTask": { "employeeId": null, "_employeeId": "Unassigned: any office staff can do it (Daniel, Dec 16). Test mode assigns it to Daniel.", "taskTypeId": "BID_FOLLOWUP", "testEmployeeId": "12883" }
   },
 
+  "_reps": "Who quotes what (Daniel, Dec 18, 2026): crawl space encapsulation Steve H and Sidney M; exclusion and bat removal Joey J and Aaron W (a bat job always includes the whole-home exclusion). Attic insulation as before (Joey, Aaron, Steve H). relay/Code.gs REPS must match (a test checks).",
   "reps": [
-    { "id": "joey", "name": "Joey J", "first": "Joey", "fullName": "Joey Jargo", "employeeId": "19570", "slack": "U0C6QBF7491", "scopes": ["encapsulation", "exclusion", "bat", "attic"] },
+    { "id": "joey", "name": "Joey J", "first": "Joey", "fullName": "Joey Jargo", "employeeId": "19570", "slack": "U0C6QBF7491", "scopes": ["exclusion", "bat", "attic"] },
     { "id": "steve", "name": "Steve H", "first": "Steve", "fullName": "Steve Hayden", "employeeId": "17047", "slack": "U0A6N1FUYG3", "scopes": ["encapsulation", "attic"] },
-    { "id": "aaron", "name": "Aaron W", "first": "Aaron", "fullName": "Aaron White", "employeeId": "15783", "slack": "U09NRTFNAG2", "scopes": ["encapsulation", "exclusion", "bat", "attic"] },
+    { "id": "aaron", "name": "Aaron W", "first": "Aaron", "fullName": "Aaron White", "employeeId": "15783", "slack": "U09NRTFNAG2", "scopes": ["exclusion", "bat", "attic"] },
+    { "id": "sidney", "name": "Sidney M", "first": "Sidney", "fullName": "Sidney Martinez", "employeeId": "15724", "slack": "U0BCZ2CK6PN", "scopes": ["encapsulation"] },
     { "id": "daniel", "name": "Daniel W", "first": "Daniel", "fullName": "Daniel Wilde", "employeeId": "12883", "slack": "U09LQDUPQTC", "scopes": ["encapsulation", "exclusion", "bat", "attic"], "seesAllStops": true }
   ],
 
@@ -108,7 +110,7 @@
 
   "pricing": {
     "_about": "Starting price book (Daniel, Dec 15, 2026). Material costs: SiteOne bid 8983837 (Nov 24, 2026). Labor: 2-man crew at about $32/hr loaded. Encapsulation lands near 52% margin on a typical job; exclusion is calibrated to a competitor's quote Daniel shared and published prices. The web page has this price book built in: after a change, run node daily-routine/remediation-quote/build.js and paste the new page into WordPress (the routine refuses a quote whose prices don't match).",
-    "version": "2026-12-18",
+    "version": "2026-12-19",
     "roundTo": 10,
     "deposit": { "percent": 25, "minJob": 1000, "_doc": "25% to get on the schedule, jobs of $1,000 or more; none under (Daniel, Dec 15)." },
     "monthly": { "minJob": 1000, "atCompletionPercent": 50, "months": 3, "_doc": "In-house plan, no interest, card and checking account on file: deposit, about 50% when the work is done, the rest in 3 equal monthly payments (Briostack payment plans charge the same amount each month, Daniel Dec 16); the payment at completion takes the odd dollars." },
@@ -169,15 +171,16 @@
       "pupSeason": { "from": "05-01", "to": "07-31", "tubesAfter": "08-01" }
     },
     "core": {
-      "_doc": "Core plans a rep can add to a remediation quote (Daniel, Dec 16), 12-month agreement prices from the price sheet (lead-followup/KNOWLEDGE_BASE.md sections 8 and 16). Not part of the remediation price, warranty, credit or payment plan: the plan's first fee covers the first 3 months, then every 4 weeks from month 4. Buy one, get any other 50% off: a customer who already has a plan gets the added price on each; otherwise the priciest one picked is full price and the rest get the added price. Critter: the no-exclusion price when Professional Exclusion is on the quote (Daniel, Dec 16). A plan the customer already has (match, or Catchy Club) is hidden from the rep: no checklist item, no card, and no core step when none are left (Daniel, Dec 16). TermiteShield over 5,000 sq ft is a custom quote.",
+      "_doc": "Core plans a rep can add to a remediation quote (Daniel, Dec 16), Daniel's 2027 price sheet (Dec 18, 2026). Not part of the remediation price, warranty, credit or payment plan: the plan's first fee covers the first 3 months, then every 4 weeks from month 4. initial is the 12-month price; added is 40% off noContract, the no-contract price (buy one, get any other 40% off, no contract on the added plan). A customer who already has a plan gets the added price on each; otherwise the priciest one picked is the 12-month price and the rest get the added price. Critter Control never includes exclusion: the rep picks small rodents or wildlife (kinds). TermiteShield: the rep taps the home size S, M or L (sizes). A plan the customer already has (match, or Catchy Club) is hidden from the rep: no checklist item, no card, and no core step when none are left (Daniel, Dec 16). TermiteShield over 5,000 sq ft is a custom quote.",
       "coversAll": ["catchy club"],
       "plans": {
-        "signature": { "name": "HomeShield - Signature Pest Control", "short": "Signature Pest", "match": ["signature"], "initial": 347, "added": 174, "every4Weeks": 59, "addedEvery4Weeks": 44,
+        "signature": { "name": "HomeShield - Signature Pest Control", "short": "Signature Pest", "match": ["signature"], "initial": 297, "noContract": 347, "added": 208, "every4Weeks": 59, "addedEvery4Weeks": 44,
           "covers": ["Your first 3 treatments, over the first 3 months", "Covers and treats 30+ pests, inside and out", "Free return visits if pests come back between treatments"] },
-        "critter": { "name": "HomeShield - Critter Control", "short": "Critter Control", "match": ["critter", "wildlife / rodent"], "initial": 647, "added": 324, "noExclusion": { "initial": 447, "added": 224 }, "every4Weeks": 49, "addedEvery4Weeks": 34,
+        "critter": { "name": "HomeShield - Critter Control", "short": "Critter Control", "match": ["critter", "wildlife / rodent"], "kinds": { "small": { "label": "Small rodents", "hint": "Mice, rats, voles, moles, chipmunks", "initial": 347, "noContract": 397, "added": 238 }, "wildlife": { "label": "Wildlife", "hint": "Squirrels, groundhogs, raccoons, opossums, skunks, snakes", "initial": 447, "noContract": 497, "added": 298 } }, "every4Weeks": 49, "addedEvery4Weeks": 34,
           "covers": ["Inspection, plus full trap and station setup", "7 days of daily visits: remove animals, reset bait, clean traps", "Two-week follow-up visit", "3 months of coverage: free return visits if they come back"] },
         "termite": { "name": "Carolina TermiteShield", "short": "TermiteShield", "match": ["termite"],
-          "tiers": [{ "maxSqft": 1199, "initial": 697, "added": 349 }, { "maxSqft": 3000, "initial": 797, "added": 399 }, { "maxSqft": 5000, "initial": 897, "added": 449 }],
+          "sizes": { "S": { "label": "Under 1,200 sq ft", "initial": 597, "noContract": 647, "added": 388 }, "M": { "label": "1,200 to 3,000 sq ft", "initial": 697, "noContract": 747, "added": 448 }, "L": { "label": "3,000 to 5,000 sq ft", "initial": 797, "noContract": 847, "added": 508 } },
+          "over": "Over 5,000 sq ft is a custom quote: leave TermiteShield off and tell the office.",
           "every4Weeks": 29, "addedEvery4Weeks": 19,
           "covers": ["Liquid soil treatment around the home", "Termite bait station system, installed", "Retreatment and damage warranty"] }
       }

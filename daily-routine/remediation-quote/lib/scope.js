@@ -183,7 +183,7 @@ function paymentLine(option, planKey) {
 
 // Core plans quoted with the remediation (or the ones the customer took).
 function planText(p) {
-  return `${p.name}: ${$(p.initial)} to start (first 3 months), then ${$(p.every4Weeks)} every 4 weeks${p.added ? ` (added-plan price, saves ${$(p.savings)})` : ''}`;
+  return `${p.name}${p.variantLabel ? ` (${p.variantLabel})` : ''}: ${$(p.initial)} to start (first 3 months), then ${$(p.every4Weeks)} every 4 weeks${p.added ? ` (added-plan price, 40% off ${$(p.noContract)})` : ''}`;
 }
 function planLines(core, title) {
   const plans = core?.plans || [];

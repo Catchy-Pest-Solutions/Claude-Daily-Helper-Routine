@@ -99,8 +99,11 @@ and Quote stop on the rep's route.
    the rep changes a measurement after the customer said yes, the app makes
    them show the customer again.
 
-Steve H only sees the encapsulation and attic steps (`reps[].scopes`);
-bats go with exclusion (Joey, Aaron, Daniel). The page
+Each rep only sees the services they quote (`reps[].scopes`, Dec 18,
+2026): encapsulation is Steve H and Sidney M; exclusion and bats (bats
+always with the whole-home exclusion) are Joey J and Aaron W; attic is
+Joey, Aaron and Steve H; Daniel sees everything. Every rep can add core
+plans. The page
 saves the draft on the phone, so a dropped signal or a closed tab loses
 nothing; photos upload as they're taken (shrunk to 1600 px).
 
@@ -151,17 +154,20 @@ Starting numbers, Daniel's calls from Dec 15, 2026 unless marked:
   the return visit 2 weeks after that. Bats never get harmed (protected in
   NC). The inspection findings routine no longer prices bats: a bat post
   books an Inspection & Quote visit that says to quote it here.
-- **Core plans** (`pricing.core`, Daniel Dec 16): Signature Pest, Critter
-  Control and TermiteShield at the price sheet's 12-month prices,
-  separate from the remediation price (not in the warranty, credit,
-  deposit or monthly plan). Buy one, get any other 50% off: a customer with
-  a plan already gets the added-plan price on each; otherwise the priciest
-  one picked is full price and the rest added. Critter Control uses the
-  no-exclusion price when Professional Exclusion is on the quote.
-  TermiteShield by home size (over 5,000 sq ft: custom, left off). The PDF
-  gives them their own "Plans you can add" page; a plan the customer takes
-  goes in the office task (add it on a 12-month agreement and send its plan
-  agreement for e-signature; the remediation agreement doesn't cover it).
+- **Core plans** (`pricing.core`, Daniel's 2027 price sheet, Dec 18):
+  Signature Pest ($297), Critter Control (small rodents $347 or wildlife
+  $447, the rep picks) and TermiteShield (home size S $597, M $697, L
+  $797, the rep taps; over 5,000 sq ft: custom, left off) at the 12-month
+  prices, separate from the remediation price (not in the warranty,
+  credit, deposit or monthly plan). Buy one, get any other 40% off: an
+  added plan is 40% off the no-contract price ($208, $238 / $298, $388 /
+  $448 / $508) with no contract. A customer with a plan already gets the
+  added price on each; otherwise the priciest one picked is the 12-month
+  price and the rest added. Critter Control never includes exclusion. The
+  PDF gives them their own "Plans you can add" page; a plan the customer
+  takes goes in the office task (12-month agreement, or no contract for an
+  added plan, with its plan agreement for e-signature; the remediation
+  agreement doesn't cover it).
 - **Warranty renewal price** (Daniel, Dec 16: "simple good system"): 10%
   of the work, rounded to a price ending in 9, never under $99 or over
   $299 ($2,160 of work renews at $219; $8,000 at $299). Jobs of $1,000+:

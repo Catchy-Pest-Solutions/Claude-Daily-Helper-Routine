@@ -16,7 +16,8 @@ Services (Briostack category 12509): crawl space encapsulation, exclusion,
 bat remediation (always with the whole-home exclusion) and attic
 insulation replacement, plus core plans (Signature Pest, Critter
 Control, TermiteShield) a rep can add to the quote. The reps are Joey J
-and Aaron W (everything), Steve H (encapsulation and attic) and Daniel. **Prices come from the price book in code
+and Aaron W (exclusion, bats, attic), Steve H (encapsulation, attic),
+Sidney M (encapsulation) and Daniel (everything). **Prices come from the price book in code
 (`config.json` `pricing`, `lib/pricing.js`), never from you.** You never
 invent or change a price, an item, a warranty term or a promise.
 
