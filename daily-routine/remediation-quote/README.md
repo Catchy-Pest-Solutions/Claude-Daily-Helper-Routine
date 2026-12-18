@@ -103,7 +103,21 @@ Each rep only sees the services they quote (`reps[].scopes`, Dec 18,
 2026): encapsulation is Steve H and Sidney M; exclusion and bats (bats
 always with the whole-home exclusion) are Joey J and Aaron W; attic is
 Joey, Aaron and Steve H; Daniel sees everything. Every rep can add core
-plans. The page
+plans.
+
+Guard rail (Daniel, Dec 18, 2026): every service and core plan on a
+quote needs a reason. Either a problem is marked for it in step 2, with a
+photo (a bat problem also covers the bat job's exclusion; insects, critters
+and termites point to Signature, Critter Control and TermiteShield), or
+the rep ticks "The customer asked for a ... quote" and then "I confirm
+<first name> asked me for this quote today". Until one of those, the
+service screen shows the boxes and Next won't go on.
+`lib/pricing.js` `quoteReasons` runs in the app and again in
+`buildRecord`, which refuses a quote without a reason. The record keeps
+`reasons` (found, asked or bat job). When everything was asked for, the
+customer's text and email say "the quote you asked for". The
+Communications entry, the sheet's "Customer asked" column and the sold
+task name what was asked for. The page
 saves the draft on the phone, so a dropped signal or a closed tab loses
 nothing; photos upload as they're taken (shrunk to 1600 px).
 

@@ -453,5 +453,45 @@
     return '$' + s;
   }
 
-  return { quote: quote, encapsulation: encapsulation, exclusion: exclusion, attic: attic, bat: bat, corePlans: corePlans, warrantyFor: warrantyFor, creditFor: creditFor, paymentsFor: paymentsFor, dollars: dollars, OPTIONS: OPTIONS };
+  // Guard rail (Daniel, Dec 18, 2026): a rep quotes a service or a core plan
+  // only when they found a problem for it in step 2 (marked Problem, with a
+  // photo) or the customer asked for that quote (two boxes: "the customer
+  // asked" and "I confirm they asked"). A bat job's exclusion goes with the
+  // bat quote ('bat job'). answers: checklist key -> { status, photos };
+  // asked: service or plan key -> { asked, confirmed }; opts.scopes: the
+  // rep's services; opts.plans: the core plan keys on the quote. Returns
+  // { reasons: key -> 'found', 'asked' or 'bat job', missing: [keys] }.
+  function quoteReasons(inputs, answers, asked, checklist, opts) {
+    inputs = inputs || {};
+    answers = answers || {};
+    asked = asked || {};
+    opts = opts || {};
+    var allowed = opts.scopes || ['encapsulation', 'exclusion', 'bat', 'attic'];
+    var on = function (s) {
+      return both(inputs[s] ? inputs[s].on : false, allowed.indexOf(s) >= 0);
+    };
+    var plans = opts.plans || [];
+    var keys = ['encapsulation', 'bat', 'exclusion', 'attic'].filter(on).concat(plans);
+    var reasons = {};
+    var missing = [];
+    keys.forEach(function (k) {
+      var isPlan = plans.indexOf(k) >= 0;
+      var found = (checklist || []).some(function (c) {
+        var a = answers[c.key];
+        if (!a) return false;
+        if (a.status !== 'problem') return false;
+        if (!(a.photos || []).length) return false;
+        if (isPlan) return c.plan === k;
+        return c.scope === k;
+      });
+      var a = asked[k];
+      if (found) reasons[k] = 'found';
+      else if (k === 'exclusion' ? both(on('bat'), reasons.bat) : false) reasons[k] = 'bat job';
+      else if (a ? both(a.asked === true, a.confirmed === true) : false) reasons[k] = 'asked';
+      else missing.push(k);
+    });
+    return { reasons: reasons, missing: missing };
+  }
+
+  return { quote: quote, encapsulation: encapsulation, exclusion: exclusion, attic: attic, bat: bat, corePlans: corePlans, quoteReasons: quoteReasons, warrantyFor: warrantyFor, creditFor: creditFor, paymentsFor: paymentsFor, dollars: dollars, OPTIONS: OPTIONS };
 });

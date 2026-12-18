@@ -65,6 +65,12 @@ function buildRecord({ submission, config, customer, now = Date.now() }) {
       outOfScope: c.status === 'problem' ? item.outOfScope || null : null,
     };
   });
+  // Guard rail (Daniel, Dec 18): every service and core plan on the quote
+  // has a problem marked for it (with a photo) or the customer asked for it
+  // (both boxes ticked). The app checks this first; this is the backstop.
+  const answers = Object.fromEntries((submission.checklist || []).map((c) => [c.key, { status: c.status, photos: (c.photos || []).filter(Boolean) }]));
+  const why = P.quoteReasons(inputs, answers, submission.asked || {}, config.checklist, { scopes: rep.scopes, plans: q.core.plans.map((p) => p.key) });
+  if (why.missing.length) throw new Error(`nothing was marked for ${andList(why.missing.map((k) => reasonName(k, q)))} and the rep didn't confirm the customer asked for it: a rep quotes only what they found or what the customer asked for`);
   // Accepted on site (the rep showed the customer the quote on the phone
   // and they picked an option and a payment plan): send.js hands it to
   // sold.js right after the quote goes out.
@@ -114,6 +120,7 @@ function buildRecord({ submission, config, customer, now = Date.now() }) {
     creditAvailable: shown.creditAvailable || 0,
     inputs: { encapsulation: inputs.encapsulation, exclusion: inputs.exclusion, bat: inputs.bat, attic: inputs.attic, core: inputs.core, ladder: inputs.ladder, hazards: inputs.hazards || [] },
     checklist,
+    reasons: why.reasons,
     notes: String(submission.notes || '').trim(),
     memo: submission.memo?.id ? { fileId: submission.memo.id, seconds: submission.memo.seconds } : null,
     started: submission.started,
@@ -196,7 +203,7 @@ function messages(record, links, config) {
   const quotedPlans = record.core?.plans || [];
   const planNames = andList(quotedPlans.map((p) => p.name));
   const text = [
-    `Hi ${first}, this is ${record.rep.first} with Catchy Pest Solutions. Here's your ${what} quote from today's visit: ${links.pdf}`,
+    `Hi ${first}, this is ${record.rep.first} with Catchy Pest Solutions. Here's ${allAsked(record) ? `the ${what} quote you asked for` : `your ${what} quote`} from today's visit: ${links.pdf}`,
     links.memo ? `I also recorded a quick voice memo about what I found: ${links.memo}` : null,
     `Two options: Complete Protection ${$(c.total)} or Essential Protection ${$(e.total)}, both with a ${c.warranty.years}-year warranty.${quotedPlans.length ? ` It also has pricing for ${planNames}, if you'd like to add ${quotedPlans.length > 1 ? 'them' : 'it'}.` : ''} I'll check in with you in a few days to answer any questions. Questions sooner? Call or text ${config.officePhone}.`,
   ].filter(Boolean).join('\n\n');
@@ -205,7 +212,7 @@ function messages(record, links, config) {
     subject,
     paragraphs: [
       `Hi ${first},`,
-      `Thank you for having ${record.rep.first} out today. Your quote is attached, with the photos from the visit.`,
+      `Thank you for having ${record.rep.first} out today. ${allAsked(record) ? 'The quote you asked for is attached' : 'Your quote is attached'}, with the photos from the visit.`,
       links.memo ? `${record.rep.first} also recorded a short voice memo about the visit: ${links.memo}` : null,
       `You have two options: Complete Protection at ${$(c.total)} (what we recommend) or Essential Protection at ${$(e.total)}. Both include a ${c.warranty.years}-year warranty${c.payments.some((p) => p.key === 'monthly') ? ', and you can pay when the work is done or on our monthly plan' : ''}. The quote is good through ${fmtDate(record.validUntil)}.`,
       quotedPlans.length ? `The quote also has pricing for ${andList(quotedPlans.map(planPhrase))}, if you'd like to add ${quotedPlans.length > 1 ? 'them' : 'it'}.` : null,
@@ -226,6 +233,19 @@ function messages(record, links, config) {
 }
 
 const SCOPE_WORDS = { encapsulation: 'crawl space encapsulation', exclusion: 'exclusion', bat: 'bat removal and exclusion', attic: 'attic insulation' };
+// A service or plan key in words, for the guard rail's messages.
+function reasonName(key, q) {
+  const plan = (q.core?.plans || []).find((p) => p.key === key);
+  return plan ? plan.name : SCOPE_WORDS[key] || key;
+}
+// The services and plans the customer asked for (nothing found for them).
+const askedFor = (record, q = record) => Object.keys(record.reasons || {}).filter((k) => record.reasons[k] === 'asked').map((k) => reasonName(k, q));
+// Every service on the quote was asked for: the text says so, so the
+// customer is the second check.
+const allAsked = (record) => {
+  const r = Object.values(record.reasons || {}).filter((x) => x !== 'bat job');
+  return r.length > 0 ? r.every((x) => x === 'asked') : false;
+};
 // The services in words; a bat job's exclusion is part of "bat removal and exclusion".
 const scopeWords = (scopes) => {
   const list = scopes.filter((s) => !(s === 'exclusion' && scopes.includes('bat')));
@@ -326,7 +346,7 @@ function soldPlan(record, optionKey, planKey, config, { today, soldBy }) {
   const task = {
     title: `Remediation job sold: ${record.customer.name}, ${o.name} ${$(o.total)}${scope.soldPlans(record).length ? ' + plans' : ''}`.slice(0, 100),
     description: [
-      `${soldBy} sold ${o.name} (${record.quoteId}) for ${$(o.total)}. ${scope.paymentLine(o, planKey)}.`,
+      `${soldBy} sold ${o.name} (${record.quoteId}) for ${$(o.total)}. ${scope.paymentLine(o, planKey)}.${askedFor(record).length ? ` The customer asked for ${andList(askedFor(record))} (nothing was found for it on the visit).` : ''}`,
       sig
         ? `1. Agreement: SIGNED ON SITE by ${sig.name} on ${fmtDate(sig.signedDate)}. The signed agreement (with the notice of cancellation) is on the Documents tab ("Signed agreement ${record.quoteId}"). No e-signature needed. They can cancel through ${fmtDate(sig.cancelBy)}, so no work before ${fmtDate(cal.nextBusinessDay(sig.cancelBy))}.`
         : `1. Agreement: send the service agreement for e-signature now, with ${o.name}, ${$(o.total)}, ${planKey === 'monthly' ? 'the monthly plan' : 'payment when done'} (${scope.paymentLine(o, planKey)}) and the ${o.warranty.years}-year warranty (renews at ${$(o.warranty.annualFee)} a year after). The quote PDF on the Documents tab has the full scope. They can cancel within 3 business days of signing: no work before then.`,
@@ -365,7 +385,8 @@ function sheetRow(record) {
     Test: record.test ? 'yes' : '',
     'Plans quoted': (record.core?.plans || []).map((p) => `${p.short} ${$(p.initial)}+${$(p.every4Weeks)}`).join('; '),
     'Plans sold': record.sold ? scope.soldPlans(record).map((p) => p.short).join('; ') : '',
+    'Customer asked': askedFor(record).join('; '),
   };
 }
 
-module.exports = { cancelDeadline, followUpDays, quoteIdFor, coveredBy, buildRecord, problems, checkWords, messages, soldPlan, sheetRow, fmtDate, BANNED };
+module.exports = { askedFor, cancelDeadline, followUpDays, quoteIdFor, coveredBy, buildRecord, problems, checkWords, messages, soldPlan, sheetRow, fmtDate, BANNED };

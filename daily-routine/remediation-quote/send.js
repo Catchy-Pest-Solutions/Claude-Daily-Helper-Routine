@@ -115,6 +115,7 @@ async function main() {
       const prefix = test ? TEST_LOG_PREFIX : LOG_PREFIX;
       const content = [
         `${prefix} ${record.quoteId} by ${record.rep.name}: Complete ${$(record.options.complete.total)}, Essential ${$(record.options.essential.total)}. Good through ${record.validUntil}.`,
+        R.askedFor(record).length ? `Customer asked for (nothing found for it on the visit): ${R.askedFor(record).join(', ')}.` : null,
         `Text to ${fmtPhone(contact.textTo) || 'nobody'}: ${results.text}. Email to ${contact.emailTo || 'nobody'}: ${results.email}.`,
         `PDF: ${links.pdf}`,
         links.memo ? `Voice memo: ${links.memo}` : null,

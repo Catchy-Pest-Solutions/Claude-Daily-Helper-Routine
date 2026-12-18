@@ -191,9 +191,13 @@ const { pdfModel } = require('../render');
 const { build } = require('../build');
 
 // Daniel's link quotes every service (Dec 18: no other rep quotes both encapsulation and exclusion).
-function submissionFor(inputs, { credit = 177, rep = 'daniel' } = {}) {
+// asked: every service and plan the customer asked for (both boxes), so the
+// guard rail passes; the guard rail test passes its own.
+const ALL_ASKED = Object.fromEntries(['encapsulation', 'exclusion', 'bat', 'attic', 'signature', 'critter', 'termite'].map((k) => [k, { asked: true, confirmed: true }]));
+function submissionFor(inputs, { credit = 177, rep = 'daniel', asked = ALL_ASKED } = {}) {
   const q = P.quote(inputs, book, { creditAvailable: credit, scopes: config.reps.find((r) => r.id === rep).scopes, plans: customer.plans });
   return {
+    asked,
     draftId: 'abcd1234efgh5678',
     rep,
     customerId: '19696',
@@ -511,7 +515,11 @@ test('pricing: bats are always the whole-home exclusion, plus tubes, nesting sit
 test('record: a bat job, its work order, return visit and pup season', () => {
   const x = { on: true, length: 50, width: 30, stories: '2', condition: 'standard', roof: 'shingle', steepRoof: true };
   const inputs = { exclusion: x, bat: { on: true, tubes: 2, nestingSites: 1, atticSqft: 1400 } };
-  const r = R.buildRecord({ submission: submissionFor(inputs), config, customer, now: NOW });
+  // Bats marked on step 2: the bat quote is found, and its exclusion goes with it.
+  const sub = submissionFor(inputs, { asked: {} });
+  sub.checklist.push({ key: 'bats', status: 'problem', note: 'guano at the gable', photos: ['p9'] });
+  const r = R.buildRecord({ submission: sub, config, customer, now: NOW });
+  assert.deepEqual(r.reasons, { bat: 'found', exclusion: 'bat job' });
   assert.deepEqual(r.scopes, ['exclusion', 'bat']);
   const m = R.messages(r, { pdf: 'https://x/pdf' }, config);
   assert.match(m.text, /your bat removal and exclusion quote/);
@@ -592,4 +600,50 @@ test('who quotes what (Dec 18): encapsulation Steve H and Sidney M, exclusion an
   // Joey's link can't send an encapsulation quote; Sidney's can't send exclusion.
   assert.throws(() => R.buildRecord({ submission: { ...submissionFor({ encapsulation: crawl }, { rep: 'steve' }), rep: 'joey' }, config, customer, now: NOW }), /encapsulation|quote/i);
   assert.match(P.quote({ exclusion: { on: true, length: 10, width: 10, condition: 'light' } }, book, { scopes: scopes.sidney }).errors.join(' '), /Pick at least one service/); // exclusion isn't one of Sidney's
+});
+
+test('guard rail (Dec 18): quote only what was found or what the customer asked for', () => {
+  const ex = { exclusion: { on: true, length: 10, width: 10, condition: 'light' } };
+  // Nothing marked for exclusion and no boxes: refused.
+  assert.throws(() => R.buildRecord({ submission: submissionFor(ex, { asked: {} }), config, customer, now: NOW }), /nothing was marked for exclusion/);
+  // One box isn't enough: both are needed.
+  assert.throws(() => R.buildRecord({ submission: submissionFor(ex, { asked: { exclusion: { asked: true, confirmed: false } } }), config, customer, now: NOW }), /nothing was marked/);
+  // A problem marked without a photo doesn't count.
+  const noPhoto = submissionFor(ex, { asked: {} });
+  noPhoto.checklist.push({ key: 'groundGaps', status: 'problem', photos: [] });
+  assert.throws(() => R.buildRecord({ submission: noPhoto, config, customer, now: NOW }), /nothing was marked/);
+  // Found: an entry point marked with a photo.
+  const found = submissionFor(ex, { asked: {} });
+  found.checklist.push({ key: 'groundGaps', status: 'problem', photos: ['p4'] });
+  const rf = R.buildRecord({ submission: found, config, customer, now: NOW });
+  assert.deepEqual(rf.reasons, { exclusion: 'found' });
+  assert.match(R.messages(rf, { pdf: 'x' }, config).text, /your exclusion quote/);
+  assert.equal(R.sheetRow(rf)['Customer asked'], '');
+  // Asked: both boxes. The customer's text says they asked (they're the second check),
+  // and the sheet and the sold task say so.
+  const ra = R.buildRecord({ submission: submissionFor(ex, { asked: { exclusion: { asked: true, confirmed: true } } }), config, customer, now: NOW });
+  assert.deepEqual(ra.reasons, { exclusion: 'asked' });
+  assert.match(R.messages(ra, { pdf: 'x' }, config).text, /the exclusion quote you asked for/);
+  assert.match(R.messages(ra, { pdf: 'x' }, config).email.paragraphs.join(' '), /The quote you asked for is attached/);
+  assert.equal(R.sheetRow(ra)['Customer asked'], 'exclusion');
+  assert.match(R.soldPlan(ra, 'essential', 'completion', config, { today: '2026-12-16', soldBy: 'Joey J' }).task.description, /The customer asked for exclusion \(nothing was found for it on the visit\)/);
+  // Core plans: a matching step 2 item (insects -> Signature) or both boxes.
+  const none = { ...customer, plans: [] };
+  const withPlan = (asked, extra = []) => {
+    const inputs = { ...ex, core: { signature: true, critter: false, termite: false, critterKind: 'small', homeSize: '' } };
+    const q = P.quote(inputs, book, { creditAvailable: 0, scopes: config.reps.find((x) => x.id === 'daniel').scopes, plans: [] });
+    const sub = submissionFor(inputs, { asked, credit: 0 });
+    sub.checklist.push({ key: 'groundGaps', status: 'problem', photos: ['p4'] }, ...extra);
+    sub.shown.plans = q.core.plans.map((x) => ({ key: x.key, initial: x.initial, every4Weeks: x.every4Weeks }));
+    sub.shown.essential = q.options.essential.total;
+    sub.shown.complete = q.options.complete.total;
+    return R.buildRecord({ submission: sub, config, customer: none, now: NOW });
+  };
+  assert.throws(() => withPlan({}), /nothing was marked for HomeShield - Signature Pest Control/);
+  assert.equal(withPlan({}, [{ key: 'insects', status: 'problem', photos: ['p5'] }]).reasons.signature, 'found');
+  assert.equal(withPlan({ signature: { asked: true, confirmed: true } }).reasons.signature, 'asked');
+  // The same check runs in the app (pricing.js is shared).
+  const why = P.quoteReasons({ attic: { on: true } }, { atticDroppings: { status: 'problem', photos: ['a'] } }, {}, config.checklist, { scopes: ['attic'] });
+  assert.deepEqual(why, { reasons: { attic: 'found' }, missing: [] });
+  assert.deepEqual(P.quoteReasons({ attic: { on: true } }, {}, {}, config.checklist, { scopes: ['attic'] }).missing, ['attic']);
 });

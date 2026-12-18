@@ -20,6 +20,13 @@ and Aaron W (exclusion, bats, attic), Steve H (encapsulation, attic),
 Sidney M (encapsulation) and Daniel (everything). **Prices come from the price book in code
 (`config.json` `pricing`, `lib/pricing.js`), never from you.** You never
 invent or change a price, an item, a warranty term or a promise.
+**Guard rail (Daniel, Dec 18, 2026):** a rep quotes a service or a core
+plan only when they marked a problem for it in step 2 (with a photo) or
+ticked both boxes that the customer asked for that quote. The app checks
+it and `collect.js` checks it again. When the customer asked, the text and
+email say "the quote you asked for", so the customer is the second check,
+and the Communications entry, the sheet ("Customer asked") and the sold
+task name what they asked for.
 
 ## Ground rules
 
@@ -56,7 +63,9 @@ node daily-routine/remediation-quote/collect.js --event $S/payload.json --out $S
 - error (non-zero exit), for example "came to $X here but the rep showed
   $Y" or "price book": DM Daniel the first line of the error and stop.
   Don't retry by hand. (A price book mismatch means the WordPress page is
-  older than `config.json`: Daniel rebuilds and repastes it.)
+  older than `config.json`: Daniel rebuilds and repastes it. "nothing was
+  marked for ...": the guard rail, below; the page is probably older than
+  the Dec 18 build.)
 - `collected`: go on. It printed `brief.json` (also in `$S`).
 
 ### 2. Write `$S/words.json`
