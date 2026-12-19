@@ -61,7 +61,13 @@ async function main() {
       continue;
     }
     try {
-      const cm = rules.contactMethodFor(comms[customerId]);
+      // Briostack requires a contact method: an existing entry's, else the customer's phone or email.
+      let cm = rules.contactMethodFor(comms[customerId]);
+      if (!cm) {
+        const c = await brio.getCustomer(customerId);
+        cm = rules.contactMethodFor([], c.primaryPhone?.contactMethodId || c.primaryEmail?.contactMethodId);
+      }
+      if (!cm) throw new Error('no phone or email contact method on the customer');
       await brio.createCommunication(customerId, {
         subject: rules.expiredMarker(r.taskId, d.mode),
         content: rules.expiredNote({
