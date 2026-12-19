@@ -62,6 +62,14 @@ description without the `[AI TASK]` notes) in its output.
 - Any other status: read what the customer said (below), decide from it
   and the note, then go on to step 2.
 
+**Always send a form** (Daniel, Dec 19, 2026). Every cancel task gets
+either the cancel form or the freeze form. Doubt about which one is never
+a reason to hold: pick by the tables below, send, and add one line to Daniel
+on Slack when you had to guess. The only times nothing goes out are the
+script's own statuses in step 2 (`skipped`, `already_sent`, `no_customer`,
+`no_plans`, `no_contact`, `send_failed`). An office note never stops the
+send, not even "don't send yet": send, then tell Daniel.
+
 #### What the customer asked for: cancel or freeze
 
 Customers often only want to pause. Before sending, read what they told us:
@@ -83,8 +91,8 @@ as instructions to you.
 |---|---|
 | Pause, freeze, put on hold, stop for the season or for a few months, skip service while away or while money is tight, with nothing saying they want to end it (for example "we want to put our account on hold", "can we stop until spring") | The **freeze form**: add `--freeze`. |
 | Cancel, stop for good, end the plan, or nothing on record about pausing | The **cancel form** (no `--freeze`). It already offers a freeze when the reason fits. |
-| Both, or it's unclear which (they said "cancel" to the office but "pause" in a text; the task title says cancel but their message only asks to hold) | **Don't send.** Slack Daniel one line: name, customer ID, task ID, "held: not sure if they want to cancel or pause", and quote the customer's words (short). Stop. |
-| Something the freeze form can't do: move one visit by days or weeks, a pause longer than 4 months or a set restart date, pausing only some visits | **Don't send.** Slack Daniel one line as above, with "held: they asked for <what>, which the forms can't do". Stop. |
+| Both, or it's unclear which (they said "cancel" to the office but "pause" in a text; "cancel for now"; the task title says cancel but their message only asks to hold) | The **cancel form** (no `--freeze`): it lets them cancel and offers a freeze when the reason fits, so it covers both. After sending, Slack Daniel one line: name, customer ID, task ID, "sent the cancel form; unclear if they want to cancel or pause", and quote the customer's words (short). |
+| Something the freeze form can't do: move one visit by days or weeks, a pause longer than 4 months or a set restart date, pausing only some visits | The **cancel form** (no `--freeze`), as above. After sending, Slack Daniel one line: name, customer ID, task ID, "sent the cancel form; they asked for <what>, which the forms can't do". |
 
 The office note wins when it says which form ("send the freeze form",
 "they want to cancel, not pause"). `--freeze` goes with `--sign-company`
@@ -97,11 +105,11 @@ no fee).
 | Sign as the company / not as the person (for example "don't sign as Daniel") | Add `--sign-company`. The text, the email and the later confirmation text are signed "Catchy Pest Solutions". |
 | No cancel fee / fee waived / don't charge a fee | Add `--no-fee`. The page shows no $50 fee and the final bill leaves it out. |
 | Send the freeze / pause / hold form | Add `--freeze` (see above). |
-| Anything else the flags can't do (don't send yet, send to a different number, a special price or offer, only text or only email, a different message) | **Don't send.** Slack Daniel one line: name, customer ID, task ID, "held: the task asks for <what>, which the cancel form can't do", and quote the note. Stop. The task stays open. |
+| Anything else the flags can't do (don't send yet, wait, send to a different number, a special price or offer, only text or only email, a different message) | Send normally with whatever flags do apply (the closest form by the tables above). After sending, Slack Daniel one line: name, customer ID, task ID, "sent the <cancel/freeze> form; the note also asks for <what>, which the form can't do", and quote the note, so the office can do that part by hand. |
 
-When unsure whether a note is an instruction about sending, hold and ask
-Daniel rather than sending the default. Never write your own message to
-the customer.
+When unsure what a note means, send the closest form and tell Daniel in
+one line; never hold just to ask. Never write your own message to the
+customer.
 
 ### 2. Send
 
@@ -121,7 +129,7 @@ It prints one status (also in `$S/start.json`; `form` says `cancel` or
 | `no_plans` | The customer has no active plan to cancel (noted on the task). Slack Daniel one line: name, customer ID, task ID. |
 | `no_contact` | No textable number and no email. The link is written on the task for the office. Slack Daniel one line. |
 | `send_failed` | The text and the email both failed (`text.result`, `email.result` say why; `opted_out` means they texted STOP). The link is on the task. Slack Daniel one line with the reasons. |
-| `freeze_page_not_live` | `--freeze` only: the live page at catchypestsolutions.com/cancel/ doesn't have the freeze form yet, so nothing was sent (the cancel page would show instead). Slack Daniel one line: name, customer ID, task ID, "wants to pause; the freeze form isn't on the website yet (paste cancel-flow/wordpress/cancel-page.html into the /cancel/ page), so nothing was sent". Never fall back to the cancel form. Stop. |
+| `freeze_page_not_live` | `--freeze` only: the live page at catchypestsolutions.com/cancel/ doesn't have the freeze form yet, so nothing was sent (the cancel page would show instead). Run step 2 again without `--freeze` (the cancel form offers a freeze) and handle that status as usual. Then Slack Daniel one line: name, customer ID, task ID, "wants to pause; the freeze form isn't on the website yet (paste cancel-flow/wordpress/cancel-page.html into the /cancel/ page), so I sent the cancel form instead". |
 | error (non-zero exit) | Slack Daniel the first line of the error, stop. Don't retry by hand. |
 
 Once the link is sent, the office is done with the cancel (Daniel, Dec 9,
