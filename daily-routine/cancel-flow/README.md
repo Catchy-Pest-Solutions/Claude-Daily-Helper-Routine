@@ -47,6 +47,16 @@ keep the customer, and hands the office a finished task either way
    60 days of the account to `context.txt`. The routine writes a short
    internal summary, adds it to Steve's task (`note.js`) and DMs Daniel.
 
+7. **Unfinished forms, `expired.js`** (Daniel, Dec 19, 2026): the daily
+   summary routine runs `node daily-routine/cancel-flow/expired.js --days 7`
+   (Step 9C). Every live link that expired without the form being finished
+   gets one Communications entry, `[AI TASK] Cancel form not finished (task
+   N)` (or `Freeze form`), saying when it went out and expired, that nothing
+   was cancelled or paused, and to make a new Cancel Request task for a
+   fresh link. Skipped: finished forms, links still open, a customer with a
+   newer link, entries already logged, test-mode links. Sends nothing to
+   the customer. `--dry-run` lists what it would log.
+
 Steve's task is never in the Cancel Request group or assigned to Claude AI,
 so it can't start the flow again.
 

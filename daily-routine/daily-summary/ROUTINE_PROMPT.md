@@ -738,6 +738,21 @@ It prints one JSON line. Post nothing about it. Only if the line has `"error"`
 or `"failed"` above 0, include it in the Step 10 note to Daniel (e.g. "Texting
 contact sync: 3 of 12 failed: <firstFailures>"). Safe to re-run.
 
+### Step 9C — Unfinished cancel forms (silent)
+
+Log every cancel or freeze form link that expired without the customer
+finishing it on that customer's Briostack Communications tab, so the office
+sees it (see `daily-routine/cancel-flow/README.md`). From the repo root:
+
+```
+node daily-routine/cancel-flow/expired.js --days 7
+```
+
+It prints one JSON line and texts no one. Post nothing about it. Only if
+`failed` isn't empty, include it in the Step 10 note to Daniel (e.g.
+"Unfinished cancel forms: 1 not logged: <customerId> <error>"). Safe to
+re-run; each link is logged once.
+
 ### Step 10 — If anything failed
 
 If a Briostack call fails or returns an error, don't stop the whole routine.

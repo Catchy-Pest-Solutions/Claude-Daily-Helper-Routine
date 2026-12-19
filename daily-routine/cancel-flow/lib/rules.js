@@ -212,8 +212,44 @@ function isCancelTask(task, config) {
 const formName = (mode) => (mode === 'freeze' ? 'Freeze form' : 'Cancel form');
 const sentMarker = (taskId, mode = 'cancel') => `${PREFIX} ${formName(mode)} sent (task ${taskId})`;
 const doneMarker = (taskId, serviceId, mode = 'cancel') => `${PREFIX} ${formName(mode)} completed (task ${taskId}, service ${serviceId})`;
+const expiredMarker = (taskId, mode = 'cancel') => `${PREFIX} ${formName(mode)} not finished (task ${taskId})`;
 // Was a link (either form) already sent for this task?
 const sentBefore = (comms, taskId) => (comms || []).some((c) => MODES.some((m) => String(c.subject || '').includes(sentMarker(taskId, m))));
+
+// Expired links the customer never finished (Daniel, Dec 19, 2026: log it on
+// the Communications tab so the office sees it). `records` are the link
+// records ({ token, taskId, customerId, createdAt, expiresAt, testMode, page });
+// `commsFor(customerId)` gives that customer's Communications entries.
+// Returns [{ record, action, why }]: action 'log' or 'skip'.
+function expiredLinks(records, commsFor, nowMs) {
+  const live = records.filter((r) => r && !r.testMode && r.taskId && r.customerId);
+  return live.map((r) => {
+    const mode = r.page?.plans?.some((p) => p.mode === 'freeze') && r.page.plans.every((p) => p.mode === 'freeze') ? 'freeze' : 'cancel';
+    const skip = (why) => ({ record: r, mode, action: 'skip', why });
+    if (Date.parse(r.expiresAt) > nowMs) return skip('link still open');
+    const newer = live.find((o) => o !== r && String(o.customerId) === String(r.customerId) && Date.parse(o.createdAt) > Date.parse(r.createdAt));
+    if (newer) return skip(`a newer link went out (task ${newer.taskId})`);
+    const comms = commsFor(String(r.customerId)) || [];
+    const subjects = comms.map((c) => String(c.subject || ''));
+    const base = String(r.taskId).replace(/-\d+$/, '');
+    if (subjects.some((s) => MODES.some((m) => s.includes(`${formName(m)} completed (task ${base}`)))) return skip('form finished');
+    const sent = Date.parse(r.createdAt);
+    if (subjects.some((s, i) => /\[AI TASK\] (Cancel|Freeze) form completed/.test(s) && Date.parse(comms[i].date || comms[i].createdDate || 0) >= sent)) return skip('form finished');
+    if (subjects.some((s) => MODES.some((m) => s.includes(expiredMarker(r.taskId, m))))) return skip('already logged');
+    return { record: r, mode, action: 'log', why: 'expired, not finished' };
+  });
+}
+
+function expiredNote({ record, mode, sentLabel, expiredLabel }) {
+  const form = mode === 'freeze' ? 'freeze form' : 'cancel form';
+  const plans = (record.page?.plans || []).map((p) => p.name).filter(Boolean).join(', ');
+  return [
+    `The customer didn't finish the ${form}. The link went out ${sentLabel} and expired ${expiredLabel}.`,
+    `Nothing was ${mode === 'freeze' ? 'paused' : 'cancelled or paused'}${plans ? `: ${plans} is still active` : ''} and stays on the schedule.`,
+    `If they still want to ${mode === 'freeze' ? 'pause' : 'cancel or pause'}, reach out, or make a new Cancel Request task to send a fresh link.`,
+    `(Cancel Request task ${record.taskId})`,
+  ].join('\n');
+}
 
 function linkUrl(config, token) {
   return `${config.pageUrl}?t=${token}`;
@@ -619,6 +655,6 @@ function nextBusinessDayIso(nowMs) {
 
 module.exports = {
   OPEN, DONE, PREFIX, REASONS, OFFERS, BOOKS_VISIT, WAIVER_MARK, MODES, loyaltyRate, warrantyNote, finalVisitNote, formName,
-  planKey, cancellablePlans, earlyCancelFee, officeNote, buildSnapshot, isCancelTask, sentMarker, doneMarker, sentBefore,
+  planKey, cancellablePlans, earlyCancelFee, officeNote, buildSnapshot, isCancelTask, sentMarker, doneMarker, sentBefore, expiredMarker, expiredLinks, expiredNote,
   finalBill, linkUrl, linkText, linkEmail, emailOf, firstNameOf, contactMethodFor, normalizeSubmission, formResults, parsePayload, confirmationText, nextBusinessDayIso, holidayList, monthYear,
 };
