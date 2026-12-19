@@ -509,3 +509,35 @@ test('page script has no ampersand (WordPress rewrites it to &#038; and the scri
   const bad = script.split('\n').filter((l) => l.includes(String.fromCharCode(38)));
   assert.deepStrictEqual(bad, []);
 });
+
+test('expiredLinks: logs expired unfinished links once, skips finished, open, newer and test links', () => {
+  const now = Date.parse('2026-12-19T15:00:00Z');
+  const rec = (over) => ({ taskId: '1', customerId: '10', createdAt: '2026-12-17T15:00:00Z', expiresAt: '2026-12-18T15:00:00Z', testMode: false, page: { firstName: 'A', plans: [{ name: 'Signature' }] }, ...over });
+  const records = [
+    rec({ taskId: '1', customerId: '10' }), // expired, nothing on the tab -> log
+    rec({ taskId: '2', customerId: '20' }), // finished
+    rec({ taskId: '3', customerId: '30', expiresAt: '2026-12-20T15:00:00Z' }), // still open
+    rec({ taskId: '4', customerId: '40' }), // already logged
+    rec({ taskId: '5', customerId: '50', testMode: true }), // test link
+    rec({ taskId: '6', customerId: '60' }), // older link, a newer one went out
+    rec({ taskId: '7', customerId: '60', createdAt: '2026-12-17T16:00:00Z' }),
+    rec({ taskId: '8', customerId: '80', page: { plans: [{ name: 'Signature', mode: 'freeze' }] } }),
+  ];
+  const comms = {
+    20: [{ subject: `${rules.doneMarker('2', 501)}`, date: '2026-12-17T16:00:00' }],
+    40: [{ subject: rules.expiredMarker('4') }],
+  };
+  const out = Object.fromEntries(rules.expiredLinks(records, (id) => comms[id] || [], now).map((d) => [d.record.taskId, d]));
+  assert.strictEqual(out['1'].action, 'log');
+  assert.strictEqual(out['2'].action, 'skip');
+  assert.strictEqual(out['3'].action, 'skip');
+  assert.strictEqual(out['4'].action, 'skip');
+  assert.strictEqual(out['5'], undefined);
+  assert.strictEqual(out['6'].action, 'skip');
+  assert.strictEqual(out['7'].action, 'log');
+  assert.strictEqual(out['8'].mode, 'freeze');
+  assert.strictEqual(rules.expiredMarker('8', 'freeze'), '[AI TASK] Freeze form not finished (task 8)');
+  const note = rules.expiredNote({ record: records[0], mode: 'cancel', sentLabel: 'Thu, Dec 17 10:00 AM', expiredLabel: 'Fri, Dec 18 10:00 AM' });
+  assert.match(note, /didn't finish the cancel form/);
+  assert.match(note, /Signature is still active/);
+});
