@@ -67,8 +67,8 @@ either the cancel form or the freeze form. Doubt about which one is never
 a reason to hold: pick by the tables below, send, and add one line to Daniel
 on Slack when you had to guess. The only times nothing goes out are the
 script's own statuses in step 2 (`skipped`, `already_sent`, `no_customer`,
-`no_plans`, `no_contact`, `send_failed`) and an office note that says in
-so many words not to send yet.
+`no_plans`, `no_contact`, `send_failed`). An office note never stops the
+send, not even "don't send yet": send, then tell Daniel.
 
 #### What the customer asked for: cancel or freeze
 
@@ -105,8 +105,7 @@ no fee).
 | Sign as the company / not as the person (for example "don't sign as Daniel") | Add `--sign-company`. The text, the email and the later confirmation text are signed "Catchy Pest Solutions". |
 | No cancel fee / fee waived / don't charge a fee | Add `--no-fee`. The page shows no $50 fee and the final bill leaves it out. |
 | Send the freeze / pause / hold form | Add `--freeze` (see above). |
-| Don't send yet / wait / hold off, in so many words | Don't send. Slack Daniel one line: name, customer ID, task ID, "held: the office note says not to send yet", and quote the note. Stop. The task stays open. |
-| Anything else the flags can't do (send to a different number, a special price or offer, only text or only email, a different message) | Send normally with whatever flags do apply (the closest form by the tables above). After sending, Slack Daniel one line: name, customer ID, task ID, "sent the <cancel/freeze> form; the note also asks for <what>, which the form can't do", and quote the note, so the office can do that part by hand. |
+| Anything else the flags can't do (don't send yet, wait, send to a different number, a special price or offer, only text or only email, a different message) | Send normally with whatever flags do apply (the closest form by the tables above). After sending, Slack Daniel one line: name, customer ID, task ID, "sent the <cancel/freeze> form; the note also asks for <what>, which the form can't do", and quote the note, so the office can do that part by hand. |
 
 When unsure what a note means, send the closest form and tell Daniel in
 one line; never hold just to ask. Never write your own message to the
