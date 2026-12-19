@@ -63,15 +63,16 @@ The routine decides: the dry run writes `history.txt` (Communications tab
 with bodies, appointments, the last ATS Texting message, `historyDays`),
 the routine also searches Gmail for the customer, and sends the freeze
 form when they asked to pause and nothing says they want to end it. Mixed
-or unclear: it holds and asks Daniel. See `ROUTINE_PROMPT.md`.
+or unclear: it sends the cancel form (which offers a freeze) and tells
+Daniel. It always sends one form or the other. See `ROUTINE_PROMPT.md`.
 
 `finish.js` turns a freeze form into a `Freeze form: PAUSED until <month>`
 task for Steve B (freeze steps only; no final bill), logs `[AI TASK] Freeze
 form completed ...` and texts the pause confirmation. The page knows the
 mode from the plans in the link record (`mode` on each plan), so the Apps
 Script relay needs no change. `start.js --freeze` checks the live page for
-`data-modes="cancel freeze"` first and refuses (`freeze_page_not_live`)
-until the new `cancel-page.html` is pasted into WordPress. Demo:
+`data-modes="cancel freeze"` first and refuses (`freeze_page_not_live`; the routine then sends the cancel
+form instead) until the new `cancel-page.html` is pasted into WordPress. Demo:
 `?t=demo-freeze`.
 
 ## The rules (all in `lib/rules.js` + `config.json` + `content.json`)
